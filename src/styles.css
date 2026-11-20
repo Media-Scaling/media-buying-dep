@@ -1,0 +1,223 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * Paleta Emerald orientada a performance: verde profundo para ações e
+ * navegação, verde claro para superfícies ativas e neutros levemente verdes.
+ * Laranja continua reservado para atenção e vermelho para erros. Tipografia:
+ * Plus Jakarta Sans, a mesma família do ClickUp, em quatro pesos.
+ *
+ * REGRA DE COR — cor marca exceção, não categoria.
+ *   primary      ação, item ativo, link de sistema
+ *   destructive  vencido, bloqueado
+ *   warning      parado, precisa de atenção
+ *   success      no alvo, concluído
+ *   muted        todo o resto, que é a maioria da tela
+ * Programa, pacote, fase e AM são neutros de propósito: quando tudo é colorido,
+ * nada é.
+ *
+ * Os tokens *-soft são o fundo claro das etiquetas, pensados para o texto da
+ * cor saturada correspondente.
+ *
+ * O @theme inline mapeia as custom properties para classes do Tailwind
+ * (--color-primary -> bg-primary, text-primary). Todas as cores usam oklch.
+ *
+ * Para adicionar uma cor semântica:
+ * 1. Defina a variável em :root (claro) e .dark (escuro)
+ * 2. Registre em @theme inline como --color-<nome>: var(--<nome>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.982 0.005 165);            /* #F6FAF8 */
+  --foreground: oklch(0.249 0.022 166.2);          /* #17251F */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.249 0.022 166.2);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.249 0.022 166.2);
+
+  --primary: oklch(0.514 0.107 164.5);             /* #087A57 */
+  --primary-foreground: oklch(1 0 0);
+  --primary-soft: oklch(0.949 0.026 165.6);        /* #DFF4EA */
+
+  --secondary: oklch(0.970 0.009 161.4);           /* #F0F7F3 */
+  --secondary-foreground: oklch(0.249 0.022 166.2);
+  --muted: oklch(0.972 0.007 160.1);               /* #F2F7F4 */
+  --muted-foreground: oklch(0.541 0.021 165.8);    /* #64736C */
+  --accent: oklch(0.965 0.012 162);                /* #EDF6F1 */
+  --accent-foreground: oklch(0.428 0.088 165.1);   /* #055E43 */
+
+  --destructive: oklch(0.493 0.186 22.4);          /* #B3172B */
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-soft: oklch(0.951 0.019 9.3);      /* #FBEAEC */
+  --success: oklch(0.654 0.128 160);               /* #35A875 */
+  --success-soft: oklch(0.952 0.013 159.9);        /* #E8F2EC */
+  --warning: oklch(0.610 0.120 70.6);              /* #B07520 — dourado escurecido p/ contraste */
+  --warning-soft: oklch(0.962 0.023 78.2);         /* #FBF1E2 */
+
+  --border: oklch(0.920 0.016 160.6);              /* #DCE8E1 */
+  --input: oklch(0.856 0.020 159.7);               /* #C5D4CB */
+  --ring: oklch(0.514 0.107 164.5);
+
+  --chart-1: oklch(0.514 0.107 164.5);             /* Emerald */
+  --chart-2: oklch(0.654 0.128 160);               /* Green */
+  --chart-3: oklch(0.848 0.179 124.1);             /* Lime */
+  --chart-4: oklch(0.610 0.120 70.6);              /* Amber */
+  --chart-5: oklch(0.541 0.021 165.8);             /* Slate green */
+
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.249 0.022 166.2);
+  --sidebar-primary: oklch(0.514 0.107 164.5);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.949 0.026 165.6);
+  --sidebar-accent-foreground: oklch(0.428 0.088 165.1);
+  --sidebar-border: oklch(0.920 0.016 160.6);
+  --sidebar-ring: oklch(0.514 0.107 164.5);
+}
+
+/*
+ * Modo escuro em tons de floresta. Os tokens estão prontos; a classe .dark
+ * ainda não é aplicada por ninguém.
+ */
+.dark {
+  --background: oklch(0.189 0.010 159);            /* #101512 */
+  --foreground: oklch(0.970 0.009 161.4);          /* #F0F7F3 */
+  --card: oklch(0.234 0.015 157.6);                /* #18201B */
+  --card-foreground: oklch(0.970 0.009 161.4);
+  --popover: oklch(0.234 0.015 157.6);
+  --popover-foreground: oklch(0.970 0.009 161.4);
+
+  --primary: oklch(0.782 0.135 164.7);             /* #52D3A2 */
+  --primary-foreground: oklch(0.189 0.010 159);
+  --primary-soft: oklch(0.319 0.046 168);          /* #183A2E */
+
+  --secondary: oklch(0.294 0.018 158.8);           /* #252F29 */
+  --secondary-foreground: oklch(0.970 0.009 161.4);
+  --muted: oklch(0.279 0.021 159.1);               /* #202C25 */
+  --muted-foreground: oklch(0.750 0.019 161);      /* #A4B2AA */
+  --accent: oklch(0.329 0.023 159.8);              /* #2B3931 */
+  --accent-foreground: oklch(0.970 0.009 161.4);
+
+  --destructive: oklch(0.742 0.122 14.1);
+  --destructive-foreground: oklch(0.189 0.010 159);
+  --destructive-soft: oklch(0.254 0.041 4.9);
+  --success: oklch(0.842 0.118 165.6);             /* #78E4B9 */
+  --success-soft: oklch(0.319 0.046 168);          /* #183A2E */
+  --warning: oklch(0.777 0.113 75.6);
+  --warning-soft: oklch(0.268 0.027 73.5);
+
+  --border: oklch(0.367 0.025 158.6);              /* #34433A */
+  --input: oklch(0.367 0.025 158.6);
+  --ring: oklch(0.782 0.135 164.7);
+
+  --chart-1: oklch(0.782 0.135 164.7);
+  --chart-2: oklch(0.799 0.137 159.6);             /* #62D89E */
+  --chart-3: oklch(0.870 0.175 125.5);             /* #B9E85B */
+  --chart-4: oklch(0.777 0.113 75.6);
+  --chart-5: oklch(0.750 0.019 161);
+
+  --sidebar: oklch(0.205 0.013 160);
+  --sidebar-foreground: oklch(0.970 0.009 161.4);
+  --sidebar-primary: oklch(0.782 0.135 164.7);
+  --sidebar-primary-foreground: oklch(0.189 0.010 159);
+  --sidebar-accent: oklch(0.319 0.046 168);
+  --sidebar-accent-foreground: oklch(0.842 0.118 165.6);
+  --sidebar-border: oklch(0.367 0.025 158.6);
+  --sidebar-ring: oklch(0.782 0.135 164.7);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * Escala tipográfica. A entreletras apertada nos títulos é o que dá o ar
+   * compacto do ClickUp — eles usam -0.042em em 38px.
+   */
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.042em;
+  }
+
+  h2 {
+    font-weight: 700;
+    letter-spacing: -0.032em;
+  }
+
+  h3 {
+    font-weight: 700;
+    letter-spacing: -0.022em;
+  }
+
+  /* Números em coluna precisam alinhar. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}

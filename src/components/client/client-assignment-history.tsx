@@ -1,0 +1,99 @@
+import { useClientAssignmentHistory } from "@/features/portfolio/queries";
+import type { ClientActivityEvent } from "@/features/portfolio/assignment-history";
+import type { AccountManager } from "@/lib/am";
+import { amDisplayName } from "@/lib/am";
+import { formatDateTime } from "@/lib/format";
+
+function eventDescription(event: ClientActivityEvent, amName: (id: string | null) => string) {
+  switch (event.eventType) {
+    case "client.assignment_baseline":
+      return `Initial assignment recorded for ${amName(event.assignedAmId)}`;
+    case "client.assigned":
+      return `Assigned to ${amName(event.assignedAmId)}`;
+    case "client.reassigned":
+      return `Reassigned from ${amName(event.previousAmId)} to ${amName(event.assignedAmId)}`;
+    case "client.unassigned":
+      return `Unassigned from ${amName(event.previousAmId)}`;
+    case "client.status_automatically_changed":
+      return `Status automatically changed from ${event.previousStatusName ?? "previous status"} to ${event.statusName ?? "new status"}`;
+  }
+}
+
+function reasonLabel(reason: string | null) {
+  switch (reason) {
+    case "first_checklist_task_completed":
+      return "First checklist task completed";
+    case "actual_launch_recorded":
+      return "Actual launch recorded";
+    case "migration_reconciliation":
+      return "Existing account reconciled with lifecycle rules";
+    case "status_assignment_reconciled":
+      return "Assigned status reconciled with existing client progress";
+    default:
+      return reason;
+  }
+}
+
+export function ClientAssignmentHistory({
+  clientId,
+  accountManagers,
+}: {
+  clientId: string;
+  accountManagers: AccountManager[];
+}) {
+  const { data, isLoading, error } = useClientAssignmentHistory(clientId);
+  const events = data ?? [];
+  const amById = new Map(accountManagers.map((am) => [am.id, am]));
+  const amName = (id: string | null) => {
+    if (!id) return "Unassigned";
+    const accountManager = amById.get(id);
+    return accountManager ? amDisplayName(accountManager) : "Former or unavailable user";
+  };
+
+  return (
+    <div className="space-y-2">
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Activity history
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Immutable database record of ownership and automatic lifecycle changes, newest first.
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-border bg-card">
+        {isLoading && <p className="px-4 py-3 text-sm text-muted-foreground">Loading...</p>}
+        {error && (
+          <p className="px-4 py-3 text-sm text-destructive">Activity history couldn't be loaded.</p>
+        )}
+        {!isLoading && !error && events.length === 0 && (
+          <p className="px-4 py-3 text-sm text-muted-foreground">
+            No tracked activity recorded for this client.
+          </p>
+        )}
+        {events.length > 0 && (
+          <ol className="divide-y divide-border">
+            {events.map((event) => (
+              <li key={event.id} className="flex gap-3 px-4 py-3">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{eventDescription(event, amName)}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {event.actorId ? `By ${amName(event.actorId)}` : "System"}
+                    {" · "}
+                    {formatDateTime(event.createdAt)}
+                  </p>
+                  {event.reason && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Reason: {reasonLabel(event.reason)}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
