@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Chip } from "@/components/app/chip";
 import { Input } from "@/components/ui/input";
-import { clientStatusFor, useClientStatuses } from "@/features/portfolio/client-statuses";
-import { amDisplayName, type AccountManager, type ClientRiskRow } from "@/lib/am";
+import { amDisplayName, type AccountManager } from "@/lib/am";
+import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -59,7 +59,7 @@ const URGENCY_CARDS: Array<{
     tone: "attention",
     hint: "Nothing defined",
   },
-  { filter: "stale", label: "Stalled 14d+", tone: "attention", hint: "No update" },
+  { filter: "stale", label: "Stalled 7d+", tone: "attention", hint: "No update" },
 ];
 
 export function AccountOperationQueue({
@@ -67,14 +67,13 @@ export function AccountOperationQueue({
   accountManagers,
   isManager,
 }: {
-  risks: ClientRiskRow[];
+  risks: ClientOverviewRow[];
   accountManagers: AccountManager[];
   isManager: boolean;
 }) {
   const [amFilter, setAmFilter] = useState("");
   const [search, setSearch] = useState("");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("needs-action");
-  const { data: clientStatuses } = useClientStatuses();
 
   const amName = useMemo(() => {
     const map = new Map(accountManagers.map((am) => [am.id, amDisplayName(am)]));
@@ -241,9 +240,7 @@ export function AccountOperationQueue({
                 row={row}
                 amName={amName(row.assigned_am_id)}
                 showOwner={isManager}
-                statusName={
-                  clientStatusFor(clientStatuses, row.status_id, row.status)?.name ?? row.status
-                }
+                statusName={row.status_name}
               />
             ))}
           </tbody>
@@ -253,7 +250,7 @@ export function AccountOperationQueue({
   );
 }
 
-function matchesQueueFilter(row: ClientRiskRow, filter: QueueFilter) {
+function matchesQueueFilter(row: ClientOverviewRow, filter: QueueFilter) {
   if (filter === "all") return true;
   // Inactive accounts never count toward a queue indicator; they have their own view.
   if (filter === "inactive") return isInactiveAccount(row);
@@ -324,7 +321,7 @@ function AccountOperationRow({
   showOwner,
   statusName,
 }: {
-  row: ClientRiskRow;
+  row: ClientOverviewRow;
   amName: string;
   showOwner: boolean;
   statusName: string;

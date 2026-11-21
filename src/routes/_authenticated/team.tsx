@@ -12,11 +12,8 @@ import {
 } from "@/features/management/queries";
 import { canAccess } from "@/features/management/access-control";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import {
-  invalidatePortfolioOverview,
-  useAmOperationOverview,
-  useClientsData,
-} from "@/features/portfolio/queries";
+import { useAmOperationOverview, useClientsData } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import {
   deactivateAccountManager,
   cancelTeamInvitation,
@@ -109,12 +106,7 @@ function TeamPage() {
   }, [groupMemberships]);
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: managementKeys.team() });
-    await queryClient.invalidateQueries({ queryKey: managementKeys.teamAccess() });
-    await queryClient.invalidateQueries({ queryKey: managementKeys.accountManagers() });
-    await queryClient.invalidateQueries({ queryKey: managementKeys.groupMemberships() });
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
-    await invalidatePortfolioOverview(queryClient);
+    await invalidateAfterWrite(queryClient, "team");
   }
 
   async function changeRole(member: AccountManager, role: UserRole) {

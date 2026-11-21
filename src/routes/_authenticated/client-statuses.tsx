@@ -27,7 +27,8 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview, useClientsData } from "@/features/portfolio/queries";
+import { useClientsData } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
@@ -94,11 +95,7 @@ function ClientStatusesPage() {
   }, [selectedId, statuses]);
 
   async function refresh() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: clientStatusKeys.all }),
-      queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() }),
-      invalidatePortfolioOverview(queryClient),
-    ]);
+    await invalidateAfterWrite(queryClient, "client_statuses");
   }
 
   async function createStatus(event: FormEvent<HTMLFormElement>) {

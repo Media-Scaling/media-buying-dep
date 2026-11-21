@@ -69,4 +69,51 @@ assert.deepEqual(automaticStatus, {
   createdAt: "2026-09-17T12:15:00.000Z",
 });
 
+// Field and asset changes logged by the database (who, what, old -> new).
+const assetChange = toClientActivityEvent({
+  id: "event-5",
+  event_type: "asset.updated",
+  actor_id: "admin-1",
+  payload: { asset: "vsl_recorded", changes: { status: { from: "Not started", to: "Approved" } } },
+  created_at: "2026-11-21T12:00:00.000Z",
+});
+assert.deepEqual(assetChange, {
+  id: "event-5",
+  eventType: "asset.updated",
+  actorId: "admin-1",
+  asset: "VSL recorded",
+  changes: [{ field: "status", label: "Status", from: "Not started", to: "Approved" }],
+  createdAt: "2026-11-21T12:00:00.000Z",
+});
+
+const statusChange = toClientActivityEvent({
+  id: "event-6",
+  event_type: "client.updated",
+  actor_id: "admin-1",
+  payload: {
+    changes: {
+      status_id: { from: "s1", to: "s2", from_label: "Onboarding", to_label: "Active" },
+      next_step: { from: null, to: "Send VSL script" },
+    },
+  },
+  created_at: "2026-11-21T12:05:00.000Z",
+});
+assert.ok(statusChange && "changes" in statusChange);
+assert.deepEqual(statusChange.changes, [
+  { field: "status_id", label: "Status", from: "Onboarding", to: "Active" },
+  { field: "next_step", label: "Next step", from: "empty", to: "Send VSL script" },
+]);
+
+const legacyPhase = toClientActivityEvent({
+  id: "event-7",
+  event_type: "client.phase_changed",
+  actor_id: null,
+  payload: { previous_phase: "Build", phase: "Approval" },
+  created_at: "2026-11-21T12:10:00.000Z",
+});
+assert.ok(legacyPhase && "changes" in legacyPhase);
+assert.deepEqual(legacyPhase.changes, [
+  { field: "phase", label: "Stage", from: "Build", to: "Approval" },
+]);
+
 console.log("assignment history normalization checks passed");

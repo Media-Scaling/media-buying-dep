@@ -10,7 +10,6 @@ export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries"
 export { operationsKeys } from "./query-keys";
 export {
   compareOperationalRows,
-  isLivePhase,
   needsActionReasons,
   needsOperationalAction,
   nextActionFor,

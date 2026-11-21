@@ -6,7 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview, useClientsData } from "@/features/portfolio/queries";
+import { useClientsData } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
 import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
 import { operationsKeys } from "@/features/operations";
@@ -116,10 +117,7 @@ function NewClientPage() {
       setError(clientIdentityError(insertError, insertError.message));
       return;
     }
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.testSlotSummary() });
-    await invalidatePortfolioOverview(queryClient);
+    await invalidateAfterWrite(queryClient, "clients");
     navigate({ to: "/clients/$clientId", params: { clientId: data.id } });
   }
 

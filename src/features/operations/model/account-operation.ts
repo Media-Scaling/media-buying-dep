@@ -1,80 +1,62 @@
-import { STALE_DAYS, isInactiveStatus, type ClientRiskRow } from "../../../lib/am.ts";
+import {
+  attentionReasons,
+  hasReason,
+  type ClientOverviewRow,
+} from "../../portfolio/client-overview.ts";
 
-/** Phases where ads are running and a monthly report is expected. */
-export const LIVE_PHASES = ["Go live", "Optimize", "Scale"] as const;
-
-export function isLivePhase(phase: ClientRiskRow["phase"] | null | undefined) {
-  return (LIVE_PHASES as readonly string[]).includes(phase ?? "");
-}
+/**
+ * Action-queue helpers. Every rule (inactive, stalled, waiting on client, no
+ * report, next step missing, risk score) comes from the client_overview view;
+ * these functions only read its flags and reasons.
+ */
 
 /** Label of the current stage: "3/7 Approval", or the phase name when Paused. */
-export function operationalStage(row: Pick<ClientRiskRow, "phase" | "stage_number">) {
+export function operationalStage(row: Pick<ClientOverviewRow, "phase" | "stage_number">) {
   return row.stage_number ? `${row.stage_number}/7 ${row.phase}` : row.phase;
 }
 
-export function nextActionFor(row: Pick<ClientRiskRow, "status" | "next_step">) {
-  if (isInactiveStatus(row.status)) return null;
+export function nextActionFor(row: Pick<ClientOverviewRow, "is_inactive" | "next_step">) {
+  if (row.is_inactive) return null;
   return row.next_step?.trim() || null;
 }
 
-/** Inactive accounts keep their history, but they never generate work or indicators. */
-export function isInactiveAccount(row: Pick<ClientRiskRow, "status">) {
-  return isInactiveStatus(row.status);
+/** Inactive accounts (paused or churned) keep their history, but never generate work. */
+export function isInactiveAccount(row: Pick<ClientOverviewRow, "is_inactive">) {
+  return row.is_inactive;
 }
 
-export function isWaitingOnClient(row: Pick<ClientRiskRow, "missing_from_client">) {
-  return Boolean(row.missing_from_client?.trim());
+export function isWaitingOnClient(row: Pick<ClientOverviewRow, "attention_reasons">) {
+  return hasReason(row, "waiting_on_client");
 }
 
-export function isMissingNextAction(row: ClientRiskRow) {
-  return !isInactiveAccount(row) && !nextActionFor(row);
+export function isMissingNextAction(row: Pick<ClientOverviewRow, "attention_reasons">) {
+  return hasReason(row, "no_next_step");
 }
 
-export function isStaleAccount(row: ClientRiskRow) {
-  return !isInactiveAccount(row) && row.days_since_update >= STALE_DAYS;
+export function isStaleAccount(row: Pick<ClientOverviewRow, "is_stalled">) {
+  return row.is_stalled;
 }
 
-export function isMissingReport(row: ClientRiskRow) {
-  return !isInactiveAccount(row) && isLivePhase(row.phase) && row.latest_period === null;
+export function isMissingReport(row: Pick<ClientOverviewRow, "attention_reasons">) {
+  return hasReason(row, "no_report");
 }
 
 export type NeedsActionReason = {
-  key: "not-approved" | "missing-info" | "missing-action" | "stale" | "no-report" | "pending";
+  key: string;
   label: string;
   tone: "critical" | "warning" | "neutral";
 };
 
-/** Every reason an active account needs attention, most urgent first. */
-export function needsActionReasons(row: ClientRiskRow): NeedsActionReason[] {
-  if (isInactiveAccount(row)) return [];
-  const reasons: NeedsActionReason[] = [];
-  if (row.assets_not_approved > 0)
-    reasons.push({
-      key: "not-approved",
-      label: `${row.assets_not_approved} asset${row.assets_not_approved > 1 ? "s" : ""} not approved`,
-      tone: "critical",
-    });
-  if (isWaitingOnClient(row))
-    reasons.push({ key: "missing-info", label: "Missing from client", tone: "warning" });
-  if (row.onboarding_form === "Missing Info")
-    reasons.push({ key: "missing-info", label: "Onboarding form incomplete", tone: "warning" });
-  if (isMissingReport(row))
-    reasons.push({ key: "no-report", label: "No report this month", tone: "warning" });
-  if (isMissingNextAction(row))
-    reasons.push({ key: "missing-action", label: "Next step missing", tone: "warning" });
-  if (isStaleAccount(row))
-    reasons.push({
-      key: "stale",
-      label: `${row.days_since_update}d without update`,
-      tone: "warning",
-    });
+/** Every reason an active account needs attention (same list as the Overview). */
+export function needsActionReasons(row: ClientOverviewRow): NeedsActionReason[] {
+  const reasons: NeedsActionReason[] = attentionReasons(row);
   if (reasons.length === 0 && nextActionFor(row))
     reasons.push({ key: "pending", label: "Next step ready", tone: "neutral" });
   return reasons;
 }
 
-export function needsOperationalAction(row: ClientRiskRow) {
-  return needsActionReasons(row).some((reason) => reason.key !== "pending");
+export function needsOperationalAction(row: Pick<ClientOverviewRow, "needs_attention">) {
+  return row.needs_attention;
 }
 
 /** Pipeline columns: the 7 delivery stages. Inactive accounts sit in none. */
@@ -90,31 +72,20 @@ export const PIPELINE_STAGES = [
 
 export type PipelineStageKey = (typeof PIPELINE_STAGES)[number]["key"];
 
-export function pipelineStageFor(row: ClientRiskRow): PipelineStageKey | null {
-  if (isInactiveAccount(row) || row.phase === "Paused") return null;
-  return row.phase;
+export function pipelineStageFor(
+  row: Pick<ClientOverviewRow, "is_inactive" | "pipeline_column">,
+): PipelineStageKey | null {
+  if (row.is_inactive || !row.pipeline_column || row.pipeline_column === "Paused") return null;
+  return row.pipeline_column;
 }
 
-/** Stable daily-work ordering shared by every Action Queue view. */
-export function compareOperationalRows(a: ClientRiskRow, b: ClientRiskRow) {
-  const orderedSignals = [
-    (row: ClientRiskRow) => row.assets_not_approved > 0,
-    isWaitingOnClient,
-    isMissingReport,
-    isMissingNextAction,
-    isStaleAccount,
-  ];
-  for (const signal of orderedSignals) {
-    const delta = Number(signal(b)) - Number(signal(a));
-    if (delta) return delta;
-  }
-  const riskDelta = b.risk_score - a.risk_score;
-  if (riskDelta) return riskDelta;
-  return b.days_since_update - a.days_since_update;
+/** Stable daily-work ordering: the database risk score, then the longest without update. */
+export function compareOperationalRows(a: ClientOverviewRow, b: ClientOverviewRow) {
+  return b.risk_score - a.risk_score || b.days_since_update - a.days_since_update;
 }
 
 /** Concrete reasons an account is on an attention list, ordered by urgency. */
-export function riskSignals(row: ClientRiskRow): Array<{ label: string; tone: string }> {
+export function riskSignals(row: ClientOverviewRow): Array<{ label: string; tone: string }> {
   const tones = {
     critical: "bg-warning-soft text-warning",
     warning: "bg-warning-soft text-warning",
@@ -127,10 +98,11 @@ export function riskSignals(row: ClientRiskRow): Array<{ label: string; tone: st
 }
 
 /** Chip tone for the current stage. */
-export function operationStageTone(row: Pick<ClientRiskRow, "phase" | "status">) {
-  if (isInactiveStatus(row.status) || row.phase === "Paused")
-    return "bg-grey-soft text-muted-foreground border-border";
-  if (isLivePhase(row.phase)) return "bg-success-soft text-success border-success/30";
+export function operationStageTone(
+  row: Pick<ClientOverviewRow, "is_inactive" | "ads_live" | "phase">,
+) {
+  if (row.is_inactive) return "bg-grey-soft text-muted-foreground border-border";
+  if (row.ads_live) return "bg-success-soft text-success border-success/30";
   if (row.phase === "Approval") return "bg-warning-soft text-warning border-warning/40";
   if (row.phase === "Onboarding") return "bg-info-soft text-info border-info/30";
   return "bg-violet-soft text-violet border-violet/30";

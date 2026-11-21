@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
-import { useAmOperationOverview, useClientRiskOverview } from "@/features/portfolio/queries";
+import { useAmOperationOverview, useClientOverview } from "@/features/portfolio/queries";
 import { AccountOperationQueue } from "@/features/operations/components/account-operation-queue";
 import { TeamOperationOverview } from "@/features/operations/components/team-operation-overview";
 
@@ -10,7 +10,7 @@ export function OperationPage() {
   const profile = profileQuery.data;
   const isManager = Boolean(profile?.is_manager);
   const amQuery = useAmOperationOverview(isManager);
-  const riskQuery = useClientRiskOverview();
+  const riskQuery = useClientOverview();
   const accountManagersQuery = useAccountManagers(isManager);
 
   const risks = useMemo(() => {

@@ -105,46 +105,8 @@ export function amDisplayName(am: Pick<AccountManager, "full_name" | "email"> | 
   return am.full_name || am.email || "Unassigned";
 }
 
-export type Client = Database["public"]["Tables"]["clients"]["Row"];
-
-/** Stage n of 7 and assets approved out of 9 (view client_progress). */
-export type Progress = {
-  client_id: string;
-  phase: ClientPhase;
-  stage_number: number | null;
-  stage_total: number;
-  assets_done: number;
-  assets_total: number;
-  assets_in_progress: number;
-  assets_sent: number;
-  assets_not_approved: number;
-  last_asset_update: string | null;
-  client_partner: string | null;
-};
-
-export function emptyProgress(
-  client: Pick<Client, "id" | "phase"> & Partial<Pick<Client, "client_partner">>,
-): Progress {
-  return {
-    client_id: client.id,
-    phase: client.phase,
-    stage_number: stageNumber(client.phase),
-    stage_total: DELIVERY_STAGE_COUNT,
-    assets_done: 0,
-    assets_total: 0,
-    assets_in_progress: 0,
-    assets_sent: 0,
-    assets_not_approved: 0,
-    last_asset_update: null,
-    client_partner: client.client_partner ?? null,
-  };
-}
-
-/** 1-7 for the delivery stages, null while Paused. */
-export function stageNumber(phase: ClientPhase | null | undefined) {
-  if (!phase || phase === "Paused") return null;
-  return CLIENT_PHASES.indexOf(phase) + 1;
-}
+/** Editable client record (clients table without the status mirror dropped in 0004). */
+export type Client = Omit<Database["public"]["Tables"]["clients"]["Row"], "status">;
 
 export function pct(done: number, total: number) {
   if (!total) return 0;
@@ -198,7 +160,7 @@ export type ClientPerformanceMonthToDate = {
   previous_cpl: number | null;
 };
 
-// --- Operation views (one row per CP / per client) ---
+// --- Manager aggregate per internal owner (view am_operation_overview) ---
 
 export type AmOperationRow = {
   am_id: string | null;
@@ -224,53 +186,9 @@ export type AmOperationRow = {
   client_partners: string[];
 };
 
-export type ClientRiskRow = {
-  client_id: string;
-  name: string;
-  business: string | null;
-  status: ClientStatus;
-  status_id: string | null;
-  assigned_am_id: string | null;
-  client_partner: string | null;
-  offer: ClientOffer | null;
-  niche: ClientNiche | null;
-  phase: ClientPhase;
-  stage_number: number | null;
-  assets_done: number;
-  assets_total: number;
-  assets_sent: number;
-  assets_not_approved: number;
-  next_step: string | null;
-  missing_from_client: string | null;
-  onboarding_form: OnboardingFormStatus | null;
-  last_update: string;
-  days_since_update: number;
-  ad_tests_total: number;
-  ad_tests_live: number;
-  ad_tests_winners: number;
-  /** Month-to-date spend. */
-  latest_spend: number | null;
-  latest_leads: number | null;
-  latest_booked_calls: number | null;
-  latest_cpl: number | null;
-  latest_cost_per_booked_call: number | null;
-  /** First day with report data this month; null when nothing was logged. */
-  latest_period: string | null;
-  latest_period_end: string | null;
-  is_inactive: boolean;
-  risk_score: number;
-};
-
-/** Days without an update before a client counts as stalled (mirrors the views). */
-export const STALE_DAYS = 14;
-
-/** Paused and Churn clients are not worked actively and stay out of every indicator. */
-export function isInactiveStatus(status: ClientStatus | null | undefined) {
-  return status === "Paused" || status === "Churn";
-}
-
-export function onlyActive<T extends { status: ClientStatus }>(rows: readonly T[]) {
-  return rows.filter((row) => !isInactiveStatus(row.status));
+/** Inactive (paused or churned) clients stay out of every indicator; the flag comes from client_overview. */
+export function onlyActive<T extends { is_inactive: boolean }>(rows: readonly T[]) {
+  return rows.filter((row) => !row.is_inactive);
 }
 
 export function fmtMoney(v: number) {

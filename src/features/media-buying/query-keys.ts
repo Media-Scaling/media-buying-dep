@@ -8,6 +8,7 @@ export const mediaBuyingKeys = {
     clientId
       ? ([...mediaBuyingKeys.all, "month-to-date", clientId] as const)
       : ([...mediaBuyingKeys.all, "month-to-date"] as const),
+  portfolioMonthToDate: () => [...mediaBuyingKeys.all, "portfolio-month-to-date"] as const,
   reportCampaigns: (reportId: string | null) =>
     [...mediaBuyingKeys.all, "report-campaigns", reportId] as const,
 };

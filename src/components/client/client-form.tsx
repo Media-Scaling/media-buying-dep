@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
-import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview, useClientsData } from "@/features/portfolio/queries";
+import { useClientsData } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import {
   activeClientStatuses,
   clientStatusFor,
@@ -42,10 +42,10 @@ export function ClientForm({ client }: { client: Client }) {
   );
   const statusOptions = useMemo(() => {
     const active = activeClientStatuses(clientStatuses);
-    const current = clientStatusFor(clientStatuses, client.status_id, client.status);
+    const current = clientStatusFor(clientStatuses, client.status_id);
     return current && !current.is_active ? [current, ...active] : active;
-  }, [client.status, client.status_id, clientStatuses]);
-  const currentStatusId = clientStatusFor(clientStatuses, client.status_id, client.status)?.id;
+  }, [client.status_id, clientStatuses]);
+  const currentStatusId = clientStatusFor(clientStatuses, client.status_id)?.id;
 
   const initial = useMemo(
     () => clientToFormValues(client, currentStatusId ?? client.status_id),
@@ -90,10 +90,7 @@ export function ClientForm({ client }: { client: Client }) {
       success: "Client saved",
     });
     if (ok) {
-      await queryClient.invalidateQueries({ queryKey: portfolioKeys.client(client.id) });
-      await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
-      await queryClient.invalidateQueries({ queryKey: portfolioKeys.assignmentHistory(client.id) });
-      await invalidatePortfolioOverview(queryClient);
+      await invalidateAfterWrite(queryClient, "clients");
     }
     setSaving(false);
   }

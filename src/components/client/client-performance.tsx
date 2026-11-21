@@ -15,7 +15,7 @@ import {
   validateReportPeriod,
   type ReportPeriodMode,
 } from "@/features/media-buying/report-form";
-import { invalidatePortfolioOverview } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -289,11 +289,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     }
 
     setSaving(false);
-    await queryClient.invalidateQueries({ queryKey: mediaBuyingKeys.reports(clientId) });
-    await queryClient.invalidateQueries({ queryKey: mediaBuyingKeys.reports() });
-    await queryClient.invalidateQueries({ queryKey: mediaBuyingKeys.reportCampaigns(reportId) });
-    await queryClient.invalidateQueries({ queryKey: mediaBuyingKeys.monthToDate() });
-    await invalidatePortfolioOverview(queryClient);
+    await invalidateAfterWrite(queryClient, "performance_reports");
     toast.success(editingReportId ? "Report updated" : "Report saved");
     setExpanded(reportId);
     setShowForm(false);

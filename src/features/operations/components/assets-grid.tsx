@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Chip } from "@/components/app/chip";
 import { Legend } from "@/components/app/empty-state";
 import { phaseTone, toneClass } from "@/components/app/status-tone";
-import { cpDisplayName, type Client } from "@/lib/am";
+import { cpDisplayName } from "@/lib/am";
+import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { cn } from "@/lib/utils";
 import { AssetStatusMenu } from "./asset-status-menu";
 import {
@@ -16,7 +17,16 @@ import {
 } from "../model/setup";
 
 export type AssetsGridRow = {
-  client: Pick<Client, "id" | "name" | "business" | "client_partner" | "phase" | "status">;
+  client: Pick<
+    ClientOverviewRow,
+    | "client_id"
+    | "name"
+    | "business"
+    | "client_partner"
+    | "is_paused"
+    | "assets_done"
+    | "assets_total"
+  >;
   setup: SetupSummaryRow | null;
 };
 
@@ -65,17 +75,17 @@ export function AssetsGrid({
           </thead>
           <tbody>
             {rows.map(({ client, setup }) => {
-              const done = setup?.steps_ok ?? 0;
-              const paused = client.phase === "Paused" || client.status === "Paused";
+              const done = client.assets_done;
+              const paused = client.is_paused;
               return (
-                <tr key={client.id} className={cn("group", paused && "opacity-70")}>
+                <tr key={client.client_id} className={cn("group", paused && "opacity-70")}>
                   <th
                     scope="row"
                     className="sticky left-0 z-10 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2 text-left font-normal shadow-[1px_0_0_var(--color-border)] group-last:border-b-0 group-hover:bg-sunk sm:w-[240px] sm:max-w-[240px] sm:px-4"
                   >
                     <Link
                       to="/clients/$clientId"
-                      params={{ clientId: client.id }}
+                      params={{ clientId: client.client_id }}
                       className="block truncate text-[13.5px] font-bold text-foreground hover:underline"
                     >
                       {client.business || client.name}
@@ -93,10 +103,10 @@ export function AssetsGrid({
                     <span
                       className={cn(
                         "font-mono text-[13px] font-medium tabular-nums",
-                        done === SETUP_STEPS.length ? "text-success" : "text-muted-foreground",
+                        done === client.assets_total ? "text-success" : "text-muted-foreground",
                       )}
                     >
-                      {done}/{SETUP_STEPS.length}
+                      {done}/{client.assets_total}
                     </span>
                   </td>
                   {SETUP_STEPS.map((step) => (
@@ -109,7 +119,7 @@ export function AssetsGrid({
                         status={setup?.[step] ?? null}
                         label={`${setupStepLabel[step]} for ${client.business || client.name}`}
                         disabled={readOnly || !setup}
-                        onChange={(status) => onChange(client.id, step, status)}
+                        onChange={(status) => onChange(client.client_id, step, status)}
                       />
                     </td>
                   ))}

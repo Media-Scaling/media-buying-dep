@@ -7,18 +7,17 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBand } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { PillSelect, Segmented } from "@/components/app/segmented";
-import { useClientsData } from "@/features/portfolio/queries";
+import { useClientOverview } from "@/features/portfolio/queries";
 import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
 import { useUpdateAsset } from "../api/asset-mutations";
 import { useSetupSummary } from "../api/setup-queries";
 import { AssetsGrid } from "../components/assets-grid";
-import { SETUP_STEPS } from "../model/setup";
 
 type View = "all" | "attention" | "waiting" | "done";
 
 /** Cross-client asset grid: every client against the 9 assets, editable in place. */
 export function SetupPage() {
-  const clientsQuery = useClientsData();
+  const clientsQuery = useClientOverview();
   const summaryQuery = useSetupSummary();
   const updateAsset = useUpdateAsset();
 
@@ -28,7 +27,7 @@ export function SetupPage() {
 
   // Churned clients left; paused ones stay visible (dimmed) like on the sheet.
   const clients = useMemo(
-    () => (clientsQuery.data ?? []).filter(({ client }) => client.status !== "Churn"),
+    () => (clientsQuery.data ?? []).filter((client) => client.in_pipeline),
     [clientsQuery.data],
   );
   const byClient = useMemo(
@@ -37,22 +36,22 @@ export function SetupPage() {
   );
 
   const cpOptions = useMemo(
-    () => clientPartnerFilterOptions(clients.map(({ client }) => client.client_partner)),
+    () => clientPartnerFilterOptions(clients.map((client) => client.client_partner)),
     [clients],
   );
 
   const allRows = useMemo(
-    () => clients.map(({ client }) => ({ client, setup: byClient.get(client.id) ?? null })),
+    () => clients.map((client) => ({ client, setup: byClient.get(client.client_id) ?? null })),
     [clients, byClient],
   );
 
   const counts = useMemo(
     () => ({
-      attention: allRows.filter((row) => (row.setup?.steps_issue ?? 0) > 0).length,
-      waiting: allRows.filter((row) => SETUP_STEPS.some((step) => row.setup?.[step] === "Sent"))
-        .length,
-      done: allRows.filter((row) => (row.setup?.steps_ok ?? 0) === SETUP_STEPS.length).length,
-      approved: allRows.reduce((sum, row) => sum + (row.setup?.steps_ok ?? 0), 0),
+      attention: allRows.filter(({ client }) => client.assets_not_approved > 0).length,
+      waiting: allRows.filter(({ client }) => client.assets_sent > 0).length,
+      done: allRows.filter(({ client }) => client.assets_done === client.assets_total).length,
+      approved: allRows.reduce((sum, { client }) => sum + client.assets_done, 0),
+      total: allRows.reduce((sum, { client }) => sum + client.assets_total, 0),
     }),
     [allRows],
   );
@@ -65,10 +64,10 @@ export function SetupPage() {
           !term || `${client.name} ${client.business ?? ""}`.toLowerCase().includes(term),
       )
       .filter(({ client }) => matchesClientPartner(client.client_partner, cpFilter))
-      .filter(({ setup }) => {
-        if (view === "attention") return (setup?.steps_issue ?? 0) > 0;
-        if (view === "waiting") return SETUP_STEPS.some((step) => setup?.[step] === "Sent");
-        if (view === "done") return (setup?.steps_ok ?? 0) === SETUP_STEPS.length;
+      .filter(({ client }) => {
+        if (view === "attention") return client.assets_not_approved > 0;
+        if (view === "waiting") return client.assets_sent > 0;
+        if (view === "done") return client.assets_done === client.assets_total;
         return true;
       })
       .sort((a, b) =>
@@ -78,7 +77,7 @@ export function SetupPage() {
 
   const isLoading = clientsQuery.isPending || summaryQuery.isPending;
   const isError = clientsQuery.isError || summaryQuery.isError;
-  const totalCells = allRows.length * SETUP_STEPS.length;
+  const totalCells = counts.total;
 
   return (
     <div className="space-y-5">

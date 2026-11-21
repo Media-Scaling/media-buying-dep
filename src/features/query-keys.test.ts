@@ -3,17 +3,14 @@ import { managementKeys } from "./management/query-keys.ts";
 import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
+import { clientStatusKeys } from "./portfolio/client-status-keys.ts";
 import { portfolioKeys } from "./portfolio/query-keys.ts";
+import { INVALIDATION_MAP, keysToInvalidate, queryKeys, type DataSource } from "./query-keys.ts";
 
-const roots = [
-  managementKeys.all[0],
-  mediaBuyingKeys.all[0],
-  notificationKeys.all[0],
-  operationsKeys.all[0],
-  portfolioKeys.all[0],
-];
-
+const roots = Object.values(queryKeys).map((domain) => domain.all[0]);
 assert.equal(new Set(roots).size, roots.length, "Every domain must own a distinct cache root");
+
+assert.deepEqual(portfolioKeys.overview(), ["portfolio", "overview"]);
 assert.deepEqual(portfolioKeys.client("client-1"), ["portfolio", "client", "client-1"]);
 assert.deepEqual(portfolioKeys.assignmentHistory("client-1"), [
   "portfolio",
@@ -24,5 +21,73 @@ assert.deepEqual(notificationKeys.list(true), ["notifications", "list", { unread
 assert.deepEqual(operationsKeys.testSlots("client-1"), ["operations", "test-slots", "client-1"]);
 assert.deepEqual(operationsKeys.testSlotSummary(), ["operations", "test-slot-summary"]);
 assert.deepEqual(mediaBuyingKeys.reports("client-1"), ["media-buying", "reports", "client-1"]);
+
+// Which screens refresh after which change. A key is covered when one of the
+// invalidated roots is its prefix.
+function covered(source: DataSource, key: readonly unknown[]) {
+  return keysToInvalidate([source]).some((root) =>
+    root.every((part, index) => key[index] === part),
+  );
+}
+
+const screens = {
+  overviewPipelineListAndGrid: portfolioKeys.overview(),
+  clientPage: portfolioKeys.client("c1"),
+  clientActivity: portfolioKeys.assignmentHistory("c1"),
+  clientAssetsTab: operationsKeys.setupChecks("c1"),
+  assetsGridCells: operationsKeys.setupSummary(),
+  adTests: operationsKeys.testSlotSummary(),
+  reportsRows: mediaBuyingKeys.monthToDate(),
+  reportsTotals: mediaBuyingKeys.portfolioMonthToDate(),
+  clientPerformance: mediaBuyingKeys.reports("c1"),
+  statusCatalog: clientStatusKeys.all,
+  team: managementKeys.team(),
+};
+
+// An asset status change (client page or grid) must reach every screen that shows assets.
+for (const key of [
+  screens.overviewPipelineListAndGrid,
+  screens.clientPage,
+  screens.clientActivity,
+  screens.clientAssetsTab,
+  screens.assetsGridCells,
+]) {
+  assert.ok(covered("client_assets", key), `client_assets -> ${key.join("/")}`);
+}
+
+// A client field change reaches the lists, the page, the grid and the reports.
+for (const key of [
+  screens.overviewPipelineListAndGrid,
+  screens.clientPage,
+  screens.clientActivity,
+  screens.assetsGridCells,
+  screens.reportsRows,
+  screens.reportsTotals,
+]) {
+  assert.ok(covered("clients", key), `clients -> ${key.join("/")}`);
+}
+
+// Reports change the overview (month-to-date numbers live there too).
+assert.ok(covered("performance_reports", screens.overviewPipelineListAndGrid));
+assert.ok(covered("performance_reports", screens.reportsTotals));
+assert.ok(covered("performance_reports", screens.clientPerformance));
+// Ad tests change the client page counts and the Ad tests screen.
+assert.ok(covered("ad_tests", screens.clientPage));
+assert.ok(covered("ad_tests", screens.adTests));
+// Status catalog edits change names/colors everywhere.
+for (const key of [
+  screens.statusCatalog,
+  screens.overviewPipelineListAndGrid,
+  screens.reportsRows,
+]) {
+  assert.ok(covered("client_statuses", key));
+}
+assert.ok(covered("team", screens.team));
+assert.ok(!covered("team", screens.reportsRows), "team changes do not refetch reports");
+
+// Roots are de-duplicated across sources.
+const merged = keysToInvalidate(["clients", "client_assets"]);
+assert.equal(new Set(merged.map((key) => key.join("/"))).size, merged.length);
+assert.ok(Object.keys(INVALIDATION_MAP).length >= 6);
 
 console.log("domain query-key checks passed");

@@ -6,20 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview, useClient } from "@/features/portfolio/queries";
+import { useClient, useClientOverviewRow } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import {
   clientStatusFor,
   clientStatusTone,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import {
-  ClientSetup,
-  ClientTestSlots,
-  operationsKeys,
-  useClientSetupChecks,
-  useClientTestSlots,
-} from "@/features/operations";
+import { ClientSetup, ClientTestSlots } from "@/features/operations";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -36,7 +30,7 @@ import { phaseTone, toneClass } from "@/components/app/status-tone";
 import { ClientAssignmentHistory } from "@/components/client/client-assignment-history";
 import { ClientForm } from "@/components/client/client-form";
 import { ClientPerformance } from "@/components/client/client-performance";
-import { DELIVERY_STAGE_COUNT, cpDisplayName, stageNumber } from "@/lib/am";
+import { DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
 import { formatDate } from "@/lib/format";
 
 type ClientSection = "summary" | "assets" | "ad-tests" | "performance" | "activity";
@@ -75,8 +69,8 @@ function ClientDetailPage() {
   const [activeSection, setActiveSection] = useState<ClientSection>("summary");
 
   const clientQuery = useClient(clientId);
-  const assetsQuery = useClientSetupChecks(clientId);
-  const testsQuery = useClientTestSlots(clientId);
+  // Same cache entry as useClient: the client's canonical indicators.
+  const overviewQuery = useClientOverviewRow(clientId);
 
   if (clientQuery.isPending)
     return (
@@ -102,14 +96,15 @@ function ClientDetailPage() {
     );
 
   const client = clientQuery.data;
-  const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
+  const overview = overviewQuery.data;
+  const clientStatus = clientStatusFor(clientStatuses, client.status_id);
   const cpName = cpDisplayName(client.client_partner);
-  const stage = stageNumber(client.phase);
-  const assets = assetsQuery.data ?? [];
-  const approved = assets.filter((asset) => asset.status === "Approved").length;
-  const notApproved = assets.filter((asset) => asset.status === "Not approved").length;
-  const tests = testsQuery.data ?? [];
-  const liveTests = tests.filter((test) => test.status === "Live").length;
+  const stage = overview?.stage_number ?? null;
+  const approved = overview?.assets_done ?? 0;
+  const assetsTotal = overview?.assets_total ?? 0;
+  const notApproved = overview?.assets_not_approved ?? 0;
+  const testsTotal = overview?.ad_tests_total ?? 0;
+  const liveTests = overview?.ad_tests_live ?? 0;
 
   async function removeClient() {
     if (!window.confirm("Delete this client with its assets, ad tests and reports?")) return;
@@ -118,10 +113,7 @@ function ClientDetailPage() {
       success: "Client deleted",
     });
     if (!ok) return;
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.testSlotSummary() });
-    await invalidatePortfolioOverview(queryClient);
+    await invalidateAfterWrite(queryClient, "clients");
     navigate({ to: "/clients" });
   }
 
@@ -141,7 +133,7 @@ function ClientDetailPage() {
           <span className="flex flex-wrap items-center gap-2">
             {client.business && <span className="text-white/80">{client.name}</span>}
             <Chip tone={clientStatusTone(clientStatus?.color)}>
-              {clientStatus?.name ?? client.status}
+              {clientStatus?.name ?? overview?.status_name}
             </Chip>
             <Chip tone={toneClass[phaseTone[client.phase]]}>{client.phase}</Chip>
             {client.offer && <Chip tone={toneClass.blue}>{client.offer}</Chip>}
@@ -178,10 +170,10 @@ function ClientDetailPage() {
           },
           {
             label: "Assets approved",
-            value: `${approved}/${assets.length || 9}`,
+            value: `${approved}/${assetsTotal}`,
             hint: notApproved > 0 ? `${notApproved} not approved` : "of 9 assets",
           },
-          { label: "Ad tests", value: String(tests.length), hint: `${liveTests} live` },
+          { label: "Ad tests", value: String(testsTotal), hint: `${liveTests} live` },
           { label: "Last update", value: formatDate(client.last_update), hint: cpName },
         ]}
       >

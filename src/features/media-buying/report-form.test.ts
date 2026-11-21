@@ -47,7 +47,9 @@ assert.deepEqual(validateReportPeriod("2026-09-01", "2026-09-14"), {
   periodEnd: "2026-09-14",
 });
 assert.throws(() => validateReportPeriod("2026-09-14", "2026-09-01"), /end date/i);
-assert.equal(todayDateInput(new Date(2026, 8, 14)), "2026-09-14");
+assert.equal(todayDateInput(new Date("2026-09-14T16:00:00Z")), "2026-09-14");
+// 02:00 UTC is still the previous evening in New York: the business day has not turned yet.
+assert.equal(todayDateInput(new Date("2026-11-21T02:00:00Z")), "2026-11-20");
 
 // Calculated metrics (same rules as the database generated columns)
 assert.deepEqual(

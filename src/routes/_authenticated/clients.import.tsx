@@ -6,10 +6,8 @@ import type { Json } from "@/integrations/supabase/types";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import {
-  invalidatePortfolioOverview,
-  useClientImportIdentities,
-} from "@/features/portfolio/queries";
+import { useClientImportIdentities } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { operationsKeys } from "@/features/operations";
 import { amDisplayName } from "@/lib/am";
 import { clientIdentityError, clientIdentityKey } from "@/lib/client-identity";
@@ -169,13 +167,7 @@ function ClientImportPage() {
     }));
 
     setResults(imported);
-    await Promise.allSettled([
-      queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() }),
-      queryClient.invalidateQueries({ queryKey: portfolioKeys.importIdentities() }),
-      queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() }),
-      queryClient.invalidateQueries({ queryKey: operationsKeys.testSlotSummary() }),
-      invalidatePortfolioOverview(queryClient),
-    ]);
+    await Promise.allSettled([invalidateAfterWrite(queryClient, "clients")]);
   }
 
   return (

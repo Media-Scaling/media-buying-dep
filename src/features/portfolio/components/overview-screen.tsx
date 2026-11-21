@@ -7,7 +7,8 @@ import { EmptyState, Legend } from "@/components/app/empty-state";
 import { PageBand, SectionTitle } from "@/components/app/page-band";
 import { AssetBar, StageBar } from "@/components/app/progress-bars";
 import { phaseTone, toneClass, toneFill } from "@/components/app/status-tone";
-import { CLIENT_PHASES, DELIVERY_STAGE_COUNT, cpDisplayName, type ClientRiskRow } from "@/lib/am";
+import { CLIENT_PHASES, DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
+import type { ClientOverviewRow } from "../client-overview";
 import { cn } from "@/lib/utils";
 import {
   inPipeline,
@@ -28,14 +29,13 @@ function stageLabel(phase: (typeof CLIENT_PHASES)[number]) {
 }
 
 export type OverviewScreenProps = {
-  rows: ClientRiskRow[];
-  /** Client ids whose "VSL recorded" asset is approved. */
-  vslRecordedIds: ReadonlySet<string>;
+  /** Rows of client_overview: every count below reads its flags. */
+  rows: ClientOverviewRow[];
   canAddClient: boolean;
 };
 
 /** The dashboard Logan asked for: every ads client's progress at a glance. */
-export function OverviewScreen({ rows, vslRecordedIds, canAddClient }: OverviewScreenProps) {
+export function OverviewScreen({ rows, canAddClient }: OverviewScreenProps) {
   const pipeline = useMemo(() => inPipeline(rows), [rows]);
   const distribution = useMemo(() => stageDistribution(pipeline), [pipeline]);
   const attention = useMemo(() => needsAttention(pipeline), [pipeline]);
@@ -53,8 +53,8 @@ export function OverviewScreen({ rows, vslRecordedIds, canAddClient }: OverviewS
 
   const paused = pipeline.filter(isPausedClient).length;
   const live = pipeline.filter(isAdsLive).length;
-  const vslRecorded = pipeline.filter((row) => vslRecordedIds.has(row.client_id)).length;
-  const building = pipeline.length - paused - live;
+  const vslRecorded = pipeline.filter((row) => row.vsl_recorded).length;
+  const building = pipeline.filter((row) => row.is_building).length;
   const maxCount = Math.max(1, ...distribution.map((d) => d.count));
 
   const addClient = canAddClient ? (
@@ -266,7 +266,7 @@ export function OverviewScreen({ rows, vslRecordedIds, canAddClient }: OverviewS
             </div>
             <ul className="divide-y divide-border border-t border-border md:border-t-0">
               {progressRows.map((row) => {
-                const column = pipelineColumnFor(row);
+                const column = pipelineColumnFor(row) ?? row.phase;
                 return (
                   <li key={row.client_id}>
                     <Link

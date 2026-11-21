@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
+import { useRealtimeSync } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL, amDisplayName } from "@/lib/am";
 import { AppNavigation } from "@/components/app/app-navigation";
@@ -64,6 +65,8 @@ function AuthedLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: profile } = useCurrentProfile();
+  // Other tabs and users' changes refresh every screen without a reload.
+  useRealtimeSync(profile?.is_active === true);
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(readCollapsedNavigation);
   const pathname = useRouterState({ select: (state) => state.location.pathname });

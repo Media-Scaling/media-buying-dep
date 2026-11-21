@@ -1,4 +1,5 @@
 import type { PerformanceReport } from "../../lib/am.ts";
+import { businessDate } from "../../lib/business-calendar.ts";
 import { parseNumberInput } from "../../lib/numeric-input.ts";
 
 export type ReportPeriodMode = "daily" | "range";
@@ -186,12 +187,9 @@ export function formatReportPeriod(periodStart: string, periodEnd: string) {
   return `${start} – ${formatDateValue(periodEnd)}`;
 }
 
+/** Today on the business calendar (same day the database uses for month to date). */
 export function todayDateInput(now = new Date()) {
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
+  return businessDate(now);
 }
 
 function formatDateValue(value: string) {

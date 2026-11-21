@@ -10,6 +10,7 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -40,8 +41,6 @@ import {
   cpDisplayName,
   matchesClientPartner,
   formatDate,
-  isInactiveStatus,
-  pct,
 } from "@/lib/am";
 
 export const Route = createFileRoute("/_authenticated/clients/")({
@@ -158,16 +157,16 @@ function ClientsPage() {
   }
 
   const rows = useMemo(() => {
-    const filtered = (data ?? []).filter(({ client, progress }) => {
-      const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
+    const filtered = (data ?? []).filter(({ client, overview }) => {
+      const clientStatus = clientStatusFor(clientStatuses, client.status_id);
       if (status && clientStatus?.id !== status) return false;
       if (priority && client.offer !== priority) return false;
       if (productFilter && client.niche !== productFilter) return false;
-      if (phase && progress.phase !== phase) return false;
+      if (phase && overview.phase !== phase) return false;
       if (!matchesClientPartner(client.client_partner, amFilter)) return false;
       if (
         search &&
-        !`${client.name} ${client.business ?? ""} ${client.niche ?? ""} ${clientStatus?.name ?? client.status}`
+        !`${client.name} ${client.business ?? ""} ${client.niche ?? ""} ${overview.status_name}`
           .toLowerCase()
           .includes(search.toLowerCase())
       )
@@ -193,19 +192,13 @@ function ClientsPage() {
         case "status":
           return (
             dir *
-            ((clientStatusFor(clientStatuses, a.client.status_id, a.client.status)?.display_order ??
-              999) -
-              (clientStatusFor(clientStatuses, b.client.status_id, b.client.status)
-                ?.display_order ?? 999))
+            ((clientStatusFor(clientStatuses, a.client.status_id)?.display_order ?? 999) -
+              (clientStatusFor(clientStatuses, b.client.status_id)?.display_order ?? 999))
           );
         case "phase":
-          return dir * (phaseOrder(a.progress.phase) - phaseOrder(b.progress.phase));
+          return dir * (phaseOrder(a.overview.phase) - phaseOrder(b.overview.phase));
         case "checklist":
-          return (
-            dir *
-            (pct(a.progress.assets_done, a.progress.assets_total) -
-              pct(b.progress.assets_done, b.progress.assets_total))
-          );
+          return dir * (a.overview.assets_pct - b.overview.assets_pct);
         case "updated": {
           const ta = new Date(a.client.last_update).getTime();
           const tb = new Date(b.client.last_update).getTime();
@@ -274,7 +267,7 @@ function ClientsPage() {
       },
     );
     if (ok) {
-      await queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+      await invalidateAfterWrite(queryClient, "clients");
       setSelectedClientIds(new Set());
       setBulkStatusId("");
     }
@@ -283,18 +276,15 @@ function ClientsPage() {
 
   const summary = useMemo(() => {
     // The list shows every client; the indicators count active accounts only.
-    const all = (data ?? []).filter(({ client }) => !isInactiveStatus(client.status));
+    const all = (data ?? []).filter(({ overview }) => !overview.is_inactive);
     const avg = all.length
-      ? Math.round(
-          all.reduce((s, r) => s + pct(r.progress.assets_done, r.progress.assets_total), 0) /
-            all.length,
-        )
+      ? Math.round(all.reduce((s, r) => s + r.overview.assets_pct, 0) / all.length)
       : 0;
     return {
       total: all.length,
       avg,
-      live: all.filter((r) => ["Go live", "Optimize", "Scale"].includes(r.progress.phase)).length,
-      notStarted: all.filter((r) => r.progress.assets_done === 0).length,
+      live: all.filter((r) => r.overview.ads_live).length,
+      notStarted: all.filter((r) => r.overview.assets_done === 0).length,
     };
   }, [data]);
 
@@ -576,7 +566,7 @@ function ClientsPage() {
                     loadingLabel=""
                     errorLabel="Couldn't load clients."
                     onRetry={() =>
-                      void queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() })
+                      void queryClient.invalidateQueries({ queryKey: portfolioKeys.overview() })
                     }
                   />
                 </td>
@@ -612,9 +602,9 @@ function ClientsPage() {
                 </td>
               </tr>
             )}
-            {rows.map(({ client, progress }) => {
-              const total = progress.assets_total;
-              const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
+            {rows.map(({ client, overview }) => {
+              const total = overview.assets_total;
+              const clientStatus = clientStatusFor(clientStatuses, client.status_id);
               return (
                 <tr
                   key={client.id}
@@ -666,23 +656,23 @@ function ClientsPage() {
                   {visibleColumnSet.has("status") && (
                     <td className="px-3 py-3">
                       <Chip tone={clientStatusTone(clientStatus?.color)}>
-                        {clientStatus?.name ?? client.status}
+                        {clientStatus?.name ?? overview.status_name}
                       </Chip>
                     </td>
                   )}
                   {visibleColumnSet.has("phase") && (
                     <td className="px-3 py-3">
-                      <span className="block text-[13px] font-medium">{progress.phase}</span>
+                      <span className="block text-[13px] font-medium">{overview.phase}</span>
                       <StageBar
-                        phase={progress.phase}
-                        stage={progress.stage_number}
+                        phase={overview.phase}
+                        stage={overview.stage_number}
                         className="mt-1 w-32"
                       />
                     </td>
                   )}
                   {visibleColumnSet.has("checklist") && (
                     <td className="px-3 py-3">
-                      <AssetBar done={progress.assets_done} total={total} className="w-32" />
+                      <AssetBar done={overview.assets_done} total={total} className="w-32" />
                     </td>
                   )}
                   {visibleColumnSet.has("updated") && (

@@ -23,6 +23,7 @@
     "test:format": "node --experimental-strip-types src/lib/format.test.ts",
     "test:report-form": "node --experimental-strip-types src/features/media-buying/report-form.test.ts",
     "test:account-operations": "node --experimental-strip-types src/lib/account-operations.test.ts",
+    "test:business-calendar": "node --experimental-strip-types src/lib/business-calendar.test.ts",
     "lint": "eslint .",
     "lint:files": "eslint",
     "format": "prettier --write ."

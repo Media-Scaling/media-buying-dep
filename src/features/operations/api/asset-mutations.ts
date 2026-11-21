@@ -2,17 +2,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
-import { portfolioKeys } from "@/features/portfolio/query-keys";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import type { SetupStatus, SetupStep } from "../model/setup";
-import { operationsKeys } from "../query-keys";
 
 export type AssetPatch = { status?: SetupStatus; link?: string | null; notes?: string | null };
 
 /**
- * Updates one asset of one client (client_assets is unique per client + asset)
- * and refreshes every view that counts assets: the client's checklist, the
- * cross-client grid, the client list, progress and the risk overview (an asset
- * change also touches clients.last_update).
+ * Updates one asset of one client (client_assets is unique per client + asset).
+ * The database moves clients.last_update and logs the change; the app then
+ * refreshes every screen that reads assets: client tabs and activity, the
+ * Assets grid, Overview, Pipeline, the client list and the client page.
  */
 export function useUpdateAsset() {
   const queryClient = useQueryClient();
@@ -23,11 +22,7 @@ export function useUpdateAsset() {
         { error: "Couldn't save this asset" },
       );
       if (!ok) return false;
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: operationsKeys.setupChecks(clientId) }),
-        queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() }),
-        queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
-      ]);
+      await invalidateAfterWrite(queryClient, "client_assets");
       return true;
     },
     [queryClient],

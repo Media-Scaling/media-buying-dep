@@ -1,10 +1,12 @@
 export const portfolioKeys = {
   all: ["portfolio"] as const,
-  clients: () => [...portfolioKeys.all, "clients"] as const,
+  /** Every row of client_overview (Overview, Pipeline, Clients list, Assets grid, Reports). */
+  overview: () => [...portfolioKeys.all, "overview"] as const,
+  /** One row of client_overview (client page). */
   client: (clientId: string) => [...portfolioKeys.all, "client", clientId] as const,
+  /** Activity history of one client (activity_events). */
   assignmentHistory: (clientId: string) =>
     [...portfolioKeys.all, "assignment-history", clientId] as const,
   importIdentities: () => [...portfolioKeys.all, "import-identities"] as const,
   operationOverview: () => [...portfolioKeys.all, "operation-overview"] as const,
-  riskOverview: () => [...portfolioKeys.all, "risk-overview"] as const,
 };

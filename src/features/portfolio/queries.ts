@@ -1,49 +1,68 @@
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  emptyProgress,
-  type AmOperationRow,
-  type Client,
-  type ClientRiskRow,
-  type Progress,
-} from "@/lib/am";
+import type { AmOperationRow } from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
+import {
+  clientFromOverview,
+  toClientOverviewRow,
+  type ClientOverviewRow,
+  type PortfolioMonthToDate,
+} from "./client-overview";
 import { portfolioKeys } from "./query-keys";
+import { mediaBuyingKeys } from "../media-buying/query-keys";
 
-export async function getClientsData() {
-  const [clients, progress] = await Promise.all([
-    supabase.from("clients").select("*").order("name"),
-    supabase.from("client_progress").select("*"),
-  ]);
-  if (clients.error) throw clients.error;
-  if (progress.error) throw progress.error;
-
-  const progressByClient = new Map<string, Progress>();
-  for (const row of (progress.data ?? []) as unknown as Progress[]) {
-    progressByClient.set(row.client_id, row);
-  }
-
-  return ((clients.data ?? []) as Client[]).map((client) => ({
-    client,
-    progress: progressByClient.get(client.id) ?? emptyProgress(client),
-  }));
-}
-
-export function useClientsData() {
-  return useQuery({ queryKey: portfolioKeys.clients(), queryFn: getClientsData });
-}
-
-export async function getClient(clientId: string) {
-  const { data, error } = await supabase.from("clients").select("*").eq("id", clientId).single();
+/** Every visible client from the canonical view, ordered by name. */
+export async function getClientOverview() {
+  const { data, error } = await supabase.from("client_overview").select("*").order("name");
   if (error) throw error;
-  return data as unknown as Client;
+  return (data ?? []).map((row) => toClientOverviewRow(row as Record<string, unknown>));
 }
 
+/** Rows of client_overview: the source of every client indicator on every screen. */
+export function useClientOverview() {
+  return useQuery({ queryKey: portfolioKeys.overview(), queryFn: getClientOverview });
+}
+
+/**
+ * Client list shape used by screens that edit or filter client fields:
+ * `client` is the editable record, `overview` carries the derived indicators.
+ * Same query (and cache entry) as useClientOverview.
+ */
+export function useClientsData() {
+  return useQuery({
+    queryKey: portfolioKeys.overview(),
+    queryFn: getClientOverview,
+    select: (rows: ClientOverviewRow[]) =>
+      rows.map((overview) => ({ client: clientFromOverview(overview), overview })),
+  });
+}
+
+export async function getClientOverviewRow(clientId: string) {
+  const { data, error } = await supabase
+    .from("client_overview")
+    .select("*")
+    .eq("client_id", clientId)
+    .single();
+  if (error) throw error;
+  return toClientOverviewRow(data as Record<string, unknown>);
+}
+
+/** One client's indicators (stage, assets, tests, last update) for the client page. */
+export function useClientOverviewRow(clientId: string) {
+  return useQuery({
+    queryKey: portfolioKeys.client(clientId),
+    queryFn: () => getClientOverviewRow(clientId),
+    enabled: Boolean(clientId),
+  });
+}
+
+/** One client's editable record. Shares the cache entry with useClientOverviewRow. */
 export function useClient(clientId: string) {
   return useQuery({
     queryKey: portfolioKeys.client(clientId),
-    queryFn: () => getClient(clientId),
+    queryFn: () => getClientOverviewRow(clientId),
     enabled: Boolean(clientId),
+    select: clientFromOverview,
   });
 }
 
@@ -97,23 +116,34 @@ export function useAmOperationOverview(enabled = true) {
   });
 }
 
-export async function getClientRiskOverview() {
+/** Portfolio month-to-date totals over active clients (Reports summary). */
+export async function getPortfolioMonthToDate(): Promise<PortfolioMonthToDate> {
   const { data, error } = await supabase
-    .from("client_risk_overview")
+    .from("portfolio_performance_month_to_date")
     .select("*")
-    .order("risk_score", { ascending: false });
+    .single();
   if (error) throw error;
-  return (data ?? []) as unknown as ClientRiskRow[];
+  const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+  return {
+    window_start: data.window_start ?? "",
+    window_end: data.window_end ?? "",
+    active_clients: data.active_clients ?? 0,
+    clients_with_data: data.clients_with_data ?? 0,
+    spend: number(data.spend) ?? 0,
+    impressions: number(data.impressions) ?? 0,
+    clicks: number(data.clicks) ?? 0,
+    leads: number(data.leads) ?? 0,
+    booked_calls: number(data.booked_calls) ?? 0,
+    ctr: number(data.ctr),
+    cpc: number(data.cpc),
+    cpl: number(data.cpl),
+    cost_per_booked_call: number(data.cost_per_booked_call),
+  };
 }
 
-export function useClientRiskOverview() {
-  return useQuery({ queryKey: portfolioKeys.riskOverview(), queryFn: getClientRiskOverview });
-}
-
-/** Refreshes database aggregates used by the dashboard and manager operation view. */
-export async function invalidatePortfolioOverview(queryClient: QueryClient) {
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: portfolioKeys.riskOverview() }),
-    queryClient.invalidateQueries({ queryKey: portfolioKeys.operationOverview() }),
-  ]);
+export function usePortfolioMonthToDate() {
+  return useQuery({
+    queryKey: mediaBuyingKeys.portfolioMonthToDate(),
+    queryFn: getPortfolioMonthToDate,
+  });
 }

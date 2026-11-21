@@ -11,9 +11,10 @@ import {
   type ClientStatusDefinition,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import { useAmOperationOverview, useClientRiskOverview } from "@/features/portfolio/queries";
+import { useAmOperationOverview, useClientOverview } from "@/features/portfolio/queries";
 import { isStaleAccount, operationalStage } from "@/features/operations/model/account-operation";
-import { amDisplayName, onlyActive, type AmOperationRow, type ClientRiskRow } from "@/lib/am";
+import { amDisplayName, onlyActive, type AmOperationRow } from "@/lib/am";
+import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { formatCurrency } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/team-performance")({
@@ -40,7 +41,7 @@ function cpl(spend: number, leads: number) {
 
 function TeamPerformancePage() {
   const overviewQuery = useAmOperationOverview();
-  const risksQuery = useClientRiskOverview();
+  const risksQuery = useClientOverview();
   const accountManagersQuery = useAccountManagers();
   const clientStatusesQuery = useClientStatuses();
   const [search, setSearch] = useState("");
@@ -245,7 +246,7 @@ function TeamRow({
   onToggle,
 }: {
   row: TeamPerformanceRow;
-  clients: ClientRiskRow[];
+  clients: ClientOverviewRow[];
   clientStatuses: ClientStatusDefinition[];
   expanded: boolean;
   onToggle: () => void;
@@ -303,7 +304,7 @@ function ClientBreakdown({
   clients,
   clientStatuses,
 }: {
-  clients: ClientRiskRow[];
+  clients: ClientOverviewRow[];
   clientStatuses: ClientStatusDefinition[];
 }) {
   if (clients.length === 0) {
@@ -354,7 +355,7 @@ function ClientBreakdown({
                   {client.assets_done}/{client.assets_total}
                 </td>
                 <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                  {formatCurrency(client.latest_cpl, "USD")}
+                  {formatCurrency(client.mtd_cpl, "USD")}
                 </td>
               </tr>
             ))}

@@ -5,6 +5,7 @@ import { Chip } from "@/components/app/chip";
 import { EmptyState, Legend } from "@/components/app/empty-state";
 import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { useClientOverviewRow } from "@/features/portfolio/queries";
 import { useUpdateAsset } from "../api/asset-mutations";
 import { useClientSetupChecks } from "../api/setup-queries";
 import {
@@ -33,8 +34,10 @@ export function ClientSetup({ clientId }: { clientId: string }) {
   const updateAsset = useUpdateAsset();
   const checks = setupQuery.data ?? [];
   const byStep = new Map(checks.map((check) => [check.asset, check]));
-  const okCount = checks.filter((check) => check.status === "Approved").length;
-  const issueCount = checks.filter((check) => check.status === "Not approved").length;
+  // Counts come from client_overview, the same numbers as every other screen.
+  const { data: overview } = useClientOverviewRow(clientId);
+  const okCount = overview?.assets_done ?? 0;
+  const issueCount = overview?.assets_not_approved ?? 0;
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">

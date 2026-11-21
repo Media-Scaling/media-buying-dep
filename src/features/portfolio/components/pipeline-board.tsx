@@ -3,7 +3,8 @@ import { Inbox } from "lucide-react";
 import { Chip } from "@/components/app/chip";
 import { AssetBar } from "@/components/app/progress-bars";
 import { phaseTone, toneFill } from "@/components/app/status-tone";
-import { CLIENT_PHASES, cpDisplayName, type ClientPhase, type ClientRiskRow } from "@/lib/am";
+import { CLIENT_PHASES, cpDisplayName, type ClientPhase } from "@/lib/am";
+import type { ClientOverviewRow } from "../client-overview";
 import { cn } from "@/lib/utils";
 import { PIPELINE_COLUMNS, attentionReasons, pipelineColumnFor } from "../overview-model";
 
@@ -21,11 +22,14 @@ function columnTitle(phase: ClientPhase) {
  * Board with one column per delivery stage plus Paused. The board scrolls
  * sideways inside its own container; the page never does.
  */
-export function PipelineBoard({ rows }: { rows: ClientRiskRow[] }) {
-  const byColumn = new Map<ClientPhase, ClientRiskRow[]>(
+export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
+  const byColumn = new Map<ClientPhase, ClientOverviewRow[]>(
     PIPELINE_COLUMNS.map((phase) => [phase, []]),
   );
-  for (const row of rows) byColumn.get(pipelineColumnFor(row))?.push(row);
+  for (const row of rows) {
+    const column = pipelineColumnFor(row);
+    if (column) byColumn.get(column)?.push(row);
+  }
 
   return (
     <div
@@ -80,7 +84,7 @@ export function PipelineBoard({ rows }: { rows: ClientRiskRow[] }) {
   );
 }
 
-function PipelineCard({ row, cpName }: { row: ClientRiskRow; cpName: string }) {
+function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string }) {
   const flagged = attentionReasons(row).length > 0;
   return (
     <Link

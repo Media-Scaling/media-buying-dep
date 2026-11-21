@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Columns3 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { useClientRiskOverview } from "@/features/portfolio/queries";
+import { useClientOverview } from "@/features/portfolio/queries";
 import { inPipeline, isAdsLive, isPausedClient } from "@/features/portfolio/overview-model";
 import { PipelineBoard, PipelineSkeleton } from "@/features/portfolio/components/pipeline-board";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 });
 
 function PipelinePage() {
-  const riskQuery = useClientRiskOverview();
+  const riskQuery = useClientOverview();
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
   const [offer, setOffer] = useState("");
@@ -52,6 +52,7 @@ function PipelinePage() {
 
   const live = pipeline.filter(isAdsLive).length;
   const paused = pipeline.filter(isPausedClient).length;
+  const building = pipeline.filter((row) => row.is_building).length;
   const filtered = Boolean(search || cpFilter || offer);
 
   return (
@@ -62,7 +63,7 @@ function PipelinePage() {
         description="One column per delivery stage. Open a card to update the client."
         stats={[
           { label: "In pipeline", value: String(pipeline.length) },
-          { label: "Building", value: String(pipeline.length - live - paused), hint: "stages 1-4" },
+          { label: "Building", value: String(building), hint: "stages 1-4" },
           { label: "Ads live", value: String(live), hint: "stages 5-7" },
           { label: "Paused", value: String(paused) },
         ]}

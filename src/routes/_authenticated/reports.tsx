@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useClientsData } from "@/features/portfolio/queries";
+import { useClientsData, usePortfolioMonthToDate } from "@/features/portfolio/queries";
 import { useMonthToDatePerformance } from "@/features/media-buying/queries";
 import { formatReportPeriod } from "@/features/media-buying/report-form";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { SortableTh } from "@/components/app/sortable-th";
 import { SummaryCard } from "@/components/app/summary-card";
-import { type ClientPerformanceMonthToDate, isInactiveStatus } from "@/lib/am";
+import type { ClientPerformanceMonthToDate } from "@/lib/am";
 import { formatCurrency, formatDecimal, formatInteger, formatPercentage } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/reports")({
@@ -33,7 +33,7 @@ function ReportsPage() {
   const { data: allClientsData, isLoading: clientsLoading } = useClientsData();
   // Inactive accounts (Paused, Churn) are not worked actively: no totals or rows for them.
   const clientsData = useMemo(
-    () => (allClientsData ?? []).filter(({ client }) => !isInactiveStatus(client.status)),
+    () => (allClientsData ?? []).filter(({ overview }) => !overview.is_inactive),
     [allClientsData],
   );
   const inactiveCount = (allClientsData?.length ?? 0) - clientsData.length;
@@ -96,26 +96,19 @@ function ReportsPage() {
     );
   }, [clientsData, byClient, onlyMissing, search, sortKey, sortDir]);
 
-  const summary = useMemo(() => {
-    const withData = clientsData
-      .map(({ client }) => byClient.get(client.id) ?? null)
-      .filter((r): r is ClientPerformanceMonthToDate => r !== null && r.report_count > 0);
-    const sum = (key: "spend" | "leads" | "booked_calls") =>
-      withData.reduce((total, row) => total + (row[key] ?? 0), 0);
-    const spend = sum("spend");
-    const leads = sum("leads");
-    const booked = sum("booked_calls");
-    return {
-      total: clientsData.length,
-      withData: withData.length,
-      spend,
-      leads,
-      booked,
-      cpl: leads > 0 ? spend / leads : null,
-    };
-  }, [clientsData, byClient]);
+  // Portfolio totals and blended CPL come from portfolio_performance_month_to_date,
+  // computed over the same active clients as the rows below.
+  const { data: portfolio, isLoading: portfolioLoading } = usePortfolioMonthToDate();
+  const summary = {
+    total: portfolio?.active_clients ?? clientsData.length,
+    withData: portfolio?.clients_with_data ?? 0,
+    spend: portfolio?.spend ?? 0,
+    leads: portfolio?.leads ?? 0,
+    booked: portfolio?.booked_calls ?? 0,
+    cpl: portfolio?.cpl ?? null,
+  };
 
-  const isLoading = clientsLoading || reportsLoading;
+  const isLoading = clientsLoading || reportsLoading || portfolioLoading;
 
   return (
     <div className="space-y-5">

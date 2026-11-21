@@ -6,7 +6,7 @@ import { Chip } from "@/components/app/chip";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
-import { invalidatePortfolioOverview } from "@/features/portfolio/queries";
+import { invalidateAfterWrite } from "@/features/data-sync";
 import { runWrite } from "@/lib/db";
 import { formatCurrency, formatInteger, formatPercentage } from "@/lib/format";
 import { toNumOrNull } from "@/lib/am";
@@ -37,9 +37,7 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
   const [editing, setEditing] = useState<string | null>(null);
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.testSlots(clientId) });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.testSlotSummary() });
-    await invalidatePortfolioOverview(queryClient);
+    await invalidateAfterWrite(queryClient, "ad_tests");
   }
 
   async function addIdea() {

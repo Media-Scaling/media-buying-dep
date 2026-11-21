@@ -16,6 +16,15 @@ function eventDescription(event: ClientActivityEvent, amName: (id: string | null
       return `Unassigned from ${amName(event.previousAmId)}`;
     case "client.status_automatically_changed":
       return `Status automatically changed from ${event.previousStatusName ?? "previous status"} to ${event.statusName ?? "new status"}`;
+    case "client.created":
+      return "Client created";
+    case "asset.updated":
+      return `${event.asset ?? "Asset"} updated`;
+    case "client.updated":
+    case "client.phase_changed":
+      return event.changes.length === 1
+        ? `${event.changes[0]?.label} changed`
+        : `${event.changes.length} fields changed`;
   }
 }
 
@@ -55,7 +64,8 @@ export function ClientAssignmentHistory({
       <div>
         <h2 className="text-lg font-extrabold tracking-[-0.015em]">Activity history</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Immutable database record of ownership and automatic lifecycle changes, newest first.
+          Immutable database record of every change to this client and its assets (who, what, old →
+          new), newest first.
         </p>
       </div>
 
@@ -81,7 +91,16 @@ export function ClientAssignmentHistory({
                     {" · "}
                     {formatDateTime(event.createdAt)}
                   </p>
-                  {event.reason && (
+                  {"changes" in event && event.changes.length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                      {event.changes.map((change) => (
+                        <li key={change.field} className="break-words">
+                          {change.label}: {change.from} → {change.to}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {"reason" in event && event.reason && (
                     <p className="mt-1 text-xs text-muted-foreground">
                       Reason: {reasonLabel(event.reason)}
                     </p>

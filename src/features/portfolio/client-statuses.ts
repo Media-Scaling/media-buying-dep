@@ -2,13 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import type { ClientStatus } from "@/lib/am";
+import { clientStatusKeys } from "./client-status-keys";
 
 export type ClientStatusColor = "neutral" | "blue" | "amber" | "green" | "red" | "purple";
 export type ClientStatusDefinition = Tables<"client_statuses">;
 
-export const clientStatusKeys = {
-  all: ["client-statuses"] as const,
-};
+export { clientStatusKeys };
 
 export async function getClientStatuses() {
   const { data, error } = await supabase

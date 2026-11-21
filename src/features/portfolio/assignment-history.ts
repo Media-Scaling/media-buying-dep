@@ -7,9 +7,18 @@ export const ASSIGNMENT_EVENT_TYPES = [
   "client.assignment_baseline",
 ] as const;
 
+/** Field and asset changes logged by the database triggers (migration 0003). */
+export const CHANGE_EVENT_TYPES = [
+  "client.created",
+  "client.updated",
+  "asset.updated",
+  "client.phase_changed",
+] as const;
+
 export const CLIENT_ACTIVITY_EVENT_TYPES = [
   ...ASSIGNMENT_EVENT_TYPES,
   "client.status_automatically_changed",
+  ...CHANGE_EVENT_TYPES,
 ] as const;
 
 export type AssignmentEventType = (typeof ASSIGNMENT_EVENT_TYPES)[number];
@@ -34,7 +43,75 @@ export type AutomaticStatusEvent = {
   createdAt: string;
 };
 
-export type ClientActivityEvent = AssignmentHistoryEvent | AutomaticStatusEvent;
+export type FieldChange = { field: string; label: string; from: string; to: string };
+
+export type ChangeEvent = {
+  id: string;
+  eventType: (typeof CHANGE_EVENT_TYPES)[number];
+  actorId: string | null;
+  /** Asset label for asset.updated, otherwise null. */
+  asset: string | null;
+  changes: FieldChange[];
+  createdAt: string;
+};
+
+export type ClientActivityEvent = AssignmentHistoryEvent | AutomaticStatusEvent | ChangeEvent;
+
+/** Display names of logged client fields and asset columns. */
+export const CHANGE_FIELD_LABEL: Record<string, string> = {
+  name: "Client name",
+  business: "Business",
+  client_partner: "Client Partner",
+  status_id: "Status",
+  offer: "Offer",
+  niche: "Niche",
+  onboarding_form: "Onboarding form",
+  ticket: "Ticket",
+  close_model: "Close model",
+  monthly_ad_budget: "Monthly ad budget",
+  crm: "CRM",
+  website_platform: "Website platform",
+  ad_account_id: "Ad account ID",
+  phase: "Stage",
+  missing_from_client: "Missing from client",
+  next_step: "Next step",
+  links: "Links",
+  notes: "Notes",
+  status: "Status",
+  link: "Link",
+};
+
+const ASSET_LABEL: Record<string, string> = {
+  intro_deck: "Intro deck",
+  landing_ty_page: "Landing + TY page",
+  vsl_script: "VSL script",
+  vsl_recorded: "VSL recorded",
+  ty_video: "TY video",
+  emails: "Emails",
+  ad_creatives: "Ad creatives",
+  iclosed: "iClosed",
+  ad_account: "Ad account",
+};
+
+function displayValue(value: Json | undefined): string {
+  if (value === null || value === undefined || value === "") return "empty";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
+}
+
+/** {field: {from, to, from_label?, to_label?}} -> ordered, labelled changes. */
+export function toFieldChanges(changes: Json | undefined): FieldChange[] {
+  const record = payloadRecord(changes ?? null);
+  return Object.entries(record).map(([field, raw]) => {
+    const change = payloadRecord(raw ?? null);
+    return {
+      field,
+      label: CHANGE_FIELD_LABEL[field] ?? field,
+      from: displayValue(change["from_label"] ?? change["from"]),
+      to: displayValue(change["to_label"] ?? change["to"]),
+    };
+  });
+}
 
 type AssignmentEventRow = {
   id: string;
@@ -71,6 +148,29 @@ export function toAssignmentHistoryEvent(row: AssignmentEventRow): AssignmentHis
 export function toClientActivityEvent(row: AssignmentEventRow): ClientActivityEvent | null {
   const assignment = toAssignmentHistoryEvent(row);
   if (assignment) return assignment;
+  if ((CHANGE_EVENT_TYPES as readonly string[]).includes(row.event_type)) {
+    const payload = payloadRecord(row.payload);
+    const eventType = row.event_type as ChangeEvent["eventType"];
+    let changes: FieldChange[];
+    if (eventType === "client.phase_changed") {
+      changes = toFieldChanges({
+        phase: { from: payload["previous_phase"] ?? null, to: payload["phase"] ?? null },
+      });
+    } else if (eventType === "client.created") {
+      changes = [];
+    } else {
+      changes = toFieldChanges(payload["changes"]);
+    }
+    const asset = optionalString(payload["asset"]);
+    return {
+      id: row.id,
+      eventType,
+      actorId: row.actor_id,
+      asset: asset ? (ASSET_LABEL[asset] ?? asset) : null,
+      changes,
+      createdAt: row.created_at,
+    };
+  }
   if (row.event_type !== "client.status_automatically_changed") return null;
 
   const payload = payloadRecord(row.payload);

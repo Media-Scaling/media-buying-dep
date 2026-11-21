@@ -72,17 +72,15 @@ export const setupStepShort: Record<SetupStep, string> = {
 
 export type SetupCheck = Database["public"]["Tables"]["client_assets"]["Row"];
 
+/**
+ * Status of each of the 9 assets of one client (a pivot of client_assets for the
+ * grid cells). Counts such as "approved of 9" come from client_overview.
+ */
 export type SetupSummaryRow = {
   client_id: string;
-  /** Approved assets. */
-  steps_ok: number;
-  /** Assets marked Not approved. */
-  steps_issue: number;
-  /** Assets not started yet. */
-  steps_pending: number;
 } & Record<SetupStep, SetupStatus | null>;
 
-/** Rolls the per-asset rows up to one row per client. */
+/** Pivots the per-asset rows to one row per client. */
 export function summarizeAssets(rows: readonly SetupCheck[]): SetupSummaryRow[] {
   const byClient = new Map<string, SetupSummaryRow>();
   for (const row of rows) {
@@ -90,9 +88,6 @@ export function summarizeAssets(rows: readonly SetupCheck[]): SetupSummaryRow[] 
     if (!summary) {
       summary = {
         client_id: row.client_id,
-        steps_ok: 0,
-        steps_issue: 0,
-        steps_pending: 0,
         ...(Object.fromEntries(SETUP_STEPS.map((step) => [step, null])) as Record<
           SetupStep,
           SetupStatus | null
@@ -101,9 +96,6 @@ export function summarizeAssets(rows: readonly SetupCheck[]): SetupSummaryRow[] 
       byClient.set(row.client_id, summary);
     }
     summary[row.asset] = row.status;
-    if (row.status === "Approved") summary.steps_ok += 1;
-    if (row.status === "Not approved") summary.steps_issue += 1;
-    if (row.status === "Not started") summary.steps_pending += 1;
   }
   return [...byClient.values()];
 }
