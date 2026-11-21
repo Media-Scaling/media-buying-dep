@@ -303,9 +303,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Performance
-        </h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.015em]">Performance</h2>
         <Button
           type="button"
           size="sm"
@@ -324,7 +322,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       </div>
 
       {showForm && (
-        <form onSubmit={submit} className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
           <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">Reporting period</span>
@@ -534,12 +532,12 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       <PerformanceMonthCard clientId={clientId} reports={reports} />
 
       {isLoading && (
-        <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
           Loading...
         </p>
       )}
       {!isLoading && reports.length === 0 && (
-        <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
           No performance reports logged yet.
         </p>
       )}

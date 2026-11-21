@@ -10,37 +10,31 @@ import {
   clientStatusFor,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import {
-  CLIENT_AMOUNT_FIELDS,
-  CLIENT_ENUM_FIELDS,
-  CLIENT_LONG_TEXT_FIELDS,
-  CLIENT_PHASES,
-  CLIENT_TEXT_FIELDS,
-  clientPayloadFromForm,
-  clientToFormValues,
-} from "@/features/portfolio/client-fields";
+import { clientPayloadFromForm, clientToFormValues } from "@/features/portfolio/client-fields";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { AmSelect, LabeledSelect } from "@/components/app/selects";
+import { ClientFieldsSections } from "@/components/client/client-fields-sections";
 import { type Client, amDisplayName } from "@/lib/am";
+import { formatDateTime } from "@/lib/format";
 import {
   DUPLICATE_CLIENT_MESSAGE,
   clientIdentityError,
   findClientByIdentity,
 } from "@/lib/client-identity";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
-/** Client settings. Functional baseline; layout and copy are for the front-end pass. */
-export function ClientForm({ client, onClose }: { client: Client; onClose: () => void }) {
+function sameValues(a: Record<string, string>, b: Record<string, string>) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) if ((a[key] ?? "") !== (b[key] ?? "")) return false;
+  return true;
+}
+
+/** Client Summary: every field, editable in place, saved together. */
+export function ClientForm({ client }: { client: Client }) {
   const queryClient = useQueryClient();
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const statusOptions = useMemo(() => {
     const active = activeClientStatuses(clientStatuses);
     const current = clientStatusFor(clientStatuses, client.status_id, client.status);
@@ -48,14 +42,23 @@ export function ClientForm({ client, onClose }: { client: Client; onClose: () =>
   }, [client.status, client.status_id, clientStatuses]);
   const currentStatusId = clientStatusFor(clientStatuses, client.status_id, client.status)?.id;
 
-  useEffect(() => {
-    setForm(clientToFormValues(client, currentStatusId ?? client.status_id));
-  }, [client, currentStatusId]);
+  const initial = useMemo(
+    () => clientToFormValues(client, currentStatusId ?? client.status_id),
+    [client, currentStatusId],
+  );
+  const [form, setForm] = useState<Record<string, string>>(initial);
+  const [saving, setSaving] = useState(false);
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    setForm(initial);
+  }, [initial]);
+
+  const dirty = !sameValues(form, initial);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!dirty) return;
     setSaving(true);
-    setSaved(false);
 
     const name = form["name"]?.trim() || client.name;
     const business = form["business"]?.trim() || null;
@@ -79,144 +82,56 @@ export function ClientForm({ client, onClose }: { client: Client; onClose: () =>
     if (profile?.is_manager) payload.assigned_am_id = form["assigned_am_id"] || null;
     const ok = await runWrite(supabase.from("clients").update(payload).eq("id", client.id), {
       error: (writeError) => clientIdentityError(writeError, "Couldn't save this client"),
+      success: "Client saved",
     });
-    if (!ok) {
-      setSaving(false);
-      return;
+    if (ok) {
+      await queryClient.invalidateQueries({ queryKey: portfolioKeys.client(client.id) });
+      await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
+      await queryClient.invalidateQueries({ queryKey: portfolioKeys.assignmentHistory(client.id) });
+      await invalidatePortfolioOverview(queryClient);
     }
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.client(client.id) });
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() });
-    await queryClient.invalidateQueries({ queryKey: portfolioKeys.assignmentHistory(client.id) });
-    await invalidatePortfolioOverview(queryClient);
     setSaving(false);
-    setSaved(true);
   }
-
-  const set = (k: string) => (v: string) => {
-    setForm((f) => ({ ...f, [k]: v }));
-    setSaved(false);
-  };
 
   return (
     <form onSubmit={save} className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 className="text-base font-semibold">Client settings</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Identity, Client Partner, offer, stage and account references.
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={onClose}>
-          Back to overview
-        </Button>
-      </div>
+      <ClientFieldsSections
+        values={form}
+        onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
+        statusOptions={statusOptions}
+        accountManagers={accountManagers ?? []}
+        canAssignCp={Boolean(profile?.is_manager)}
+        cpLockedName={amDisplayName(
+          (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null,
+        )}
+        cpLockedHint="Only a manager can reassign clients."
+      />
 
-      <div className="space-y-6 p-5">
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {CLIENT_TEXT_FIELDS.map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label htmlFor={key}>{label}</Label>
-              <Input
-                id={key}
-                value={form[key] ?? ""}
-                onChange={(event) => set(key)(event.target.value)}
-                required={key === "name"}
-              />
-            </div>
-          ))}
-          {CLIENT_AMOUNT_FIELDS.map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label htmlFor={key}>{label}</Label>
-              <Input
-                id={key}
-                inputMode="decimal"
-                value={form[key] ?? ""}
-                onChange={(event) => set(key)(event.target.value)}
-              />
-            </div>
-          ))}
-        </section>
-
-        <section className="grid gap-4 border-t border-border pt-6 md:grid-cols-2 xl:grid-cols-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="status_id">Status</Label>
-            <select
-              id="status_id"
-              value={form["status_id"] ?? ""}
-              onChange={(event) => set("status_id")(event.target.value)}
-              required
-              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-            >
-              <option value="" disabled>
-                Select status
-              </option>
-              {statusOptions.map((status) => (
-                <option key={status.id} value={status.id}>
-                  {status.name}
-                  {status.is_active ? "" : " (archived)"}
-                </option>
-              ))}
-            </select>
-          </div>
-          <LabeledSelect
-            label="Phase"
-            value={form["phase"] ?? "Onboarding"}
-            onChange={set("phase")}
-            options={CLIENT_PHASES}
-          />
-          {CLIENT_ENUM_FIELDS.map(([key, label, options]) => (
-            <LabeledSelect
-              key={key}
-              label={label}
-              value={form[key] ?? ""}
-              onChange={set(key)}
-              options={options}
-              emptyLabel="—"
-            />
-          ))}
-          {profile?.is_manager ? (
-            <AmSelect
-              value={form["assigned_am_id"] ?? ""}
-              onChange={set("assigned_am_id")}
-              accountManagers={accountManagers ?? []}
-            />
+      <div
+        className={cn(
+          "sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border px-[18px] py-3 backdrop-blur sm:px-5",
+          dirty ? "bg-primary-soft/90" : "bg-sunk/90",
+        )}
+      >
+        <p className="mr-auto text-xs text-muted-foreground" role="status">
+          {dirty ? (
+            <span className="font-semibold text-primary">Unsaved changes</span>
           ) : (
-            <div className="space-y-1.5">
-              <Label>Client Partner</Label>
-              <Input
-                value={amDisplayName(
-                  (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? profile,
-                )}
-                disabled
-              />
-              <p className="text-xs text-muted-foreground">Only a manager can reassign clients.</p>
-            </div>
+            <>Last update {formatDateTime(client.last_update)}</>
           )}
-        </section>
-
-        <section className="grid gap-4 border-t border-border pt-6 md:grid-cols-2">
-          {CLIENT_LONG_TEXT_FIELDS.map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label htmlFor={key}>{label}</Label>
-              <Textarea
-                id={key}
-                rows={3}
-                value={form[key] ?? ""}
-                onChange={(event) => set(key)(event.target.value)}
-              />
-            </div>
-          ))}
-        </section>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-border bg-muted/20 px-5 py-4">
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save client"}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!dirty || saving}
+          onClick={() => setForm(initial)}
+        >
+          Discard
         </Button>
-        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
-          Cancel
+        <Button type="submit" variant="cta" size="sm" disabled={!dirty || saving}>
+          {saving ? "Saving..." : "Save changes"}
         </Button>
-        {saved && <span className="text-xs text-success">Client saved.</span>}
       </div>
     </form>
   );

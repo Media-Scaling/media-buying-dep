@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Ellipsis, Trash2, UserX } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
@@ -13,34 +13,51 @@ import {
   clientStatusTone,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import { ClientSetup, ClientTestSlots, operationsKeys } from "@/features/operations";
+import {
+  ClientSetup,
+  ClientTestSlots,
+  operationsKeys,
+  useClientSetupChecks,
+  useClientTestSlots,
+} from "@/features/operations";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/app/chip";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBand } from "@/components/app/page-band";
+import { StageBar } from "@/components/app/progress-bars";
+import { phaseTone, toneClass } from "@/components/app/status-tone";
 import { ClientAssignmentHistory } from "@/components/client/client-assignment-history";
 import { ClientForm } from "@/components/client/client-form";
-import { ClientOverview } from "@/components/client/client-overview";
-import { ClientOperationalSummary } from "@/components/client/client-operational-summary";
 import { ClientPerformance } from "@/components/client/client-performance";
-import { amDisplayName } from "@/lib/am";
+import { DELIVERY_STAGE_COUNT, amDisplayName, stageNumber } from "@/lib/am";
+import { formatDate } from "@/lib/format";
 
-type ClientSection = "overview" | "setup" | "test-slots" | "performance" | "activity" | "settings";
+type ClientSection = "summary" | "assets" | "ad-tests" | "performance" | "activity";
+
+const SECTIONS: Array<[ClientSection, string]> = [
+  ["summary", "Summary"],
+  ["assets", "Assets"],
+  ["ad-tests", "Ad tests"],
+  ["performance", "Performance"],
+  ["activity", "Activity"],
+];
 
 export const Route = createFileRoute("/_authenticated/clients/$clientId")({
   head: () => ({
     meta: [
-      { title: "Client detail | Media Buying Hub" },
+      { title: "Client | Media Buying Hub" },
       {
         name: "description",
-        content: "Client data, delivery stage, asset checklist, ad tests and performance.",
+        content: "Client summary, delivery stage, assets, ad tests, performance and activity.",
       },
-      { property: "og:title", content: "Client detail | Media Buying Hub" },
+      { property: "og:title", content: "Client | Media Buying Hub" },
       { property: "og:description", content: "Client data and delivery stage." },
     ],
   }),
@@ -55,19 +72,46 @@ function ClientDetailPage() {
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
-  const [activeSection, setActiveSection] = useState<ClientSection>("overview");
+  const [activeSection, setActiveSection] = useState<ClientSection>("summary");
 
   const clientQuery = useClient(clientId);
+  const assetsQuery = useClientSetupChecks(clientId);
+  const testsQuery = useClientTestSlots(clientId);
 
-  if (clientQuery.isLoading) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (clientQuery.isPending)
+    return (
+      <div className="space-y-5" aria-busy="true" aria-label="Loading client">
+        <div className="h-56 animate-pulse rounded-[22px] bg-ink" />
+        <div className="h-96 animate-pulse rounded-xl border border-border bg-card" />
+      </div>
+    );
   if (clientQuery.error || !clientQuery.data)
-    return <p className="text-sm text-destructive">Client not found.</p>;
+    return (
+      <section className="rounded-xl border border-border bg-card">
+        <EmptyState
+          icon={UserX}
+          title="Client not found"
+          description="It may have been deleted, or it belongs to another Client Partner's portfolio."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/clients">Back to clients</Link>
+            </Button>
+          }
+        />
+      </section>
+    );
 
   const client = clientQuery.data;
   const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
-  const assignedAm = amDisplayName(
+  const cpName = amDisplayName(
     (accountManagers ?? []).find((accountManager) => accountManager.id === client.assigned_am_id),
   );
+  const stage = stageNumber(client.phase);
+  const assets = assetsQuery.data ?? [];
+  const approved = assets.filter((asset) => asset.status === "Approved").length;
+  const notApproved = assets.filter((asset) => asset.status === "Not approved").length;
+  const tests = testsQuery.data ?? [];
+  const liveTests = tests.filter((test) => test.status === "Live").length;
 
   async function removeClient() {
     if (!window.confirm("Delete this client with its assets, ad tests and reports?")) return;
@@ -85,115 +129,106 @@ function ClientDetailPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <Link
-            to="/clients"
-            className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            ← Clients
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <h1 className="mr-1 truncate text-2xl font-semibold tracking-[-0.025em]">
-              {client.name}
-            </h1>
+      <Link
+        to="/clients"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Clients
+      </Link>
+
+      <PageBand
+        eyebrow={`Client · CP ${cpName}`}
+        title={client.business || client.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {client.business && <span className="text-white/80">{client.name}</span>}
             <Chip tone={clientStatusTone(clientStatus?.color)}>
               {clientStatus?.name ?? client.status}
             </Chip>
-          </div>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {client.business ?? "No business set"} · {assignedAm}
-          </p>
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Client actions"
-              className="rounded-lg border border-border bg-card p-2 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <Ellipsis className="h-4 w-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onSelect={() => setActiveSection("settings")}>
-              <Pencil /> Edit client
-            </DropdownMenuItem>
-            {profile?.is_manager && (
-              <>
-                <DropdownMenuSeparator />
+            <Chip tone={toneClass[phaseTone[client.phase]]}>{client.phase}</Chip>
+            {client.offer && <Chip tone={toneClass.blue}>{client.offer}</Chip>}
+          </span>
+        }
+        actions={
+          profile?.is_manager && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Client actions"
+                  className="rounded-lg border border-white/20 p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <Ellipsis className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem
                   onSelect={() => void removeClient()}
                   className="text-destructive focus:text-destructive"
                 >
                   <Trash2 /> Delete client
                 </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      <ClientOperationalSummary client={client} assignedAm={assignedAm} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        }
+        stats={[
+          {
+            label: "Stage",
+            value: stage ? `${stage}/${DELIVERY_STAGE_COUNT}` : "Paused",
+            hint: client.phase,
+          },
+          {
+            label: "Assets approved",
+            value: `${approved}/${assets.length || 9}`,
+            hint: notApproved > 0 ? `${notApproved} not approved` : "of 9 assets",
+          },
+          { label: "Ad tests", value: String(tests.length), hint: `${liveTests} live` },
+          { label: "Last update", value: formatDate(client.last_update), hint: cpName },
+        ]}
+      >
+        <div className="border-t border-ink-line px-5 py-4 sm:px-7 [&_.bg-muted]:bg-white/12 [&_.text-muted-foreground]:text-ink-muted">
+          <StageBar phase={client.phase} stage={stage} />
+          {client.next_step?.trim() && (
+            <p className="mt-2.5 text-sm text-white/85">
+              <span className="font-mono text-[11px] tracking-[0.12em] text-ink-muted uppercase">
+                Next step ·{" "}
+              </span>
+              {client.next_step}
+            </p>
+          )}
+        </div>
+      </PageBand>
 
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as ClientSection)}
         className="space-y-5"
       >
-        {activeSection !== "settings" && (
-          <div className="overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex min-w-max items-center">
-              <TabsList className="h-auto justify-start gap-1 rounded-none bg-transparent p-0">
-                {(
-                  [
-                    ["overview", "Overview"],
-                    ["setup", "Assets"],
-                    ["test-slots", "Ad tests"],
-                    ["performance", "Performance"],
-                    ["activity", "Activity"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className="rounded-none border-b-2 border-transparent px-3 py-3 text-xs font-medium shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
-                  >
-                    {label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-          </div>
-        )}
+        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <TabsList aria-label="Client sections">
+            {SECTIONS.map(([value, label]) => (
+              <TabsTrigger key={value} value={value}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
-        <TabsContent value="overview" className="mt-0">
-          <ClientOverview
-            client={client}
-            assignedAm={assignedAm}
-            onOpenWorkspace={(section) => setActiveSection(section)}
-            onOpenPerformance={() => setActiveSection("performance")}
-            onOpenSettings={() => setActiveSection("settings")}
-          />
+        <TabsContent value="summary" className="mt-0">
+          <ClientForm client={client} />
         </TabsContent>
-
-        <TabsContent value="setup" className="mt-0">
+        <TabsContent value="assets" className="mt-0">
           <ClientSetup clientId={clientId} />
         </TabsContent>
-
-        <TabsContent value="test-slots" className="mt-0">
+        <TabsContent value="ad-tests" className="mt-0">
           <ClientTestSlots clientId={clientId} />
         </TabsContent>
-
         <TabsContent value="performance" className="mt-0">
           <ClientPerformance clientId={clientId} />
         </TabsContent>
         <TabsContent value="activity" className="mt-0">
           <ClientAssignmentHistory clientId={clientId} accountManagers={accountManagers ?? []} />
-        </TabsContent>
-        <TabsContent value="settings" className="mt-0">
-          <ClientForm client={client} onClose={() => setActiveSection("overview")} />
         </TabsContent>
       </Tabs>
     </div>

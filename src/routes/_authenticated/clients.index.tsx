@@ -24,16 +24,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Chip } from "@/components/app/chip";
-import { FilterSelect } from "@/components/app/selects";
 import { SortableTh } from "@/components/app/sortable-th";
-import { SummaryCard } from "@/components/app/summary-card";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBand } from "@/components/app/page-band";
+import { AssetBar, StageBar } from "@/components/app/progress-bars";
+import { PillSelect } from "@/components/app/segmented";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { SearchX, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import {
   CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
-  DELIVERY_STAGE_COUNT,
   amDisplayName,
   formatDate,
   isInactiveStatus,
@@ -301,114 +304,125 @@ function ClientsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-extrabold tracking-[-0.042em]">Client portfolio</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Delivery stage and asset progress for each client.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" size="sm" variant="outline">
-                Columns
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem checked disabled>
-                Client
-              </DropdownMenuCheckboxItem>
-              {CLIENT_COLUMNS.map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.key}
-                  checked={visibleColumnSet.has(column.key)}
-                  onCheckedChange={(checked) => setColumnVisible(column.key, checked === true)}
-                  onSelect={(event) => event.preventDefault()}
+      <PageBand
+        eyebrow="Media Buying · Portfolio"
+        title="Clients"
+        description="Every ads client with its Client Partner, offer, stage and assets."
+        actions={
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
                 >
-                  {column.label}
+                  Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked disabled>
+                  Client
                 </DropdownMenuCheckboxItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={resetColumns}>Reset to default</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button asChild size="sm" variant="outline">
-            <Link to="/clients/import">Import CSV</Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link to="/clients/new">Add client</Link>
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard
-          label="Active clients"
-          value={String(summary.total)}
-          hint="inactive not counted"
-        />
-        <SummaryCard label="Avg. assets approved" value={`${summary.avg}%`} hint="of 9 assets" />
-        <SummaryCard label="Live" value={String(summary.live)} hint="stages 5-7" />
-        <SummaryCard
-          label="No asset approved"
-          value={String(summary.notStarted)}
-          hint="0 of 9 approved"
-        />
-      </div>
+                {CLIENT_COLUMNS.map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.key}
+                    checked={visibleColumnSet.has(column.key)}
+                    onCheckedChange={(checked) => setColumnVisible(column.key, checked === true)}
+                    onSelect={(event) => event.preventDefault()}
+                  >
+                    {column.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={resetColumns}>Reset to default</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              asChild
+              size="sm"
+              variant="ghost"
+              className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
+            >
+              <Link to="/clients/import">Import CSV</Link>
+            </Button>
+            <Button asChild size="sm" className="bg-white text-[#0a1122] hover:bg-white/90">
+              <Link to="/clients/new">Add client</Link>
+            </Button>
+          </>
+        }
+        stats={[
+          {
+            label: "Active clients",
+            value: String(summary.total),
+            hint: "paused and churn excluded",
+          },
+          { label: "Avg. assets approved", value: `${summary.avg}%`, hint: "of 9 assets" },
+          { label: "Ads live", value: String(summary.live), hint: "stages 5-7" },
+          {
+            label: "No asset approved",
+            value: String(summary.notStarted),
+            hint: "0 of 9 approved",
+          },
+        ]}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          placeholder="Search by name, business or niche"
+          type="search"
+          aria-label="Search clients"
+          placeholder="Search name, business or niche"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-64"
+          className="h-9 w-full rounded-full bg-card px-4 sm:w-64"
         />
-        <select
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">Status: all</option>
-          {(clientStatuses ?? []).map((clientStatus) => (
-            <option key={clientStatus.id} value={clientStatus.id}>
-              {clientStatus.name}
-              {clientStatus.is_active ? "" : " (archived)"}
-            </option>
-          ))}
-        </select>
-        <FilterSelect
-          value={priority}
-          onChange={setPriority}
-          options={CLIENT_OFFERS}
-          placeholder="Offer"
+        <PillSelect
+          label="Client Partner"
+          value={amFilter}
+          onChange={setAmFilter}
+          allLabel="All Client Partners"
+          options={(accountManagers ?? []).map((am) => ({
+            value: am.id,
+            label: amDisplayName(am),
+          }))}
         />
-        <FilterSelect
-          value={productFilter}
-          onChange={setProductFilter}
-          options={CLIENT_NICHES}
-          placeholder="Niche"
-        />
-        <FilterSelect
+        <PillSelect
+          label="Stage"
           value={phase}
           onChange={setPhase}
-          options={CLIENT_PHASES}
-          placeholder="Stage"
+          allLabel="All stages"
+          options={CLIENT_PHASES.map((value, index) => ({
+            value,
+            label: value === "Paused" ? value : `${index + 1} ${value}`,
+          }))}
         />
-        <select
-          value={amFilter}
-          onChange={(e) => setAmFilter(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">CP: all</option>
-          {(accountManagers ?? []).map((am) => (
-            <option key={am.id} value={am.id}>
-              {amDisplayName(am)}
-            </option>
-          ))}
-        </select>
+        <PillSelect
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          allLabel="All statuses"
+          options={(clientStatuses ?? []).map((clientStatus) => ({
+            value: clientStatus.id,
+            label: `${clientStatus.name}${clientStatus.is_active ? "" : " (archived)"}`,
+          }))}
+        />
+        <PillSelect
+          label="Offer"
+          value={priority}
+          onChange={setPriority}
+          allLabel="All offers"
+          options={CLIENT_OFFERS.map((value) => ({ value, label: value }))}
+        />
+        <PillSelect
+          label="Niche"
+          value={productFilter}
+          onChange={setProductFilter}
+          allLabel="All niches"
+          options={CLIENT_NICHES.map((value) => ({ value, label: value }))}
+        />
         {(status || priority || productFilter || phase || amFilter || search) && (
           <Button
             variant="ghost"
@@ -428,14 +442,15 @@ function ClientsPage() {
       </div>
 
       {selectedClientIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary-soft px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3">
           <p className="text-sm font-semibold text-primary">
             {selectedClientIds.size} client{selectedClientIds.size === 1 ? "" : "s"} selected
           </p>
           <select
             value={bulkStatusId}
             onChange={(event) => setBulkStatusId(event.target.value)}
-            className="h-9 min-w-48 rounded-md border border-input bg-background px-2 text-sm"
+            aria-label="New status for the selected clients"
+            className="h-9 min-w-48 rounded-lg border border-input bg-card px-3 text-sm"
           >
             <option value="">Choose new status</option>
             {activeClientStatuses(clientStatuses).map((clientStatus) => (
@@ -465,8 +480,8 @@ function ClientsPage() {
       )}
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+        <table className="w-full min-w-[880px] text-sm">
+          <thead className="border-b border-border text-left">
             <tr>
               <th className="w-10 px-3 py-2">
                 <Checkbox
@@ -550,34 +565,62 @@ function ClientsPage() {
           <tbody>
             {isLoading && (
               <tr>
-                <td
-                  colSpan={tableColumnCount}
-                  className="px-3 py-6 text-center text-muted-foreground"
-                >
-                  Loading...
+                <td colSpan={tableColumnCount} className="px-4 py-6">
+                  <QueryFeedback
+                    error={false}
+                    loadingLabel="Loading clients..."
+                    errorLabel=""
+                    onRetry={() => undefined}
+                  />
                 </td>
               </tr>
             )}
             {error && (
               <tr>
-                <td colSpan={tableColumnCount} className="px-3 py-6 text-center text-destructive">
-                  Couldn't load clients.
+                <td colSpan={tableColumnCount} className="px-4 py-6">
+                  <QueryFeedback
+                    error
+                    loadingLabel=""
+                    errorLabel="Couldn't load clients."
+                    onRetry={() =>
+                      void queryClient.invalidateQueries({ queryKey: portfolioKeys.clients() })
+                    }
+                  />
                 </td>
               </tr>
             )}
-            {!isLoading && !rows.length && (
+            {!isLoading && !error && !rows.length && (
               <tr>
-                <td
-                  colSpan={tableColumnCount}
-                  className="px-3 py-6 text-center text-muted-foreground"
-                >
-                  No clients found.
+                <td colSpan={tableColumnCount}>
+                  {(data ?? []).length === 0 ? (
+                    <EmptyState
+                      icon={Users}
+                      title="No clients yet"
+                      description="Add the first ads client, or import the Client Management sheet as CSV."
+                      action={
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <Button asChild variant="cta">
+                            <Link to="/clients/new">Add client</Link>
+                          </Button>
+                          <Button asChild variant="outline">
+                            <Link to="/clients/import">Import CSV</Link>
+                          </Button>
+                        </div>
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      compact
+                      icon={SearchX}
+                      title="No clients match"
+                      description="Change the search or clear the filters."
+                    />
+                  )}
                 </td>
               </tr>
             )}
             {rows.map(({ client, progress }) => {
               const total = progress.assets_total;
-              const p = pct(progress.assets_done, total);
               const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
               return (
                 <tr
@@ -593,19 +636,19 @@ function ClientsPage() {
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-[11px] font-semibold text-muted-foreground">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-[11px] font-bold text-primary">
                         {clientInitials(client.name)}
                       </span>
                       <span className="min-w-0">
                         <Link
                           to="/clients/$clientId"
                           params={{ clientId: client.id }}
-                          className="block truncate font-semibold hover:underline"
+                          className="block truncate font-bold hover:underline"
                         >
-                          {client.name}
+                          {client.business || client.name}
                         </Link>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {client.business ?? "—"}
+                          {client.business ? client.name : "No business set"}
                         </span>
                       </span>
                     </div>
@@ -617,7 +660,11 @@ function ClientsPage() {
                   )}
                   {visibleColumnSet.has("priority") && (
                     <td className="px-3 py-3">
-                      {client.offer ? <Chip>{client.offer}</Chip> : "—"}
+                      {client.offer ? (
+                        <Chip tone="bg-info-soft text-info">{client.offer}</Chip>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   )}
                   {visibleColumnSet.has("product") && (
@@ -631,30 +678,22 @@ function ClientsPage() {
                     </td>
                   )}
                   {visibleColumnSet.has("phase") && (
-                    <td className="px-3 py-3 tabular-nums text-muted-foreground">
-                      {progress.stage_number
-                        ? `${progress.stage_number}/${DELIVERY_STAGE_COUNT} ${progress.phase}`
-                        : progress.phase}
+                    <td className="px-3 py-3">
+                      <span className="block text-[13px] font-medium">{progress.phase}</span>
+                      <StageBar
+                        phase={progress.phase}
+                        stage={progress.stage_number}
+                        className="mt-1 w-32"
+                      />
                     </td>
                   )}
                   {visibleColumnSet.has("checklist") && (
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={`h-full rounded-full ${p === 100 ? "bg-success" : "bg-primary"}`}
-                            style={{ width: `${p}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-semibold tabular-nums">{p}%</span>
-                        <span className="text-xs text-muted-foreground">
-                          {progress.assets_done}/{total}
-                        </span>
-                      </div>
+                    <td className="px-3 py-3">
+                      <AssetBar done={progress.assets_done} total={total} className="w-32" />
                     </td>
                   )}
                   {visibleColumnSet.has("updated") && (
-                    <td className="px-3 py-3 text-xs text-muted-foreground">
+                    <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
                       {formatDate(client.last_update)}
                     </td>
                   )}

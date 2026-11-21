@@ -96,7 +96,7 @@ export function PerformanceMonthCard({
     month?.cpl != null && month.previous_cpl != null ? month.cpl - month.previous_cpl : null;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
+    <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -244,14 +244,14 @@ export function ReportHistoryTable({
   const byId = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card">
+    <section className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="text-sm font-semibold">Logged reports</h3>
         <p className="max-w-2xl text-xs text-muted-foreground">{OVERLAP_RULE_TEXT}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left">
             <tr>
               <th className="px-4 py-2 font-medium">Period</th>
               <th className="px-3 py-2 font-medium">Counted</th>
@@ -380,7 +380,7 @@ function ReportDetails({
       {!!(campaigns ?? []).length && (
         <div className="overflow-x-auto rounded-md border border-border bg-card">
           <table className="w-full">
-            <thead className="text-left uppercase tracking-wide text-muted-foreground">
+            <thead className="text-left">
               <tr>
                 <th className="px-3 py-1.5">Campaign</th>
                 <th className="px-3 py-1.5 text-right">Spend</th>

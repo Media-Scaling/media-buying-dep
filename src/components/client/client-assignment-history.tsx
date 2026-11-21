@@ -53,15 +53,13 @@ export function ClientAssignmentHistory({
   return (
     <div className="space-y-2">
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Activity history
-        </h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.015em]">Activity history</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Immutable database record of ownership and automatic lifecycle changes, newest first.
         </p>
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-xl border border-border bg-card">
         {isLoading && <p className="px-4 py-3 text-sm text-muted-foreground">Loading...</p>}
         {error && (
           <p className="px-4 py-3 text-sm text-destructive">Activity history couldn't be loaded.</p>

@@ -1,161 +1,220 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { ExternalLink, LayoutGrid } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Chip } from "@/components/app/chip";
+import { EmptyState, Legend } from "@/components/app/empty-state";
+import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
-import { supabase } from "@/integrations/supabase/client";
-import { runWrite } from "@/lib/db";
+import { useUpdateAsset } from "../api/asset-mutations";
 import { useClientSetupChecks } from "../api/setup-queries";
 import {
   SETUP_STATUS,
   SETUP_STEPS,
   type SetupCheck,
   type SetupStatus,
-  type SetupStep,
+  setupStatusFill,
   setupStatusTone,
   setupStepLabel,
 } from "../model/setup";
-import { operationsKeys } from "../query-keys";
+import { AssetStatusMenu } from "./asset-status-menu";
 
+/** Accepts "drive.google.com/..." as well as full URLs; anything else stays as typed. */
+function linkHref(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(trimmed)) return `https://${trimmed}`;
+  return null;
+}
+
+/** The client's 9 assets: status, link and a short note, each saved in place. */
 export function ClientSetup({ clientId }: { clientId: string }) {
-  const queryClient = useQueryClient();
   const setupQuery = useClientSetupChecks(clientId);
+  const updateAsset = useUpdateAsset();
   const checks = setupQuery.data ?? [];
-
   const byStep = new Map(checks.map((check) => [check.asset, check]));
   const okCount = checks.filter((check) => check.status === "Approved").length;
   const issueCount = checks.filter((check) => check.status === "Not approved").length;
 
-  async function update(check: SetupCheck, patch: { status?: SetupStatus; notes?: string | null }) {
-    const ok = await runWrite(supabase.from("client_assets").update(patch).eq("id", check.id), {
-      error: "Couldn't save this asset",
-    });
-    if (!ok) return;
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.setupChecks(clientId) });
-    await queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() });
-  }
-
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Assets
-        </h2>
-        <span className="text-xs text-muted-foreground">
-          {okCount}/{SETUP_STEPS.length} approved
-          {issueCount > 0 && (
-            <span className="ml-1 text-destructive">· {issueCount} not approved</span>
-          )}
-        </span>
+    <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="space-y-3 p-[18px] sm:p-5">
+        <SectionTitle
+          eyebrow="Checklist"
+          title="Assets"
+          aside={
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {okCount}/{SETUP_STEPS.length} approved
+              {issueCount > 0 && <span className="text-warning"> · {issueCount} not approved</span>}
+            </span>
+          }
+        />
+        <Legend
+          items={SETUP_STATUS.map((status) => ({ label: status, fill: setupStatusFill[status] }))}
+        />
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
-        {(setupQuery.isPending || setupQuery.isError) && (
-          <div className="p-3">
-            <QueryFeedback
-              error={setupQuery.isError}
-              loadingLabel="Loading assets..."
-              errorLabel="Couldn't load this client's assets."
-              onRetry={() => void setupQuery.refetch()}
-              retrying={setupQuery.isFetching}
-            />
+      {(setupQuery.isPending || setupQuery.isError) && (
+        <div className="border-t border-border p-5">
+          <QueryFeedback
+            error={setupQuery.isError}
+            loadingLabel="Loading assets..."
+            errorLabel="Couldn't load this client's assets."
+            onRetry={() => void setupQuery.refetch()}
+            retrying={setupQuery.isFetching}
+          />
+        </div>
+      )}
+      {!setupQuery.isPending && !setupQuery.isError && checks.length === 0 && (
+        <EmptyState
+          compact
+          className="border-t border-border"
+          icon={LayoutGrid}
+          title="No assets yet"
+          description="The 9 assets are created automatically with each client. Reload if this client was just added."
+        />
+      )}
+      {!setupQuery.isError && checks.length > 0 && (
+        <>
+          <div className="hidden grid-cols-[180px_150px_minmax(0,1fr)_minmax(0,0.8fr)] gap-4 border-y border-border bg-sunk px-5 py-2 text-xs font-semibold text-muted-foreground lg:grid">
+            <span>Asset</span>
+            <span>Status</span>
+            <span>Link</span>
+            <span>Note</span>
           </div>
-        )}
-        {!setupQuery.isPending && !setupQuery.isError && checks.length === 0 && (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            No assets yet — they're created automatically for each client.
-          </p>
-        )}
-        {!setupQuery.isError && checks.length > 0 && (
-          <div className="divide-y divide-border">
+          <ul className="divide-y divide-border border-t border-border lg:border-t-0">
             {SETUP_STEPS.map((step) => {
               const check = byStep.get(step);
               if (!check) return null;
-              return <SetupRow key={step} step={step} check={check} onSave={update} />;
+              return (
+                <AssetRow
+                  key={step}
+                  check={check}
+                  onStatus={(status) => updateAsset(clientId, step, { status })}
+                  onText={(patch) => updateAsset(clientId, step, patch)}
+                />
+              );
             })}
-          </div>
-        )}
-      </div>
-    </div>
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
-function SetupRow({
-  step,
+function AssetRow({
   check,
-  onSave,
+  onStatus,
+  onText,
 }: {
-  step: SetupStep;
   check: SetupCheck;
-  onSave: (
-    check: SetupCheck,
-    patch: { status?: SetupStatus; notes?: string | null },
-  ) => Promise<void>;
+  onStatus: (status: SetupStatus) => Promise<unknown>;
+  onText: (patch: { link?: string | null; notes?: string | null }) => Promise<boolean>;
 }) {
-  const [notes, setNotes] = useState(check.notes ?? "");
-  const [editing, setEditing] = useState(false);
+  const label = setupStepLabel[check.asset];
+  const href = check.link ? linkHref(check.link) : null;
+  return (
+    <li className="grid grid-cols-1 gap-2.5 px-[18px] py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5 lg:grid-cols-[180px_150px_minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="truncate text-sm font-bold">{label}</span>
+        {href && (
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`Open ${label} link`}
+            title="Open link"
+            className="rounded-md p-1 text-primary hover:bg-primary-soft"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
+      </div>
+      <div>
+        <AssetStatusMenu status={check.status} label={label} onChange={onStatus} />
+      </div>
+      <InlineText
+        label={`${label} link`}
+        value={check.link}
+        placeholder="Paste a link (Drive, Doc, artifact)"
+        onSave={(value) => onText({ link: value })}
+        className="sm:col-span-2 lg:col-span-1"
+      />
+      <InlineText
+        label={`${label} note`}
+        value={check.notes}
+        placeholder="Feedback or what is missing"
+        onSave={(value) => onText({ notes: value })}
+        className="sm:col-span-2 lg:col-span-1"
+      />
+    </li>
+  );
+}
+
+/** Text field that saves on blur or Enter and reverts on Escape. */
+function InlineText({
+  label,
+  value,
+  placeholder,
+  onSave,
+  className,
+}: {
+  label: string;
+  value: string | null;
+  placeholder: string;
+  onSave: (value: string | null) => Promise<boolean>;
+  className?: string;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(value ?? "");
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
 
   useEffect(() => {
-    setNotes(check.notes ?? "");
-  }, [check.notes]);
+    setDraft(value ?? "");
+  }, [value]);
+
+  async function commit() {
+    const next = draft.trim() || null;
+    if (next === (value ?? null)) return;
+    setState("saving");
+    const ok = await onSave(next);
+    setState(ok ? "saved" : "idle");
+    if (!ok) setDraft(value ?? "");
+  }
 
   return (
-    <div className="px-4 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="min-w-[150px] flex-1 text-sm font-medium">{setupStepLabel[step]}</span>
-
-        <div className="flex items-center gap-1">
-          {SETUP_STATUS.map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => onSave(check, { status })}
-              className={`rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                check.status === status
-                  ? setupStatusTone[status]
-                  : "border-border bg-transparent text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setEditing((current) => !current)}
-          className="shrink-0 text-xs text-muted-foreground hover:underline"
-        >
-          {check.notes ? "Note" : "+ note"}
-        </button>
-      </div>
-
-      {check.notes && !editing && (
-        <p className="mt-1 text-xs text-muted-foreground">{check.notes}</p>
-      )}
-
-      {editing && (
-        <div className="mt-2 flex items-center gap-2">
-          <Input
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Link, feedback or what is missing"
-            className="h-8 text-sm"
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={async () => {
-              await onSave(check, { notes: notes.trim() || null });
-              setEditing(false);
-            }}
+    <div className={className}>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <div className="relative">
+        <Input
+          id={id}
+          value={draft}
+          placeholder={placeholder}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setState("idle");
+          }}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") {
+              setDraft(value ?? "");
+              event.currentTarget.blur();
+            }
+          }}
+          className="h-9 rounded-lg bg-card pr-14 text-[13px]"
+        />
+        {state !== "idle" && (
+          <span
+            role="status"
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[10px] text-muted-foreground"
           >
-            Save
-          </Button>
-        </div>
-      )}
+            {state === "saving" ? "Saving" : "Saved"}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
