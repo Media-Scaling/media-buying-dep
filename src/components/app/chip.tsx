@@ -13,8 +13,8 @@ import type { ReactNode } from "react";
 export function Chip({ children, tone }: { children: ReactNode; tone?: string | undefined }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] font-medium leading-5 ${
-        tone ?? "bg-muted text-muted-foreground"
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-5 ${
+        tone ?? "bg-grey-soft text-muted-foreground"
       }`}
     >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />

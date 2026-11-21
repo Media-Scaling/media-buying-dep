@@ -32,9 +32,11 @@ export function SummaryCard({
         : "text-muted-foreground";
 
   return (
-    <div className={`rounded-xl border bg-card p-4 ${accent}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${caption}`}>{label}</p>
-      <p className={`mt-2.5 text-[28px] font-extrabold leading-none tracking-[-0.04em] tabular-nums ${number}`}>
+    <div className={`rounded-xl border bg-card p-[18px] ${accent}`}>
+      <p className={`font-mono text-[11px] uppercase tracking-[0.12em] ${caption}`}>{label}</p>
+      <p
+        className={`mt-2.5 text-[28px] font-extrabold leading-none tracking-[-0.04em] tabular-nums ${number}`}
+      >
         {value}
       </p>
       {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}

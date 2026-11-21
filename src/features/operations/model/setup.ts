@@ -15,11 +15,22 @@ export const SETUP_STATUS = [
 export type SetupStatus = Database["public"]["Enums"]["asset_status"];
 
 export const setupStatusTone: Record<SetupStatus, string> = {
-  "Not started": "bg-muted text-muted-foreground",
-  "In progress": "bg-primary-soft text-primary",
-  Sent: "bg-warning-soft text-warning",
+  // Design-system status colors: grey not started, violet being built,
+  // blue sent to the client, green approved, amber needs attention.
+  "Not started": "bg-grey-soft text-muted-foreground",
+  "In progress": "bg-violet-soft text-violet",
+  Sent: "bg-info-soft text-info",
   Approved: "bg-success-soft text-success",
-  "Not approved": "bg-destructive-soft text-destructive",
+  "Not approved": "bg-warning-soft text-warning",
+};
+
+/** Solid fill of each status (legend squares, menu swatches). */
+export const setupStatusFill: Record<SetupStatus, string> = {
+  "Not started": "bg-grey/45",
+  "In progress": "bg-violet",
+  Sent: "bg-info",
+  Approved: "bg-success",
+  "Not approved": "bg-warning",
 };
 
 export const SETUP_STEPS = [

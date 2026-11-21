@@ -12,11 +12,12 @@ import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
 import { Button } from "@/components/ui/button";
-import { amDisplayName } from "@/lib/am";
+import { ROLE_LABEL, amDisplayName } from "@/lib/am";
 import { AppNavigation } from "@/components/app/app-navigation";
 import { getActiveNavigation, navigationLabel } from "@/components/app/app-navigation-config";
 import { canAccess } from "@/features/management/access-control";
 import { NotificationBell } from "@/components/app/notification-bell";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 import type { AuthExitReason } from "@/lib/auth-access";
 import { cn } from "@/lib/utils";
 
@@ -154,22 +155,11 @@ function AuthedLayout() {
         >
           <Link
             to="/dashboard"
-            aria-label="Media Scaling Media Buying Hub"
+            aria-label="Media Scaling, Media Buying Hub"
             className={cn("flex min-w-0 items-center", navCollapsed ? "justify-center" : "gap-3")}
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-black text-primary-foreground shadow-sm">
-              M
-            </span>
-            {!navCollapsed && (
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-sm font-extrabold tracking-[-0.03em]">
-                  Media Scaling
-                </span>
-                <span className="block truncate text-[10px] uppercase tracking-[0.13em] text-muted-foreground">
-                  Media Buying
-                </span>
-              </span>
-            )}
+            <BrandMark />
+            {!navCollapsed && <BrandWordmark />}
           </Link>
         </div>
 
@@ -181,14 +171,16 @@ function AuthedLayout() {
 
         <div className="border-t border-sidebar-border p-2.5">
           <div className={cn("flex items-center", navCollapsed ? "flex-col gap-2" : "gap-2.5")}>
-            <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+            <div className="grid size-8 shrink-0 place-items-center rounded-full bg-[#2356d9] text-xs font-bold text-white">
               {profileInitial}
             </div>
             {!navCollapsed && (
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold">{profileName}</p>
-                <p className="truncate text-[10px] capitalize text-muted-foreground">
-                  {profile?.role?.replace("_", " ") ?? "Account"}
+                <p className="truncate text-xs font-semibold text-sidebar-foreground">
+                  {profileName}
+                </p>
+                <p className="truncate font-mono text-[10px] text-sidebar-muted">
+                  {profile?.role ? ROLE_LABEL[profile.role] : "Account"}
                 </p>
               </div>
             )}
@@ -197,7 +189,7 @@ function AuthedLayout() {
               onClick={toggleDesktopNavigation}
               aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"}
               title={navCollapsed ? "Expand navigation" : "Collapse navigation"}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              className="rounded-md p-1.5 text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
             >
               {navCollapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -225,14 +217,16 @@ function AuthedLayout() {
 
             <Link
               to="/dashboard"
-              className="flex min-w-0 items-center gap-2 text-sm font-extrabold tracking-[-0.03em] lg:hidden"
+              className="flex min-w-0 items-center gap-2 text-sm font-extrabold tracking-[-0.02em] lg:hidden"
             >
-              <span className="inline-block size-5 shrink-0 rounded-md bg-primary" />
+              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-cta text-[9px] font-black text-white">
+                MS
+              </span>
               <span className="truncate">Media Buying Hub</span>
             </Link>
 
             {activeNavigation && (
-              <div className="hidden min-w-0 items-center gap-2 text-xs lg:flex">
+              <div className="hidden min-w-0 items-center gap-2 font-mono text-[11px] tracking-[0.08em] uppercase lg:flex">
                 <span className="text-muted-foreground">{activeNavigation.group.label}</span>
                 <span className="text-muted-foreground/50">/</span>
                 <span className="truncate font-medium text-foreground">
@@ -242,6 +236,7 @@ function AuthedLayout() {
             )}
 
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
+              <ThemeToggle />
               <NotificationBell />
               <Link
                 to="/account"
@@ -265,19 +260,12 @@ function AuthedLayout() {
               type="button"
               aria-label="Close navigation"
               onClick={() => setNavOpen(false)}
-              className="absolute inset-0 bg-foreground/25 backdrop-blur-[1px]"
+              className="absolute inset-0 bg-[#070a12]/50 backdrop-blur-[1px]"
             />
             <aside className="relative flex h-full w-[min(300px,88vw)] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
               <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-                <span className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-black text-primary-foreground">
-                  M
-                </span>
-                <div className="leading-tight">
-                  <p className="text-sm font-extrabold tracking-[-0.03em]">Media Scaling</p>
-                  <p className="text-[10px] uppercase tracking-[0.13em] text-muted-foreground">
-                    Media Buying
-                  </p>
-                </div>
+                <BrandMark />
+                <BrandWordmark />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
                 <AppNavigation
@@ -290,10 +278,33 @@ function AuthedLayout() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-7 lg:px-8">
           <Outlet />
         </main>
       </div>
     </div>
+  );
+}
+
+/** Text mark on the navy sidebar: the brand gradient tile with "MS". */
+function BrandMark() {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-cta text-[11px] font-black tracking-[-0.02em] text-white shadow-sm ring-1 ring-white/10">
+      MS
+    </span>
+  );
+}
+
+/** "Media Scaling" / "Media Buying Hub" wordmark (always on the navy sidebar). */
+function BrandWordmark() {
+  return (
+    <span className="min-w-0 leading-tight">
+      <span className="block truncate text-sm font-extrabold tracking-[-0.02em] text-white">
+        Media Scaling
+      </span>
+      <span className="block truncate font-mono text-[10px] tracking-[0.12em] text-[#8fb0ff] uppercase">
+        Media Buying Hub
+      </span>
+    </span>
   );
 }

@@ -50,12 +50,20 @@ export type AccountManager = {
 };
 
 const TONE = {
-  neutral: "bg-muted text-muted-foreground",
-  brand: "bg-primary-soft text-primary",
+  neutral: "bg-grey-soft text-muted-foreground",
+  brand: "bg-info-soft text-info",
   overdue: "bg-destructive-soft text-destructive",
   attention: "bg-warning-soft text-warning",
   onTarget: "bg-success-soft text-success",
 } as const;
+
+/** UI name of each role. account_manager is always shown as "Client Partner". */
+export const ROLE_LABEL: Record<UserRole, string> = {
+  admin: "Admin",
+  manager: "Manager",
+  account_manager: "Client Partner",
+  tech: "Tech",
+};
 
 /** Display name of a Client Partner (account manager). */
 export function amDisplayName(am: Pick<AccountManager, "full_name" | "email"> | null | undefined) {

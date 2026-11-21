@@ -43,7 +43,7 @@ export function clientStatusFor(
 export function clientStatusTone(color: string | null | undefined) {
   switch (color as ClientStatusColor) {
     case "blue":
-      return "bg-primary-soft text-primary";
+      return "bg-info-soft text-info";
     case "amber":
       return "bg-warning-soft text-warning";
     case "green":
@@ -51,9 +51,9 @@ export function clientStatusTone(color: string | null | undefined) {
     case "red":
       return "bg-destructive-soft text-destructive";
     case "purple":
-      return "bg-purple-100 text-purple-700";
+      return "bg-violet-soft text-violet";
     default:
-      return "bg-muted text-muted-foreground";
+      return "bg-grey-soft text-muted-foreground";
   }
 }
 

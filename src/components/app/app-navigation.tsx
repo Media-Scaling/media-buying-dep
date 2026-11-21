@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Map as RoadmapIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import {
   isNavigationItemActive,
   navigationLabel,
   NAVIGATION_GROUPS,
-  UPCOMING_NAVIGATION_ITEMS,
   type NavigationGroup,
   type NavigationItem,
 } from "@/components/app/app-navigation-config";
@@ -56,21 +55,31 @@ function NavigationLink({
       aria-current={active ? "page" : undefined}
       title={collapsed ? label : undefined}
       className={cn(
-        "group flex h-9 items-center rounded-lg text-[13px] transition-colors",
+        "group relative flex h-9 items-center rounded-lg text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
         collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
         active
-          ? "bg-primary/10 font-semibold text-primary"
-          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
+          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+          : "font-medium text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
-      <ItemIcon className="h-4 w-4 shrink-0" strokeWidth={active ? 2.25 : 1.8} aria-hidden="true" />
+      {active && !collapsed && (
+        <span
+          aria-hidden="true"
+          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#6f9bff]"
+        />
+      )}
+      <ItemIcon
+        className={cn("h-4 w-4 shrink-0", active && "text-[#8fb0ff]")}
+        strokeWidth={active ? 2.25 : 1.8}
+        aria-hidden="true"
+      />
       {!collapsed && <span className="truncate">{label}</span>}
     </Link>
   );
 }
 
 const groupLabelClass =
-  "px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground";
+  "px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-sidebar-muted";
 
 export function AppNavigation({
   pathname,
@@ -85,7 +94,6 @@ export function AppNavigation({
 }) {
   const hasTeamAccess = canAccess(role, "team.manage");
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(readOpenGroups);
-  const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   const groups: NavigationGroup[] = NAVIGATION_GROUPS.filter(
     (group) => !group.capability || canAccess(role, group.capability),
@@ -95,10 +103,6 @@ export function AppNavigation({
       items: group.items.filter((item) => !item.capability || canAccess(role, item.capability)),
     }))
     .filter((group) => group.items.length > 0);
-
-  const upcoming = UPCOMING_NAVIGATION_ITEMS.filter(
-    (item) => !item.capability || canAccess(role, item.capability),
-  );
 
   function toggleGroup(groupId: string, isOpen: boolean) {
     const next = { ...openGroups, [groupId]: !isOpen };
@@ -132,7 +136,7 @@ export function AppNavigation({
                   disabled={containsActive}
                   className={cn(
                     groupLabelClass,
-                    "mb-1.5 flex h-6 w-full items-center justify-between rounded-md transition-colors hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent",
+                    "mb-1.5 flex h-6 w-full items-center justify-between rounded-md transition-colors hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-sidebar-muted",
                   )}
                 >
                   <span>{group.label}</span>
@@ -161,52 +165,6 @@ export function AppNavigation({
             </section>
           );
         })}
-      </div>
-
-      <div
-        className={cn(
-          "mt-auto space-y-0.5 border-t border-sidebar-border",
-          collapsed ? "pt-3" : "pt-4",
-        )}
-      >
-        {upcoming.length > 0 &&
-          (collapsed ? (
-            <div
-              title={`Roadmap: ${upcoming.map((item) => item.label).join(", ")}`}
-              className="flex h-9 items-center justify-center rounded-lg text-muted-foreground"
-            >
-              <RoadmapIcon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-              <span className="sr-only">Roadmap: {upcoming.length} modules coming soon</span>
-            </div>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setRoadmapOpen((open) => !open)}
-                aria-expanded={roadmapOpen}
-                aria-controls="nav-roadmap"
-                className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              >
-                <RoadmapIcon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                <span className="flex-1">Roadmap</span>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                  {upcoming.length} soon
-                </span>
-              </button>
-              {roadmapOpen && (
-                <ul
-                  id="nav-roadmap"
-                  className="ml-[26px] border-l border-sidebar-border pl-2 text-[12.5px] text-muted-foreground"
-                >
-                  {upcoming.map((item) => (
-                    <li key={item.label} className="flex h-8 items-center px-2.5">
-                      {item.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ))}
       </div>
     </nav>
   );

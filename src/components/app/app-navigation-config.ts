@@ -1,55 +1,37 @@
 import {
-  Activity,
   BarChart3,
-  Cable,
-  ChartNoAxesCombined,
-  ClipboardList,
+  Columns3,
   FlaskConical,
-  Inbox,
   LayoutDashboard,
-  ListTodo,
-  RadioTower,
-  Shapes,
-  ShieldCheck,
+  LayoutGrid,
   Tags,
-  Timer,
-  TrendingUp,
+  Upload,
   UserCog,
   Users,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { Capability } from "@/features/management/access-control";
 
 export type NavTarget =
   | "/dashboard"
+  | "/pipeline"
   | "/notifications"
   | "/clients"
+  | "/clients/import"
   | "/setup"
   | "/test-slots"
   | "/reports"
-  | "/team-performance"
-  | "/operation"
   | "/team"
   | "/client-statuses";
 
 export type NavigationItem = {
   label: string;
-  /** Label shown to users without team access (AMs see their own portfolio). */
+  /** Label shown to users without team access (Client Partners see their own portfolio). */
   portfolioLabel?: string;
   icon: LucideIcon;
   to: NavTarget;
   capability?: Capability;
 };
-
-export type UpcomingNavigationItem = {
-  label: string;
-  icon: LucideIcon;
-  comingSoon: true;
-  capability?: Capability;
-};
-
-export type NavigationEntry = NavigationItem | UpcomingNavigationItem;
 
 export type NavigationGroup = {
   id: string;
@@ -60,26 +42,21 @@ export type NavigationGroup = {
   items: NavigationItem[];
 };
 
-// Grouped by intent: what I do today, per-client delivery, numbers, catalog,
-// and configuration. Every item has its own icon.
+// Approved navigation for the Media Buying team: the four priority screens,
+// the media-buying tools and the settings. The action queue and team
+// performance routes still exist but are not listed.
 export const NAVIGATION_GROUPS: NavigationGroup[] = [
   {
     id: "workspace",
     label: "Workspace",
     items: [
       {
-        label: "Dashboard",
+        label: "Overview",
         to: "/dashboard",
         icon: LayoutDashboard,
         capability: "dashboard.view",
       },
-      {
-        label: "Action queue",
-        portfolioLabel: "My queue",
-        to: "/operation",
-        icon: Inbox,
-        capability: "operations.view",
-      },
+      { label: "Pipeline", to: "/pipeline", icon: Columns3, capability: "portfolio.view" },
       {
         label: "Clients",
         portfolioLabel: "My clients",
@@ -87,32 +64,20 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Users,
         capability: "portfolio.view",
       },
+      { label: "Assets", to: "/setup", icon: LayoutGrid, capability: "setup.view" },
     ],
   },
   {
-    id: "delivery",
-    label: "Delivery",
+    id: "media-buying",
+    label: "Media buying",
     items: [
-      { label: "Assets", to: "/setup", icon: Wrench, capability: "setup.view" },
       {
         label: "Ad tests",
         to: "/test-slots",
         icon: FlaskConical,
         capability: "test_slots.view",
       },
-    ],
-  },
-  {
-    id: "performance",
-    label: "Performance",
-    items: [
       { label: "Reports", to: "/reports", icon: BarChart3, capability: "reports.portfolio" },
-      {
-        label: "Team performance",
-        to: "/team-performance",
-        icon: TrendingUp,
-        capability: "reports.team",
-      },
     ],
   },
   {
@@ -121,46 +86,28 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     capability: "team.manage",
     collapsible: true,
     items: [
-      { label: "Team", to: "/team", icon: UserCog, capability: "team.manage" },
+      { label: "Team & access", to: "/team", icon: UserCog, capability: "team.manage" },
       {
         label: "Client statuses",
         to: "/client-statuses",
         icon: Tags,
         capability: "process.manage",
       },
+      { label: "Import", to: "/clients/import", icon: Upload, capability: "portfolio.import" },
     ],
   },
 ];
 
-/** Modules on the roadmap: shown together under one collapsed "Roadmap" entry. */
-export const UPCOMING_NAVIGATION_ITEMS: UpcomingNavigationItem[] = [
-  { label: "Client tasks", icon: ListTodo, comingSoon: true, capability: "commitments.view" },
-  {
-    label: "Media overview",
-    icon: ChartNoAxesCombined,
-    comingSoon: true,
-    capability: "reports.portfolio",
-  },
-  { label: "Channels", icon: RadioTower, comingSoon: true, capability: "reports.portfolio" },
-  { label: "Performance scores", icon: Activity, comingSoon: true, capability: "reports.team" },
-  { label: "Deliverables", icon: ClipboardList, comingSoon: true, capability: "catalog.manage" },
-  { label: "Roles and groups", icon: ShieldCheck, comingSoon: true, capability: "roles.manage" },
-  { label: "Custom fields", icon: Shapes, comingSoon: true, capability: "process.manage" },
-  { label: "SLA tracker", icon: Timer, comingSoon: true, capability: "team.manage" },
-  { label: "Integrations", icon: Cable, comingSoon: true, capability: "roles.manage" },
-];
-
-export function isUpcomingNavigationItem(item: NavigationEntry): item is UpcomingNavigationItem {
-  return "comingSoon" in item && item.comingSoon;
-}
-
-/** AMs (no team access) see "My queue" / "My clients"; managers see the full names. */
+/** Client Partners (no team access) see "My clients"; the Media Buying team sees full names. */
 export function navigationLabel(item: NavigationItem, hasTeamAccess: boolean) {
   return !hasTeamAccess && item.portfolioLabel ? item.portfolioLabel : item.label;
 }
 
 export function isNavigationItemActive(pathname: string, to: NavTarget) {
-  if (to === "/clients") return pathname === to || pathname.startsWith(`${to}/`);
+  if (to === "/clients") {
+    if (pathname === "/clients/import" || pathname.startsWith("/clients/import/")) return false;
+    return pathname === to || pathname.startsWith(`${to}/`);
+  }
   return pathname === to;
 }
 

@@ -30,13 +30,13 @@ export const AD_FORMATS = ["Video", "Image", "Carousel"] as const;
 export type AdFormat = Enums["ad_format"];
 
 export const adTestStatusTone: Record<AdTestStatus, string> = {
-  Idea: "bg-muted text-muted-foreground",
-  Briefed: "bg-primary-soft text-primary",
-  "In production": "bg-warning-soft text-warning",
+  Idea: "bg-grey-soft text-muted-foreground",
+  Briefed: "bg-info-soft text-info",
+  "In production": "bg-violet-soft text-violet",
   Live: "bg-success-soft text-success",
-  Paused: "bg-muted text-muted-foreground",
+  Paused: "bg-grey-soft text-muted-foreground",
   Winner: "bg-success-soft text-success",
-  Loser: "bg-destructive-soft text-destructive",
+  Loser: "bg-warning-soft text-warning",
 };
 
 export type TestSlot = Database["public"]["Tables"]["ad_tests"]["Row"];

@@ -116,9 +116,9 @@ export function compareOperationalRows(a: ClientRiskRow, b: ClientRiskRow) {
 /** Concrete reasons an account is on an attention list, ordered by urgency. */
 export function riskSignals(row: ClientRiskRow): Array<{ label: string; tone: string }> {
   const tones = {
-    critical: "bg-destructive-soft text-destructive",
+    critical: "bg-warning-soft text-warning",
     warning: "bg-warning-soft text-warning",
-    neutral: "bg-muted text-muted-foreground",
+    neutral: "bg-grey-soft text-muted-foreground",
   } as const;
   return needsActionReasons(row).map((reason) => ({
     label: reason.label,
@@ -129,8 +129,9 @@ export function riskSignals(row: ClientRiskRow): Array<{ label: string; tone: st
 /** Chip tone for the current stage. */
 export function operationStageTone(row: Pick<ClientRiskRow, "phase" | "status">) {
   if (isInactiveStatus(row.status) || row.phase === "Paused")
-    return "bg-muted text-muted-foreground border-border";
-  if (isLivePhase(row.phase)) return "bg-success/12 text-success border-success/30";
-  if (row.phase === "Approval") return "bg-warning/15 text-warning border-warning/40";
-  return "bg-primary/10 text-primary border-primary/30";
+    return "bg-grey-soft text-muted-foreground border-border";
+  if (isLivePhase(row.phase)) return "bg-success-soft text-success border-success/30";
+  if (row.phase === "Approval") return "bg-warning-soft text-warning border-warning/40";
+  if (row.phase === "Onboarding") return "bg-info-soft text-info border-info/30";
+  return "bg-violet-soft text-violet border-violet/30";
 }
