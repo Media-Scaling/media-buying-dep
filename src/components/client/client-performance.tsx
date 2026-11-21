@@ -8,7 +8,7 @@ import {
   findOverlappingReports,
   findReportForPeriod,
   formatReportPeriod,
-  previewReportRoas,
+  previewReportMetrics,
   reportCoverage,
   reportPeriodMode,
   todayDateInput,
@@ -26,20 +26,18 @@ import {
   PerformanceMonthCard,
   ReportHistoryTable,
 } from "@/components/client/performance-overview";
-import { PerformanceReport, ReportCampaign } from "@/lib/am";
+import type { PerformanceReport, ReportCampaign } from "@/lib/am";
 import { parseNumberInput, type NumberInputOptions } from "@/lib/numeric-input";
-import { formatRoasValue } from "@/lib/format";
+import { formatCurrency, formatPercentage } from "@/lib/format";
 
 type CampaignDraft = {
   id: string | null;
   campaign_name: string;
   spend: string;
-  ctr: string;
-  connect_rate: string;
-  atc: string;
-  ic: string;
-  purchases: string;
-  revenue: string;
+  impressions: string;
+  clicks: string;
+  leads: string;
+  booked_calls: string;
 };
 
 function emptyCampaignDraft(): CampaignDraft {
@@ -47,12 +45,10 @@ function emptyCampaignDraft(): CampaignDraft {
     id: null,
     campaign_name: "",
     spend: "",
-    ctr: "",
-    connect_rate: "",
-    atc: "",
-    ic: "",
-    purchases: "",
-    revenue: "",
+    impressions: "",
+    clicks: "",
+    leads: "",
+    booked_calls: "",
   };
 }
 
@@ -66,12 +62,10 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   const [periodStart, setPeriodStart] = useState(todayDateInput);
   const [periodEnd, setPeriodEnd] = useState(todayDateInput);
   const [spend, setSpend] = useState("");
-  const [ctr, setCtr] = useState("");
-  const [connectRate, setConnectRate] = useState("");
-  const [atc, setAtc] = useState("");
-  const [ic, setIc] = useState("");
-  const [purchases, setPurchases] = useState("");
-  const [revenue, setRevenue] = useState("");
+  const [impressions, setImpressions] = useState("");
+  const [clicks, setClicks] = useState("");
+  const [leads, setLeads] = useState("");
+  const [bookedCalls, setBookedCalls] = useState("");
   const [notes, setNotes] = useState("");
   const [campaigns, setCampaigns] = useState<CampaignDraft[]>([]);
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
@@ -80,10 +74,15 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [legacyRoas, setLegacyRoas] = useState<number | null>(null);
   const loadRequest = useRef(0);
   const coverage = useMemo(() => reportCoverage(data ?? []), [data]);
-  const calculatedRoas = previewReportRoas(spend, revenue);
+  const calculated = previewReportMetrics({
+    spend,
+    impressions,
+    clicks,
+    leads,
+    booked_calls: bookedCalls,
+  });
   const selectedStart = periodMode === "daily" ? reportDate : periodStart;
   const selectedEnd = periodMode === "daily" ? reportDate : periodEnd;
   const overlapping = showForm
@@ -100,13 +99,10 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     loadRequest.current += 1;
     setLoadingExisting(false);
     setSpend("");
-    setCtr("");
-    setConnectRate("");
-    setAtc("");
-    setIc("");
-    setPurchases("");
-    setRevenue("");
-    setLegacyRoas(null);
+    setImpressions("");
+    setClicks("");
+    setLeads("");
+    setBookedCalls("");
     setNotes("");
     setCampaigns([]);
     setEditingReportId(null);
@@ -135,13 +131,10 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     setPeriodStart(report.period);
     setPeriodEnd(report.period_end);
     setSpend(numberToInput(report.spend));
-    setCtr(numberToInput(report.ctr));
-    setConnectRate(numberToInput(report.connect_rate));
-    setAtc(numberToInput(report.atc));
-    setIc(numberToInput(report.ic));
-    setPurchases(numberToInput(report.purchases));
-    setRevenue(numberToInput(report.revenue));
-    setLegacyRoas(report.revenue === null ? report.roas : null);
+    setImpressions(numberToInput(report.impressions));
+    setClicks(numberToInput(report.clicks));
+    setLeads(numberToInput(report.leads));
+    setBookedCalls(numberToInput(report.booked_calls));
     setNotes(report.notes ?? "");
 
     try {
@@ -206,33 +199,19 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       setError((periodError as Error).message);
       return;
     }
-    let reportValues: {
-      spend: number | null;
-      ctr: number | null;
-      connectRate: number | null;
-      atc: number | null;
-      ic: number | null;
-      purchases: number | null;
-      revenue: number | null;
-    };
+    let reportValues: ParsedCampaignValues;
     let campaignValues: Array<CampaignDraft & Record<"parsed", ParsedCampaignValues>>;
     try {
       reportValues = {
         spend: optionalMetric(spend, { label: "Spend", min: 0 }),
-        ctr: optionalMetric(ctr, { label: "CTR", min: 0, max: 100 }),
-        connectRate: optionalMetric(connectRate, {
-          label: "Connect rate",
-          min: 0,
-          max: 100,
-        }),
-        atc: optionalMetric(atc, { label: "ATC", integer: true, min: 0 }),
-        ic: optionalMetric(ic, { label: "IC", integer: true, min: 0 }),
-        purchases: optionalMetric(purchases, {
-          label: "Purchases",
+        impressions: optionalMetric(impressions, { label: "Impressions", integer: true, min: 0 }),
+        clicks: optionalMetric(clicks, { label: "Clicks", integer: true, min: 0 }),
+        leads: optionalMetric(leads, { label: "Leads", integer: true, min: 0 }),
+        booked_calls: optionalMetric(bookedCalls, {
+          label: "Booked calls",
           integer: true,
           min: 0,
         }),
-        revenue: optionalMetric(revenue, { label: "Revenue", min: 0 }),
       };
       campaignValues = campaigns
         .filter((campaign) => campaign.campaign_name.trim())
@@ -254,13 +233,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
           client_id: clientId,
           period: selectedPeriod.periodStart,
           period_end: selectedPeriod.periodEnd,
-          spend: reportValues.spend,
-          ctr: reportValues.ctr,
-          connect_rate: reportValues.connectRate,
-          atc: reportValues.atc,
-          ic: reportValues.ic,
-          purchases: reportValues.purchases,
-          revenue: reportValues.revenue,
+          ...reportValues,
           notes: notes.trim() || null,
         },
         { onConflict: "client_id,period,period_end" },
@@ -424,7 +397,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
             )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid gap-3 sm:grid-cols-5">
             <MetricInput
               label="Spend (USD)"
               value={spend}
@@ -432,48 +405,31 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
               onChange={setSpend}
             />
             <MetricInput
-              label="Revenue (USD)"
-              value={revenue}
-              placeholder="e.g. 3,750.00"
-              onChange={setRevenue}
+              label="Impressions"
+              value={impressions}
+              placeholder="e.g. 85,000"
+              onChange={setImpressions}
             />
-            <div className="space-y-1.5">
-              <Label htmlFor="report-roas">ROAS (calculated)</Label>
-              <Input
-                id="report-roas"
-                value={calculatedRoas === null ? "—" : formatRoasValue(calculatedRoas)}
-                readOnly
-                aria-readonly="true"
-                tabIndex={-1}
-                className="bg-muted/40"
-              />
-            </div>
-            <MetricInput label="CTR (%)" value={ctr} placeholder="e.g. 1.8" onChange={setCtr} />
             <MetricInput
-              label="Connect rate (%)"
-              value={connectRate}
-              placeholder="e.g. 35"
-              onChange={setConnectRate}
+              label="Clicks"
+              value={clicks}
+              placeholder="e.g. 1,200"
+              onChange={setClicks}
             />
-            <MetricInput label="ATC" value={atc} placeholder="e.g. 42" onChange={setAtc} />
-            <MetricInput label="IC" value={ic} placeholder="e.g. 18" onChange={setIc} />
+            <MetricInput label="Leads" value={leads} placeholder="e.g. 60" onChange={setLeads} />
             <MetricInput
-              label="Purchases"
-              value={purchases}
-              placeholder="e.g. 7"
-              onChange={setPurchases}
+              label="Booked calls"
+              value={bookedCalls}
+              placeholder="e.g. 12"
+              onChange={setBookedCalls}
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            ROAS is calculated automatically: Revenue ÷ Spend. Number formats accepted: 1,234.56 or
-            1.234,56. Ambiguous values are rejected.
+            Calculated: CTR {formatPercentage(calculated.ctr)} · CPC{" "}
+            {formatCurrency(calculated.cpc)} · CPL {formatCurrency(calculated.cpl)} · Cost per
+            booked call {formatCurrency(calculated.cost_per_booked_call)}. Number formats accepted:
+            1,234.56 or 1.234,56.
           </p>
-          {legacyRoas !== null && !revenue.trim() && (
-            <p className="text-xs text-warning">
-              This report was logged before revenue was tracked (ROAS {formatRoasValue(legacyRoas)}
-              ). Enter the revenue to keep its ROAS when you save.
-            </p>
-          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="report-notes">Notes</Label>
@@ -507,7 +463,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
             {campaigns.map((c, i) => (
               <div
                 key={i}
-                className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-10"
+                className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-8"
               >
                 <Input
                   placeholder="Campaign name"
@@ -521,43 +477,33 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
                   onChange={(e) => updateCampaign(i, "spend", e.target.value)}
                 />
                 <Input
-                  placeholder="Revenue"
-                  value={c.revenue}
-                  onChange={(e) => updateCampaign(i, "revenue", e.target.value)}
+                  placeholder="Impressions"
+                  value={c.impressions}
+                  onChange={(e) => updateCampaign(i, "impressions", e.target.value)}
                 />
                 <Input
-                  placeholder="CTR %"
-                  value={c.ctr}
-                  onChange={(e) => updateCampaign(i, "ctr", e.target.value)}
+                  placeholder="Clicks"
+                  value={c.clicks}
+                  onChange={(e) => updateCampaign(i, "clicks", e.target.value)}
                 />
                 <Input
-                  placeholder="Connect %"
-                  value={c.connect_rate}
-                  onChange={(e) => updateCampaign(i, "connect_rate", e.target.value)}
+                  placeholder="Leads"
+                  value={c.leads}
+                  onChange={(e) => updateCampaign(i, "leads", e.target.value)}
                 />
                 <Input
-                  placeholder="ATC"
-                  value={c.atc}
-                  onChange={(e) => updateCampaign(i, "atc", e.target.value)}
-                />
-                <Input
-                  placeholder="IC"
-                  value={c.ic}
-                  onChange={(e) => updateCampaign(i, "ic", e.target.value)}
-                />
-                <Input
-                  placeholder="Purchases"
-                  value={c.purchases}
-                  onChange={(e) => updateCampaign(i, "purchases", e.target.value)}
+                  placeholder="Booked calls"
+                  value={c.booked_calls}
+                  onChange={(e) => updateCampaign(i, "booked_calls", e.target.value)}
                 />
                 <div className="flex items-center gap-1">
                   <span
                     className="flex h-9 min-w-0 flex-1 items-center rounded-md border border-input bg-muted/40 px-2 text-xs tabular-nums text-muted-foreground"
-                    title="ROAS (calculated): Revenue ÷ Spend"
+                    title="CPL (calculated): Spend ÷ Leads"
                   >
                     {(() => {
-                      const value = previewReportRoas(c.spend, c.revenue);
-                      return value === null ? "ROAS —" : formatRoasValue(value);
+                      const value = previewReportMetrics(c).cpl;
+                      return value === null ? "CPL —" : formatCurrency(value);
                     })()}
                   </span>
                   <button
@@ -614,12 +560,10 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
 
 type ParsedCampaignValues = {
   spend: number | null;
-  ctr: number | null;
-  connect_rate: number | null;
-  atc: number | null;
-  ic: number | null;
-  purchases: number | null;
-  revenue: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  leads: number | null;
+  booked_calls: number | null;
 };
 
 function numberToInput(value: number | null) {
@@ -631,12 +575,10 @@ function campaignToDraft(campaign: ReportCampaign): CampaignDraft {
     id: campaign.id,
     campaign_name: campaign.campaign_name,
     spend: numberToInput(campaign.spend),
-    ctr: numberToInput(campaign.ctr),
-    connect_rate: numberToInput(campaign.connect_rate),
-    atc: numberToInput(campaign.atc),
-    ic: numberToInput(campaign.ic),
-    purchases: numberToInput(campaign.purchases),
-    revenue: numberToInput(campaign.revenue),
+    impressions: numberToInput(campaign.impressions),
+    clicks: numberToInput(campaign.clicks),
+    leads: numberToInput(campaign.leads),
+    booked_calls: numberToInput(campaign.booked_calls),
   };
 }
 
@@ -650,20 +592,18 @@ function parseCampaignValues(campaign: CampaignDraft, index: number): ParsedCamp
   const prefix = `Campaign ${index + 1}`;
   return {
     spend: optionalMetric(campaign.spend, { label: `${prefix} spend`, min: 0 }),
-    ctr: optionalMetric(campaign.ctr, { label: `${prefix} CTR`, min: 0, max: 100 }),
-    connect_rate: optionalMetric(campaign.connect_rate, {
-      label: `${prefix} connect rate`,
-      min: 0,
-      max: 100,
-    }),
-    atc: optionalMetric(campaign.atc, { label: `${prefix} ATC`, integer: true, min: 0 }),
-    ic: optionalMetric(campaign.ic, { label: `${prefix} IC`, integer: true, min: 0 }),
-    purchases: optionalMetric(campaign.purchases, {
-      label: `${prefix} purchases`,
+    impressions: optionalMetric(campaign.impressions, {
+      label: `${prefix} impressions`,
       integer: true,
       min: 0,
     }),
-    revenue: optionalMetric(campaign.revenue, { label: `${prefix} revenue`, min: 0 }),
+    clicks: optionalMetric(campaign.clicks, { label: `${prefix} clicks`, integer: true, min: 0 }),
+    leads: optionalMetric(campaign.leads, { label: `${prefix} leads`, integer: true, min: 0 }),
+    booked_calls: optionalMetric(campaign.booked_calls, {
+      label: `${prefix} booked calls`,
+      integer: true,
+      min: 0,
+    }),
   };
 }
 

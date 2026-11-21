@@ -13,16 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
-import { Route as AuthenticatedChecklistTemplatesRouteImport } from './routes/_authenticated/checklist-templates'
 import { Route as AuthenticatedClientStatusesRouteImport } from './routes/_authenticated/client-statuses'
-import { Route as AuthenticatedCommitmentsRouteImport } from './routes/_authenticated/commitments'
-import { Route as AuthenticatedCurrenciesRouteImport } from './routes/_authenticated/currencies'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedOperationRouteImport } from './routes/_authenticated/operation'
-import { Route as AuthenticatedPricingRouteImport } from './routes/_authenticated/pricing'
-import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
-import { Route as AuthenticatedReferenceRouteImport } from './routes/_authenticated/reference'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
@@ -56,29 +50,12 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedChecklistTemplatesRoute =
-  AuthenticatedChecklistTemplatesRouteImport.update({
-    id: '/checklist-templates',
-    path: '/checklist-templates',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedClientStatusesRoute =
   AuthenticatedClientStatusesRouteImport.update({
     id: '/client-statuses',
     path: '/client-statuses',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCommitmentsRoute =
-  AuthenticatedCommitmentsRouteImport.update({
-    id: '/commitments',
-    path: '/commitments',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCurrenciesRoute = AuthenticatedCurrenciesRouteImport.update({
-  id: '/currencies',
-  path: '/currencies',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -93,21 +70,6 @@ const AuthenticatedNotificationsRoute =
 const AuthenticatedOperationRoute = AuthenticatedOperationRouteImport.update({
   id: '/operation',
   path: '/operation',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedPricingRoute = AuthenticatedPricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedProductsRoute = AuthenticatedProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedReferenceRoute = AuthenticatedReferenceRouteImport.update({
-  id: '/reference',
-  path: '/reference',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
@@ -184,16 +146,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
-  '/checklist-templates': typeof AuthenticatedChecklistTemplatesRoute
   '/client-statuses': typeof AuthenticatedClientStatusesRoute
-  '/commitments': typeof AuthenticatedCommitmentsRoute
-  '/currencies': typeof AuthenticatedCurrenciesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/operation': typeof AuthenticatedOperationRoute
-  '/pricing': typeof AuthenticatedPricingRoute
-  '/products': typeof AuthenticatedProductsRoute
-  '/reference': typeof AuthenticatedReferenceRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/setup': typeof AuthenticatedSetupRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -211,16 +167,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/checklist-templates': typeof AuthenticatedChecklistTemplatesRoute
   '/client-statuses': typeof AuthenticatedClientStatusesRoute
-  '/commitments': typeof AuthenticatedCommitmentsRoute
-  '/currencies': typeof AuthenticatedCurrenciesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/operation': typeof AuthenticatedOperationRoute
-  '/pricing': typeof AuthenticatedPricingRoute
-  '/products': typeof AuthenticatedProductsRoute
-  '/reference': typeof AuthenticatedReferenceRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/setup': typeof AuthenticatedSetupRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -241,16 +191,10 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/_authenticated/checklist-templates': typeof AuthenticatedChecklistTemplatesRoute
   '/_authenticated/client-statuses': typeof AuthenticatedClientStatusesRoute
-  '/_authenticated/commitments': typeof AuthenticatedCommitmentsRoute
-  '/_authenticated/currencies': typeof AuthenticatedCurrenciesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/operation': typeof AuthenticatedOperationRoute
-  '/_authenticated/pricing': typeof AuthenticatedPricingRoute
-  '/_authenticated/products': typeof AuthenticatedProductsRoute
-  '/_authenticated/reference': typeof AuthenticatedReferenceRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/setup': typeof AuthenticatedSetupRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
@@ -271,16 +215,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/account'
-    | '/checklist-templates'
     | '/client-statuses'
-    | '/commitments'
-    | '/currencies'
     | '/dashboard'
     | '/notifications'
     | '/operation'
-    | '/pricing'
-    | '/products'
-    | '/reference'
     | '/reports'
     | '/setup'
     | '/team'
@@ -298,16 +236,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
-    | '/checklist-templates'
     | '/client-statuses'
-    | '/commitments'
-    | '/currencies'
     | '/dashboard'
     | '/notifications'
     | '/operation'
-    | '/pricing'
-    | '/products'
-    | '/reference'
     | '/reports'
     | '/setup'
     | '/team'
@@ -327,16 +259,10 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/account'
-    | '/_authenticated/checklist-templates'
     | '/_authenticated/client-statuses'
-    | '/_authenticated/commitments'
-    | '/_authenticated/currencies'
     | '/_authenticated/dashboard'
     | '/_authenticated/notifications'
     | '/_authenticated/operation'
-    | '/_authenticated/pricing'
-    | '/_authenticated/products'
-    | '/_authenticated/reference'
     | '/_authenticated/reports'
     | '/_authenticated/setup'
     | '/_authenticated/team'
@@ -388,32 +314,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/checklist-templates': {
-      id: '/_authenticated/checklist-templates'
-      path: '/checklist-templates'
-      fullPath: '/checklist-templates'
-      preLoaderRoute: typeof AuthenticatedChecklistTemplatesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/client-statuses': {
       id: '/_authenticated/client-statuses'
       path: '/client-statuses'
       fullPath: '/client-statuses'
       preLoaderRoute: typeof AuthenticatedClientStatusesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/commitments': {
-      id: '/_authenticated/commitments'
-      path: '/commitments'
-      fullPath: '/commitments'
-      preLoaderRoute: typeof AuthenticatedCommitmentsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/currencies': {
-      id: '/_authenticated/currencies'
-      path: '/currencies'
-      fullPath: '/currencies'
-      preLoaderRoute: typeof AuthenticatedCurrenciesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -435,27 +340,6 @@ declare module '@tanstack/react-router' {
       path: '/operation'
       fullPath: '/operation'
       preLoaderRoute: typeof AuthenticatedOperationRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/pricing': {
-      id: '/_authenticated/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof AuthenticatedPricingRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/products': {
-      id: '/_authenticated/products'
-      path: '/products'
-      fullPath: '/products'
-      preLoaderRoute: typeof AuthenticatedProductsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/reference': {
-      id: '/_authenticated/reference'
-      path: '/reference'
-      fullPath: '/reference'
-      preLoaderRoute: typeof AuthenticatedReferenceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reports': {
@@ -554,16 +438,10 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
-  AuthenticatedChecklistTemplatesRoute: typeof AuthenticatedChecklistTemplatesRoute
   AuthenticatedClientStatusesRoute: typeof AuthenticatedClientStatusesRoute
-  AuthenticatedCommitmentsRoute: typeof AuthenticatedCommitmentsRoute
-  AuthenticatedCurrenciesRoute: typeof AuthenticatedCurrenciesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedOperationRoute: typeof AuthenticatedOperationRoute
-  AuthenticatedPricingRoute: typeof AuthenticatedPricingRoute
-  AuthenticatedProductsRoute: typeof AuthenticatedProductsRoute
-  AuthenticatedReferenceRoute: typeof AuthenticatedReferenceRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSetupRoute: typeof AuthenticatedSetupRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
@@ -577,16 +455,10 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
-  AuthenticatedChecklistTemplatesRoute: AuthenticatedChecklistTemplatesRoute,
   AuthenticatedClientStatusesRoute: AuthenticatedClientStatusesRoute,
-  AuthenticatedCommitmentsRoute: AuthenticatedCommitmentsRoute,
-  AuthenticatedCurrenciesRoute: AuthenticatedCurrenciesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedOperationRoute: AuthenticatedOperationRoute,
-  AuthenticatedPricingRoute: AuthenticatedPricingRoute,
-  AuthenticatedProductsRoute: AuthenticatedProductsRoute,
-  AuthenticatedReferenceRoute: AuthenticatedReferenceRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSetupRoute: AuthenticatedSetupRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,

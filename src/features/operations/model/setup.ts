@@ -1,66 +1,98 @@
-export const SETUP_STATUS = ["Pending", "OK", "Issue"] as const;
-export type SetupStatus = (typeof SETUP_STATUS)[number];
+import type { Database } from "@/integrations/supabase/types";
+
+/**
+ * Asset checklist (table client_assets): one row per client x asset, created
+ * automatically with the client. Kept under the old "setup" module names until
+ * the front-end pass renames the screens.
+ */
+export const SETUP_STATUS = [
+  "Not started",
+  "In progress",
+  "Sent",
+  "Approved",
+  "Not approved",
+] as const;
+export type SetupStatus = Database["public"]["Enums"]["asset_status"];
 
 export const setupStatusTone: Record<SetupStatus, string> = {
-  Pending: "bg-warning-soft text-warning",
-  OK: "bg-success-soft text-success",
-  Issue: "bg-destructive-soft text-destructive",
+  "Not started": "bg-muted text-muted-foreground",
+  "In progress": "bg-primary-soft text-primary",
+  Sent: "bg-warning-soft text-warning",
+  Approved: "bg-success-soft text-success",
+  "Not approved": "bg-destructive-soft text-destructive",
 };
 
 export const SETUP_STEPS = [
-  "shopify",
-  "domain",
-  "stripe",
+  "intro_deck",
+  "landing_ty_page",
+  "vsl_script",
+  "vsl_recorded",
+  "ty_video",
+  "emails",
+  "ad_creatives",
+  "iclosed",
   "ad_account",
-  "business_manager",
-  "pixel",
-  "capi",
-  "facebook_page",
-  "slack",
-  "tracking_e2e",
 ] as const;
-export type SetupStep = (typeof SETUP_STEPS)[number];
+export type SetupStep = Database["public"]["Enums"]["client_asset"];
 
 export const setupStepLabel: Record<SetupStep, string> = {
-  shopify: "Shopify",
-  domain: "Domain",
-  stripe: "Stripe",
+  intro_deck: "Intro deck",
+  landing_ty_page: "Landing + TY page",
+  vsl_script: "VSL script",
+  vsl_recorded: "VSL recorded",
+  ty_video: "TY video",
+  emails: "Emails",
+  ad_creatives: "Ad creatives",
+  iclosed: "iClosed",
   ad_account: "Ad account",
-  business_manager: "Business Manager",
-  pixel: "Pixel",
-  capi: "CAPI",
-  facebook_page: "Facebook page",
-  slack: "Slack channel",
-  tracking_e2e: "Tracking + checkout",
 };
 
 export const setupStepShort: Record<SetupStep, string> = {
-  shopify: "Shop",
-  domain: "Dom",
-  stripe: "Strp",
+  intro_deck: "Deck",
+  landing_ty_page: "LP+TY",
+  vsl_script: "Script",
+  vsl_recorded: "VSL",
+  ty_video: "TY vid",
+  emails: "Emails",
+  ad_creatives: "Ads",
+  iclosed: "iClosed",
   ad_account: "Acct",
-  business_manager: "BM",
-  pixel: "Pxl",
-  capi: "CAPI",
-  facebook_page: "Page",
-  slack: "Slack",
-  tracking_e2e: "E2E",
 };
 
-export type SetupCheck = {
-  id: string;
-  client_id: string;
-  step: SetupStep;
-  status: SetupStatus;
-  notes: string | null;
-  checked_at: string | null;
-  created_at: string;
-  updated_at: string;
-};
+export type SetupCheck = Database["public"]["Tables"]["client_assets"]["Row"];
 
 export type SetupSummaryRow = {
   client_id: string;
+  /** Approved assets. */
   steps_ok: number;
+  /** Assets marked Not approved. */
   steps_issue: number;
+  /** Assets not started yet. */
   steps_pending: number;
 } & Record<SetupStep, SetupStatus | null>;
+
+/** Rolls the per-asset rows up to one row per client. */
+export function summarizeAssets(rows: readonly SetupCheck[]): SetupSummaryRow[] {
+  const byClient = new Map<string, SetupSummaryRow>();
+  for (const row of rows) {
+    let summary = byClient.get(row.client_id);
+    if (!summary) {
+      summary = {
+        client_id: row.client_id,
+        steps_ok: 0,
+        steps_issue: 0,
+        steps_pending: 0,
+        ...(Object.fromEntries(SETUP_STEPS.map((step) => [step, null])) as Record<
+          SetupStep,
+          SetupStatus | null
+        >),
+      };
+      byClient.set(row.client_id, summary);
+    }
+    summary[row.asset] = row.status;
+    if (row.status === "Approved") summary.steps_ok += 1;
+    if (row.status === "Not approved") summary.steps_issue += 1;
+    if (row.status === "Not started") summary.steps_pending += 1;
+  }
+  return [...byClient.values()];
+}

@@ -1,6 +1,12 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { AmOperationRow, Client, ClientRiskRow, Progress } from "@/lib/am";
+import {
+  emptyProgress,
+  type AmOperationRow,
+  type Client,
+  type ClientRiskRow,
+  type Progress,
+} from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
 import { portfolioKeys } from "./query-keys";
 
@@ -17,15 +23,9 @@ export async function getClientsData() {
     progressByClient.set(row.client_id, row);
   }
 
-  return ((clients.data ?? []) as unknown as Client[]).map((client) => ({
+  return ((clients.data ?? []) as Client[]).map((client) => ({
     client,
-    progress: progressByClient.get(client.id) ?? {
-      client_id: client.id,
-      total_count: 0,
-      done_count: 0,
-      current_phase: 1,
-      last_checklist_update: null,
-    },
+    progress: progressByClient.get(client.id) ?? emptyProgress(client),
   }));
 }
 
@@ -71,7 +71,7 @@ export function useClientAssignmentHistory(clientId: string) {
 }
 
 export async function getClientImportIdentities() {
-  const { data, error } = await supabase.from("clients").select("slack_channel_id, slack_channel");
+  const { data, error } = await supabase.from("clients").select("name, business");
   if (error) throw error;
   return data ?? [];
 }

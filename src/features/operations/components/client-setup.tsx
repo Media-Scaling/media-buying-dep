@@ -23,23 +23,14 @@ export function ClientSetup({ clientId }: { clientId: string }) {
   const setupQuery = useClientSetupChecks(clientId);
   const checks = setupQuery.data ?? [];
 
-  const byStep = new Map(checks.map((check) => [check.step, check]));
-  const okCount = checks.filter((check) => check.status === "OK").length;
-  const issueCount = checks.filter((check) => check.status === "Issue").length;
+  const byStep = new Map(checks.map((check) => [check.asset, check]));
+  const okCount = checks.filter((check) => check.status === "Approved").length;
+  const issueCount = checks.filter((check) => check.status === "Not approved").length;
 
   async function update(check: SetupCheck, patch: { status?: SetupStatus; notes?: string | null }) {
-    const ok = await runWrite(
-      supabase
-        .from("client_setup_checks")
-        .update({
-          ...patch,
-          ...(patch.status
-            ? { checked_at: patch.status === "Pending" ? null : new Date().toISOString() }
-            : {}),
-        })
-        .eq("id", check.id),
-      { error: "Couldn't save this step" },
-    );
+    const ok = await runWrite(supabase.from("client_assets").update(patch).eq("id", check.id), {
+      error: "Couldn't save this asset",
+    });
     if (!ok) return;
     await queryClient.invalidateQueries({ queryKey: operationsKeys.setupChecks(clientId) });
     await queryClient.invalidateQueries({ queryKey: operationsKeys.setupSummary() });
@@ -49,12 +40,12 @@ export function ClientSetup({ clientId }: { clientId: string }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Setup checks
+          Assets
         </h2>
         <span className="text-xs text-muted-foreground">
-          {okCount}/{SETUP_STEPS.length} OK
+          {okCount}/{SETUP_STEPS.length} approved
           {issueCount > 0 && (
-            <span className="ml-1 text-destructive">· {issueCount} with issues</span>
+            <span className="ml-1 text-destructive">· {issueCount} not approved</span>
           )}
         </span>
       </div>
@@ -64,8 +55,8 @@ export function ClientSetup({ clientId }: { clientId: string }) {
           <div className="p-3">
             <QueryFeedback
               error={setupQuery.isError}
-              loadingLabel="Loading setup checks..."
-              errorLabel="Couldn't load this client's setup checks."
+              loadingLabel="Loading assets..."
+              errorLabel="Couldn't load this client's assets."
               onRetry={() => void setupQuery.refetch()}
               retrying={setupQuery.isFetching}
             />
@@ -73,7 +64,7 @@ export function ClientSetup({ clientId }: { clientId: string }) {
         )}
         {!setupQuery.isPending && !setupQuery.isError && checks.length === 0 && (
           <p className="px-4 py-3 text-sm text-muted-foreground">
-            No setup checks yet — they're created automatically for each client.
+            No assets yet — they're created automatically for each client.
           </p>
         )}
         {!setupQuery.isError && checks.length > 0 && (
@@ -149,7 +140,7 @@ function SetupRow({
           <Input
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="What's wrong, or what was confirmed"
+            placeholder="Link, feedback or what is missing"
             className="h-8 text-sm"
           />
           <Button

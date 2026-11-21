@@ -4,19 +4,10 @@ import { useClientsData } from "@/features/portfolio/queries";
 import { useMonthToDatePerformance } from "@/features/media-buying/queries";
 import { formatReportPeriod } from "@/features/media-buying/report-form";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { Chip } from "@/components/app/chip";
 import { SortableTh } from "@/components/app/sortable-th";
 import { SummaryCard } from "@/components/app/summary-card";
-import {
-  type ClientPerformanceMonthToDate,
-  ROAS_TARGET,
-  RoasFlag,
-  isInactiveStatus,
-  roasFlag,
-  roasFlagLabel,
-  roasFlagTone,
-} from "@/lib/am";
-import { formatCurrency, formatDecimal, formatPercentage, formatRoasValue } from "@/lib/format";
+import { type ClientPerformanceMonthToDate, isInactiveStatus } from "@/lib/am";
+import { formatCurrency, formatDecimal, formatInteger, formatPercentage } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
@@ -25,35 +16,32 @@ export const Route = createFileRoute("/_authenticated/reports")({
       {
         name: "description",
         content:
-          "Portfolio-wide Meta Ads performance: month-to-date ROAS per client vs the 3x target, with trend.",
+          "Portfolio-wide Meta Ads performance: month-to-date spend, leads, booked calls, CPL and cost per booked call per client.",
       },
       { property: "og:title", content: "Reports | Media Buying Hub" },
-      {
-        property: "og:description",
-        content: "Portfolio-wide Meta Ads performance and ROAS target tracking.",
-      },
+      { property: "og:description", content: "Portfolio-wide Meta Ads performance." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("reports.portfolio"),
   component: ReportsPage,
 });
 
-type SortKey = "client" | "period" | "spend" | "roas";
-const FLAG_ORDER: Record<RoasFlag | "none", number> = { below: 0, at: 1, above: 2, none: 3 };
+type SortKey = "client" | "period" | "spend" | "leads" | "cpl" | "booked";
 
+/** Functional baseline; layout and copy are for the front-end pass. */
 function ReportsPage() {
   const { data: allClientsData, isLoading: clientsLoading } = useClientsData();
-  // Inactive accounts are not worked actively: no totals or rows for them.
+  // Inactive accounts (Paused, Churn) are not worked actively: no totals or rows for them.
   const clientsData = useMemo(
     () => (allClientsData ?? []).filter(({ client }) => !isInactiveStatus(client.status)),
     [allClientsData],
   );
   const inactiveCount = (allClientsData?.length ?? 0) - clientsData.length;
   const { data: performanceData, isLoading: reportsLoading } = useMonthToDatePerformance();
-  const [flagFilter, setFlagFilter] = useState("");
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("roas");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [sortKey, setSortKey] = useState<SortKey>("spend");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -65,9 +53,7 @@ function ReportsPage() {
 
   const byClient = useMemo(() => {
     const map = new Map<string, ClientPerformanceMonthToDate>();
-    for (const row of performanceData ?? []) {
-      if (row.report_count > 0 || row.previous_spend !== null) map.set(row.client_id, row);
-    }
+    for (const row of performanceData ?? []) map.set(row.client_id, row);
     return map;
   }, [performanceData]);
 
@@ -77,43 +63,56 @@ function ReportsPage() {
     const all = clientsData.map(({ client }) => {
       const performance = byClient.get(client.id) ?? null;
       const current = performance && performance.report_count > 0 ? performance : null;
-      const flag = current ? roasFlag(current.roas) : null;
-      return { client, performance, current, flag: flag ?? ("none" as const) };
+      return { client, performance, current };
     });
     const filtered = all.filter((r) => {
-      if (flagFilter && r.flag !== flagFilter) return false;
-      if (search && !r.client.name.toLowerCase().includes(search.toLowerCase())) return false;
+      if (onlyMissing && r.current) return false;
+      const term = search.trim().toLowerCase();
+      if (term && !`${r.client.name} ${r.client.business ?? ""}`.toLowerCase().includes(term))
+        return false;
       return true;
     });
     const dir = sortDir === "asc" ? 1 : -1;
-    return [...filtered].sort((a, b) => {
+    const value = (row: (typeof all)[number]) => {
       switch (sortKey) {
-        case "client":
-          return dir * a.client.name.localeCompare(b.client.name);
         case "period":
-          return dir * ((a.current?.covered_days ?? -1) - (b.current?.covered_days ?? -1));
+          return row.current?.covered_days ?? -1;
         case "spend":
-          return dir * ((a.current?.spend ?? -1) - (b.current?.spend ?? -1));
-        case "roas":
-          return (
-            dir *
-            (FLAG_ORDER[a.flag] - FLAG_ORDER[b.flag] ||
-              (a.current?.roas ?? -1) - (b.current?.roas ?? -1))
-          );
+          return row.current?.spend ?? -1;
+        case "leads":
+          return row.current?.leads ?? -1;
+        case "cpl":
+          return row.current?.cpl ?? -1;
+        case "booked":
+          return row.current?.booked_calls ?? -1;
         default:
           return 0;
       }
-    });
-  }, [clientsData, byClient, flagFilter, search, sortKey, sortDir]);
+    };
+    return [...filtered].sort((a, b) =>
+      sortKey === "client"
+        ? dir * a.client.name.localeCompare(b.client.name)
+        : dir * (value(a) - value(b)),
+    );
+  }, [clientsData, byClient, onlyMissing, search, sortKey, sortDir]);
 
   const summary = useMemo(() => {
     const withData = clientsData
       .map(({ client }) => byClient.get(client.id) ?? null)
       .filter((r): r is ClientPerformanceMonthToDate => r !== null && r.report_count > 0);
-    const below = withData.filter((r) => roasFlag(r.roas) === "below").length;
-    const at = withData.filter((r) => roasFlag(r.roas) === "at").length;
-    const above = withData.filter((r) => roasFlag(r.roas) === "above").length;
-    return { total: clientsData.length, withData: withData.length, below, at, above };
+    const sum = (key: "spend" | "leads" | "booked_calls") =>
+      withData.reduce((total, row) => total + (row[key] ?? 0), 0);
+    const spend = sum("spend");
+    const leads = sum("leads");
+    const booked = sum("booked_calls");
+    return {
+      total: clientsData.length,
+      withData: withData.length,
+      spend,
+      leads,
+      booked,
+      cpl: leads > 0 ? spend / leads : null,
+    };
   }, [clientsData, byClient]);
 
   const isLoading = clientsLoading || reportsLoading;
@@ -127,8 +126,8 @@ function ReportsPage() {
           {monthWindow
             ? ` (${formatReportPeriod(monthWindow.window_start, monthWindow.window_end)})`
             : ""}{" "}
-          per client, vs the {ROAS_TARGET}x ROAS target. Each day counts once: when reports overlap,
-          the most specific one (shortest period) wins.
+          per client. Each day counts once: when reports overlap, the most specific one (shortest
+          period) wins.
           {inactiveCount > 0 &&
             ` ${inactiveCount} inactive client${inactiveCount === 1 ? "" : "s"} not counted.`}
         </p>
@@ -136,29 +135,29 @@ function ReportsPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard label="Reported this month" value={`${summary.withData}/${summary.total}`} />
-        <SummaryCard label="Below target" value={String(summary.below)} />
-        <SummaryCard label="At target" value={String(summary.at)} />
-        <SummaryCard label="Above target" value={String(summary.above)} />
+        <SummaryCard label="Spend" value={formatCurrency(summary.spend, "USD")} />
+        <SummaryCard
+          label="Leads · booked calls"
+          value={`${formatDecimal(summary.leads, { maximumFractionDigits: 0 })} · ${formatDecimal(summary.booked, { maximumFractionDigits: 0 })}`}
+        />
+        <SummaryCard label="Blended CPL" value={formatCurrency(summary.cpl, "USD")} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <input
-          placeholder="Search by client"
+          placeholder="Search by client or business"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-9 w-64 rounded-md border border-input bg-background px-3 text-sm"
         />
-        <select
-          value={flagFilter}
-          onChange={(e) => setFlagFilter(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">ROAS: all</option>
-          <option value="below">Below target</option>
-          <option value="at">At target</option>
-          <option value="above">Above target</option>
-          <option value="none">No report this month</option>
-        </select>
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={onlyMissing}
+            onChange={(e) => setOnlyMissing(e.target.checked)}
+          />
+          Only clients without a report this month
+        </label>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
@@ -180,27 +179,39 @@ function ReportsPage() {
                 onSort={toggleSort}
               />
               <SortableTh
-                label="Spend (USD)"
+                label="Spend"
                 sortKey="spend"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-3 py-2 font-medium">Revenue (USD)</th>
+              <th className="px-3 py-2 font-medium">Impr.</th>
               <th className="px-3 py-2 font-medium">CTR</th>
-              <th className="px-3 py-2 font-medium">Connect</th>
-              <th className="px-3 py-2 font-medium">ATC</th>
-              <th className="px-3 py-2 font-medium">IC</th>
-              <th className="px-3 py-2 font-medium">Purchases</th>
+              <th className="px-3 py-2 font-medium">CPC</th>
               <SortableTh
-                label="ROAS"
-                sortKey="roas"
+                label="Leads"
+                sortKey="leads"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-3 py-2 font-medium" title="ROAS change vs the same days last month">
-                vs last month
+              <SortableTh
+                label="CPL"
+                sortKey="cpl"
+                currentKey={sortKey}
+                dir={sortDir}
+                onSort={toggleSort}
+              />
+              <SortableTh
+                label="Booked"
+                sortKey="booked"
+                currentKey={sortKey}
+                dir={sortDir}
+                onSort={toggleSort}
+              />
+              <th className="px-3 py-2 font-medium">Cost/booked</th>
+              <th className="px-3 py-2 font-medium" title="CPL change vs the same days last month">
+                CPL vs last month
               </th>
             </tr>
           </thead>
@@ -220,11 +231,11 @@ function ReportsPage() {
               </tr>
             )}
             {rows.map(({ client, performance, current }) => {
-              const flag = current ? roasFlag(current.roas) : null;
               const trend =
-                current?.roas != null && performance?.previous_roas != null
-                  ? current.roas - performance.previous_roas
+                current?.cpl != null && performance?.previous_cpl != null
+                  ? current.cpl - performance.previous_cpl
                   : null;
+              const cell = "px-3 py-2 text-xs tabular-nums text-muted-foreground";
               return (
                 <tr
                   key={client.id}
@@ -238,6 +249,11 @@ function ReportsPage() {
                     >
                       {client.name}
                     </Link>
+                    {client.business && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        {client.business}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">
                     {current?.covered_from && current.covered_to ? (
@@ -252,43 +268,25 @@ function ReportsPage() {
                       "No report this month"
                     )}
                   </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatCurrency(current?.spend, "USD")}
+                  <td className={cell}>{formatCurrency(current?.spend, "USD")}</td>
+                  <td className={cell}>{formatInteger(current?.impressions)}</td>
+                  <td className={cell}>{formatPercentage(current?.ctr)}</td>
+                  <td className={cell}>{formatCurrency(current?.cpc, "USD")}</td>
+                  <td className={cell}>
+                    {formatDecimal(current?.leads, { maximumFractionDigits: 1 })}
                   </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatCurrency(current?.revenue, "USD")}
+                  <td className={cell}>{formatCurrency(current?.cpl, "USD")}</td>
+                  <td className={cell}>
+                    {formatDecimal(current?.booked_calls, { maximumFractionDigits: 1 })}
                   </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatPercentage(current?.ctr)}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatPercentage(current?.connect_rate)}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatDecimal(current?.atc, { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatDecimal(current?.ic, { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatDecimal(current?.purchases, { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className="px-3 py-2">
-                    {flag ? (
-                      <Chip tone={roasFlagTone[flag]}>
-                        {formatRoasValue(current?.roas)} · {roasFlagLabel[flag]}
-                      </Chip>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">No data</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-xs tabular-nums text-muted-foreground">
+                  <td className={cell}>{formatCurrency(current?.cost_per_booked_call, "USD")}</td>
+                  <td className={cell}>
                     {trend === null
                       ? "—"
                       : trend > 0
-                        ? `▲ +${formatDecimal(trend, { minimumFractionDigits: 2 })}`
+                        ? `▲ +${formatCurrency(trend, "USD")}`
                         : trend < 0
-                          ? `▼ ${formatDecimal(trend, { minimumFractionDigits: 2 })}`
+                          ? `▼ ${formatCurrency(trend, "USD")}`
                           : "—"}
                   </td>
                 </tr>

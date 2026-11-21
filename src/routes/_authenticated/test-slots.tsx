@@ -5,13 +5,13 @@ import { requireCapabilityAccess } from "@/features/management/authorization";
 export const Route = createFileRoute("/_authenticated/test-slots")({
   head: () => ({
     meta: [
-      { title: "Test Slots | Media Buying Hub" },
+      { title: "Ad Tests | Media Buying Hub" },
       {
         name: "description",
-        content: "Product test slot tracker — replica of the Account Manager Master Tracker sheet.",
+        content: "Ad idea bank and ad tests by awareness level, for every client.",
       },
-      { property: "og:title", content: "Test Slots | Media Buying Hub" },
-      { property: "og:description", content: "Product test slot tracker across all clients." },
+      { property: "og:title", content: "Ad Tests | Media Buying Hub" },
+      { property: "og:description", content: "Ad tests across all clients." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("test_slots.view"),

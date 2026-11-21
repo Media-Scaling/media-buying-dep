@@ -259,7 +259,7 @@ function StatusEditor({
     if (!validStatusForm(form)) return;
     if (
       clientsUsing > 0 &&
-      form.behavior !== status.legacy_status &&
+      form.behavior !== status.behavior &&
       !window.confirm(
         `Change the system behavior for ${clientsUsing} client${clientsUsing === 1 ? "" : "s"}? Dashboard and automation rules will update immediately.`,
       )
@@ -472,7 +472,7 @@ function statusToForm(status: ClientStatusDefinition): StatusForm {
     key: status.key,
     name: status.name,
     description: status.description,
-    behavior: status.legacy_status,
+    behavior: status.behavior,
     color: status.color as ClientStatusColor,
     order: String(status.display_order),
   };
@@ -483,7 +483,7 @@ function statusPayload(form: StatusForm) {
     key: normalizeKey(form.key),
     name: form.name.trim(),
     description: form.description.trim(),
-    legacy_status: form.behavior,
+    behavior: form.behavior,
     color: form.color,
     display_order: Number(form.order) || 0,
   };

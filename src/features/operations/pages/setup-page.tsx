@@ -70,10 +70,10 @@ export function SetupPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Setup</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Assets</h1>
         <p className="text-sm text-muted-foreground">
-          Every client against the {SETUP_STEPS.length} setup steps. Edit a client's steps on their
-          Setup tab.
+          Every client against the {SETUP_STEPS.length} assets. Edit a client's assets on their
+          Assets tab.
           {inactiveCount > 0 &&
             ` ${inactiveCount} inactive client${inactiveCount === 1 ? "" : "s"} not counted.`}
         </p>
@@ -82,8 +82,8 @@ export function SetupPage() {
       {(isLoading || isError) && (
         <QueryFeedback
           error={isError}
-          loadingLabel="Loading setup overview..."
-          errorLabel="Couldn't load the setup overview. No totals or client checks are being shown."
+          loadingLabel="Loading assets overview..."
+          errorLabel="Couldn't load the assets overview."
           onRetry={() => {
             void clientsQuery.refetch();
             void summaryQuery.refetch();
@@ -100,19 +100,19 @@ export function SetupPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard label="Clients" value={String(totals.clients)} />
             <SummaryCard
-              label="With issues"
+              label="Not approved"
               value={String(totals.withIssues)}
-              hint="at least one step marked Issue"
+              hint="at least one asset not approved"
             />
             <SummaryCard
-              label="Fully set up"
+              label="All approved"
               value={String(totals.fullyOk)}
-              hint={`all ${SETUP_STEPS.length} steps OK`}
+              hint={`all ${SETUP_STEPS.length} assets approved`}
             />
             <SummaryCard
-              label="Steps pending"
+              label="Not started"
               value={String(totals.pending)}
-              hint="never checked"
+              hint="assets not started"
             />
           </div>
 
@@ -128,7 +128,7 @@ export function SetupPage() {
               onChange={(event) => setAmFilter(event.target.value)}
               className="h-9 rounded-md border border-input bg-background px-2 text-sm"
             >
-              <option value="">AM: all</option>
+              <option value="">CP: all</option>
               {(accountManagers ?? []).map((accountManager) => (
                 <option key={accountManager.id} value={accountManager.id}>
                   {amDisplayName(accountManager)}
@@ -141,7 +141,7 @@ export function SetupPage() {
                 checked={onlyProblems}
                 onChange={(event) => setOnlyProblems(event.target.checked)}
               />
-              Only clients with issues
+              Only clients with assets not approved
             </label>
           </div>
 
@@ -150,8 +150,8 @@ export function SetupPage() {
               <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 font-medium">Client</th>
-                  <th className="px-3 py-2 font-medium">AM</th>
-                  <th className="px-3 py-2 font-medium">OK</th>
+                  <th className="px-3 py-2 font-medium">CP</th>
+                  <th className="px-3 py-2 font-medium">Approved</th>
                   {SETUP_STEPS.map((step) => (
                     <th key={step} className="px-2 py-2 font-medium" title={setupStepLabel[step]}>
                       {setupStepShort[step]}

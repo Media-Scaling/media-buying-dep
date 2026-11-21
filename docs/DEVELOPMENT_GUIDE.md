@@ -43,8 +43,7 @@ src/
   routes/                    file-based pages and layouts
   features/
     portfolio/               clients, progress, risk and portfolio queries
-    process/                 setup, slots and commitments
-    catalog/                 pricing and future product catalog boundaries
+    operations/              action queue, asset checklist and ad tests
     media-buying/            performance reports and campaigns
     management/              profiles, roles and manager authorization
   components/
@@ -64,16 +63,12 @@ are documented in `src/routes/README.md`.
 
 ### Current navigation modules
 
-| Module       | Current pages                  | Primary feature boundary                    |
-| ------------ | ------------------------------ | ------------------------------------------- |
-| Portfolio    | Dashboard, Clients             | `features/portfolio`                        |
-| Process      | Setup, Test slots, Commitments | `features/process`                          |
-| Media buying | Reports, Pricing               | `features/media-buying`, `features/catalog` |
-| Management   | Operation, Team                | `features/management`                       |
-| Reference    | Quick reference                | route-local static content                  |
-
-Catalog, Configuration and Notifications are planned boundaries. Do not create empty
-abstractions for them before a real feature needs them.
+| Module      | Current pages                               | Primary feature boundary                    |
+| ----------- | ------------------------------------------- | ------------------------------------------- |
+| Workspace   | Dashboard, Action queue, Clients            | `features/portfolio`, `features/operations` |
+| Delivery    | Assets (`/setup`), Ad tests (`/test-slots`) | `features/operations`                       |
+| Performance | Reports, Team performance                   | `features/media-buying`                     |
+| Settings    | Team, Client statuses                       | `features/management`                       |
 
 ## 3. Supabase clients and trust boundaries
 
@@ -96,39 +91,39 @@ top-level admin-client import can leak server-only code or configuration.
 
 ## 4. Domain data model
 
-The main relationships are:
+The schema lives in one baseline, `drizzle/migrations/0000_baseline.sql`. The main
+relationships are:
 
 ```text
-profiles
+profiles (role: admin | manager | account_manager = "Client Partner" | tech)
   └─ clients.assigned_am_id
-       ├─ client_checklist_items ─ checklist_template_items
-       ├─ client_setup_checks
-       ├─ client_test_slots
-       ├─ client_commitments
-       ├─ performance_reports ─ performance_report_campaigns
-       └─ product_pricing_checks
-
-activity_events
-  ├─ actor_id
-  ├─ recipient_id
-  └─ client_id / subject_id
+       ├─ client_assets            9 rows per client, created by trigger
+       ├─ ad_tests                 idea bank and tests by awareness level
+       └─ performance_reports ─ performance_report_campaigns
+client_statuses (catalog; behavior Active | Onboarding | Paused | Churn)
+operational_groups ─ operational_group_memberships
+activity_events ─ notifications
 ```
+
+`clients.phase` holds the 7 delivery stages (Onboarding, Build, Approval, Editing, Go live,
+Optimize, Scale) plus Paused. Paused and Churn statuses are inactive and stay out of every
+indicator. Report and ad-test metrics store spend, impressions, clicks, leads and booked
+calls; CTR, CPC, CPL and cost per booked call are generated columns.
 
 `activity_events` deliberately keeps UUIDs without foreign keys so audit history survives
 deletion of a user or client. It is immutable to authenticated application users and is
 written by controlled triggers.
 
-Important database views:
+Database views (all `security_invoker`):
 
-- `client_progress`: checklist totals and current phase;
-- `client_risk_overview`: operational risk inputs by client;
-- `client_setup_summary`: setup rollup;
-- `client_test_slot_summary`: test-slot rollup;
-- `am_operation_overview`: manager-only aggregate by AM.
+- `client_progress`: stage n of 7 and assets approved of 9;
+- `client_performance_month_to_date`: month to date per client, each day counted once;
+- `client_risk_overview`: operational signals and risk score used by the dashboard and queue;
+- `am_operation_overview`: manager-only aggregate per Client Partner;
+- `operational_group_portfolio`: group-to-client mapping.
 
-`clients.slack_channel_id` is the normalized external identity used to prevent duplicate
-clients. Manual creation and CSV import must both preserve the database constraint and
-must not rely only on a browser-side lookup.
+Clients are identified by name + business (`clients_identity_unique`). Manual creation and
+CSV import both rely on that database constraint.
 
 ## 5. Authorization model
 
@@ -147,11 +142,12 @@ access.
 | Read global operation view        | yes                               | no                               | no                  | no            |
 | Read activity events              | global                            | own portfolio or directed events | no                  | no            |
 
-Reusable database helpers include `is_active_user()`, `is_manager()`,
-`can_access_client(uuid)` and `can_access_report(uuid)`. On `public.clients` itself, use
-the row's `assigned_am_id` directly in policies. Do not call `can_access_client(id)` from
-a `clients` policy: the helper queries the same table and breaks `INSERT ... RETURNING`
-for a newly inserted row.
+RLS helpers live in the non-exposed `private` schema: `private.is_active_user()`,
+`private.is_manager()`, `private.accessible_client_ids()` and
+`private.accessible_report_ids()`. On `public.clients` itself, use the row's
+`assigned_am_id` directly in policies; a helper that queries the same table breaks
+`INSERT ... RETURNING` for a newly inserted row. The first profile ever created becomes the
+bootstrap administrator.
 
 The UI-level manager guard in `features/management/authorization.ts` improves navigation,
 but every protected read or mutation still needs database or server authorization.
@@ -256,9 +252,8 @@ Database changes also require direct smoke tests. At minimum, exercise:
 | Change                       | First place to inspect                                    |
 | ---------------------------- | --------------------------------------------------------- |
 | Client list/detail/import    | `features/portfolio` and `routes/_authenticated/clients*` |
-| Setup, slots or commitments  | `features/process` and matching client component          |
+| Assets or ad tests           | `features/operations` and matching client component       |
 | Reports or campaigns         | `features/media-buying`                                   |
-| Pricing or future products   | `features/catalog`                                        |
 | Team, roles or manager pages | `features/management` and `lib/team.functions.ts`         |
 | Navigation/module shell      | `components/app/app-navigation-config.ts`                 |
 | Schema, policies or triggers | ordered files in `drizzle/migrations`                     |

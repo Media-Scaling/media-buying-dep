@@ -12,7 +12,7 @@ import {
 } from "@/features/portfolio/queries";
 import { operationsKeys } from "@/features/operations";
 import { amDisplayName } from "@/lib/am";
-import { clientIdentityError, normalizeSlackChannelId } from "@/lib/client-identity";
+import { clientIdentityError, clientIdentityKey } from "@/lib/client-identity";
 import {
   CLIENT_IMPORT_TEMPLATE_FILENAME,
   createClientImportTemplate,
@@ -45,7 +45,7 @@ type ImportResult = {
   sourceRow: number;
   clientId: string | null;
   clientName: string;
-  slackChannelId: string;
+  business: string | null;
   outcome: "created" | "skipped_duplicate";
 };
 
@@ -74,12 +74,8 @@ function ClientImportPage() {
     if (profile?.is_manager && !defaultAssignedAmId) setDefaultAssignedAmId(profile.id);
   }, [defaultAssignedAmId, profile]);
 
-  const existingSlackChannelIds = useMemo(
-    () =>
-      (identities ?? []).flatMap((identity) => [
-        identity.slack_channel_id ?? "",
-        identity.slack_channel ?? "",
-      ]),
+  const existingIdentityKeys = useMemo(
+    () => (identities ?? []).map((identity) => clientIdentityKey(identity.name, identity.business)),
     [identities],
   );
 
@@ -89,9 +85,9 @@ function ClientImportPage() {
       actor: profile,
       accountManagers,
       defaultAssignedAmId: profile.is_manager ? defaultAssignedAmId : profile.id,
-      existingSlackChannelIds,
+      existingIdentityKeys,
     });
-  }, [accountManagers, csv, defaultAssignedAmId, existingSlackChannelIds, profile]);
+  }, [accountManagers, csv, defaultAssignedAmId, existingIdentityKeys, profile]);
 
   const loadingContext = profileLoading || managersLoading || identitiesLoading;
   const contextUnavailable = Boolean(
@@ -172,7 +168,7 @@ function ClientImportPage() {
       sourceRow: result.source_row,
       clientId: result.client_id,
       clientName: result.client_name,
-      slackChannelId: result.slack_channel_id,
+      business: result.business,
       outcome: result.outcome as ImportResult["outcome"],
     }));
 
@@ -207,7 +203,7 @@ function ClientImportPage() {
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            CSV values in assigned_am_email override the default for managers.
+            CSV values in client_partner_email override the default for managers.
           </p>
         </div>
 
@@ -226,7 +222,7 @@ function ClientImportPage() {
                 disabled={loadingContext || contextUnavailable}
                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               >
-                <option value="">Select an active AM</option>
+                <option value="">Select an active Client Partner</option>
                 {(accountManagers ?? []).map((am) => (
                   <option key={am.id} value={am.id}>
                     {amDisplayName(am)}
@@ -234,7 +230,7 @@ function ClientImportPage() {
                 ))}
               </select>
               <p className="text-xs text-muted-foreground">
-                Used only when assigned_am_email is blank.
+                Used only when client_partner_email is blank.
               </p>
             </div>
           ) : (
@@ -351,32 +347,29 @@ function Preview({
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Slack ID</th>
+              <th className="px-3 py-2 font-medium">Business</th>
               <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Assigned AM</th>
+              <th className="px-3 py-2 font-medium">Client Partner</th>
               <th className="px-3 py-2 font-medium">Validation</th>
             </tr>
           </thead>
           <tbody>
             {preview.rows.map((row) => {
               const payload = row.payload;
-              const normalizedSlackId = normalizeSlackChannelId(row.raw.slack_channel_id);
               return (
                 <tr key={row.rowNumber} className="border-b border-border align-top last:border-0">
                   <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                     {row.rowNumber}
                   </td>
                   <td className="px-3 py-2 font-medium">{row.raw.name || "—"}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
-                    {normalizedSlackId || row.raw.slack_channel_id || "—"}
-                  </td>
+                  <td className="px-3 py-2 font-mono text-xs">{row.raw.business || "—"}</td>
                   <td className="px-3 py-2 text-muted-foreground">
-                    {payload?.status || row.raw.status || "Start"}
+                    {payload?.status || row.raw.status || "Onboarding"}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">
                     {payload?.assigned_am_id
                       ? (amNames.get(payload.assigned_am_id) ?? "Unknown")
-                      : row.raw.assigned_am_email || "—"}
+                      : row.raw.client_partner_email || "—"}
                   </td>
                   <td className="max-w-[420px] px-3 py-2">
                     {row.issues.length ? (
@@ -446,16 +439,13 @@ function ImportReport({ results }: { results: ImportResult[] }) {
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Slack ID</th>
+              <th className="px-3 py-2 font-medium">Business</th>
               <th className="px-3 py-2 font-medium">Result</th>
             </tr>
           </thead>
           <tbody>
             {results.map((result) => (
-              <tr
-                key={`${result.sourceRow}-${result.slackChannelId}`}
-                className="border-b border-border last:border-0"
-              >
+              <tr key={result.sourceRow} className="border-b border-border last:border-0">
                 <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                   {result.sourceRow}
                 </td>
@@ -472,7 +462,7 @@ function ImportReport({ results }: { results: ImportResult[] }) {
                     result.clientName
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">{result.slackChannelId}</td>
+                <td className="px-3 py-2 text-xs">{result.business ?? "—"}</td>
                 <td className="px-3 py-2 text-xs font-medium">
                   {result.outcome === "created" ? (
                     <span className="text-success">Created</span>

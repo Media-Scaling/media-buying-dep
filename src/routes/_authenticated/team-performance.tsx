@@ -8,20 +8,13 @@ import { Input } from "@/components/ui/input";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useAccountManagers } from "@/features/management/queries";
 import {
-  clientStatusFor,
   type ClientStatusDefinition,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { useAmOperationOverview, useClientRiskOverview } from "@/features/portfolio/queries";
-import { operationStageFor } from "@/features/operations/model/account-operation";
-import {
-  amDisplayName,
-  blendedRoas,
-  onlyActive,
-  type AmOperationRow,
-  type ClientRiskRow,
-} from "@/lib/am";
-import { formatCurrency, formatDate, formatRoasValue } from "@/lib/format";
+import { isStaleAccount, operationalStage } from "@/features/operations/model/account-operation";
+import { amDisplayName, onlyActive, type AmOperationRow, type ClientRiskRow } from "@/lib/am";
+import { formatCurrency } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/team-performance")({
   head: () => ({
@@ -29,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/team-performance")({
       { title: "Team performance | Media Buying Hub" },
       {
         name: "description",
-        content: "Manager view of account-manager portfolios, performance and operational risk.",
+        content: "Manager view of Client Partner portfolios, performance and operational risk.",
       },
     ],
   }),
@@ -37,12 +30,13 @@ export const Route = createFileRoute("/_authenticated/team-performance")({
   component: TeamPerformancePage,
 });
 
-type AttentionFilter = "" | "overdue" | "no-report" | "below-roas" | "stale";
+type AttentionFilter = "" | "not-approved" | "no-report" | "missing-info" | "stale";
 
-type TeamPerformanceRow = AmOperationRow & {
-  name: string;
-  overdueActions: number;
-};
+type TeamPerformanceRow = AmOperationRow & { name: string };
+
+function cpl(spend: number, leads: number) {
+  return leads > 0 ? spend / leads : null;
+}
 
 function TeamPerformancePage() {
   const overviewQuery = useAmOperationOverview();
@@ -60,40 +54,27 @@ function TeamPerformancePage() {
     [accountManagersQuery.data],
   );
 
-  const overdueActionsByAm = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const client of risks) {
-      if (!client.action_overdue) continue;
-      const key = client.assigned_am_id ?? "unassigned";
-      map.set(key, (map.get(key) ?? 0) + 1);
-    }
-    return map;
-  }, [risks]);
-
   const rows = useMemo<TeamPerformanceRow[]>(() => {
     return (overviewQuery.data ?? [])
       .map((row) => ({
         ...row,
         name: row.am_id ? amDisplayName(accountManagerMap.get(row.am_id)) : "Unassigned portfolio",
-        overdueActions: overdueActionsByAm.get(row.am_id ?? "unassigned") ?? 0,
       }))
       .filter((row) => !search || row.name.toLowerCase().includes(search.toLowerCase()))
       .filter((row) => {
-        if (attention === "overdue") return row.overdue_slots > 0 || row.overdueActions > 0;
+        if (attention === "not-approved") return row.assets_not_approved > 0;
         if (attention === "no-report") return row.clients_no_report > 0;
-        if (attention === "below-roas") return row.clients_below_roas > 0;
+        if (attention === "missing-info") return row.clients_missing_info > 0;
         if (attention === "stale") return row.clients_stale > 0;
         return true;
       })
       .sort(
         (first, second) =>
-          second.overdue_slots +
-            second.overdueActions -
-            (first.overdue_slots + first.overdueActions) ||
+          second.assets_not_approved - first.assets_not_approved ||
           second.clients - first.clients ||
           first.name.localeCompare(second.name),
       );
-  }, [accountManagerMap, attention, overviewQuery.data, overdueActionsByAm, search]);
+  }, [accountManagerMap, attention, overviewQuery.data, search]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -101,11 +82,12 @@ function TeamPerformancePage() {
         clients: total.clients + row.clients,
         live: total.live + row.clients_live,
         spend: total.spend + Number(row.spend || 0),
-        revenue: total.revenue + Number(row.revenue_est || 0),
+        leads: total.leads + Number(row.leads || 0),
+        booked: total.booked + Number(row.booked_calls || 0),
         noReport: total.noReport + row.clients_no_report,
-        overdue: total.overdue + row.overdue_slots + row.overdueActions,
+        notApproved: total.notApproved + row.assets_not_approved,
       }),
-      { clients: 0, live: 0, spend: 0, revenue: 0, noReport: 0, overdue: 0 },
+      { clients: 0, live: 0, spend: 0, leads: 0, booked: 0, noReport: 0, notApproved: 0 },
     );
   }, [rows]);
 
@@ -126,7 +108,7 @@ function TeamPerformancePage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Team performance</h1>
           <p className="text-sm text-muted-foreground">
-            Current portfolio snapshot. Spend and ROAS are month to date.
+            Current portfolio snapshot. Spend, leads and booked calls are month to date.
           </p>
         </div>
         <Chip tone="bg-primary-soft text-primary">Manager view</Chip>
@@ -159,23 +141,19 @@ function TeamPerformancePage() {
             <SummaryCard label="Live clients" value={String(totals.live)} />
             <SummaryCard label="Reported spend" value={formatCurrency(totals.spend, "USD")} />
             <SummaryCard
-              label="Weighted ROAS"
-              value={formatRoasValue(blendedRoas(totals.revenue, totals.spend))}
-              hint="revenue ÷ spend, month to date"
+              label="Blended CPL"
+              value={formatCurrency(cpl(totals.spend, totals.leads), "USD")}
+              hint={`${totals.leads} leads · ${totals.booked} booked calls`}
             />
             <SummaryCard label="No report this month" value={String(totals.noReport)} />
-            <SummaryCard
-              label="Overdue workload"
-              value={String(totals.overdue)}
-              hint="test slots + next actions"
-            />
+            <SummaryCard label="Assets not approved" value={String(totals.notApproved)} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search account manager"
+              placeholder="Search Client Partner"
               className="h-9 w-64"
             />
             <select
@@ -184,9 +162,9 @@ function TeamPerformancePage() {
               className="h-9 rounded-md border border-input bg-background px-2 text-sm"
             >
               <option value="">Attention: all</option>
-              <option value="overdue">Overdue workload</option>
+              <option value="not-approved">Assets not approved</option>
               <option value="no-report">Clients without report</option>
-              <option value="below-roas">Clients below ROAS target</option>
+              <option value="missing-info">Waiting on clients</option>
               <option value="stale">Stalled clients</option>
             </select>
             {(search || attention) && (
@@ -208,15 +186,15 @@ function TeamPerformancePage() {
               <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="w-8 px-3 py-2" />
-                  <th className="px-3 py-2 font-medium">Account manager</th>
+                  <th className="px-3 py-2 font-medium">Client Partner</th>
                   <th className="px-3 py-2 font-medium">Clients</th>
                   <th className="px-3 py-2 font-medium">Live</th>
                   <th className="px-3 py-2 font-medium">Spend</th>
-                  <th className="px-3 py-2 font-medium">ROAS</th>
-                  <th className="px-3 py-2 font-medium">Launched</th>
-                  <th className="px-3 py-2 font-medium">Overdue slots</th>
-                  <th className="px-3 py-2 font-medium">Overdue actions</th>
-                  <th className="px-3 py-2 font-medium">Below target</th>
+                  <th className="px-3 py-2 font-medium">CPL</th>
+                  <th className="px-3 py-2 font-medium">Booked</th>
+                  <th className="px-3 py-2 font-medium">Not approved</th>
+                  <th className="px-3 py-2 font-medium">Waiting on client</th>
+                  <th className="px-3 py-2 font-medium">Stalled</th>
                   <th className="px-3 py-2 font-medium">No report</th>
                 </tr>
               </thead>
@@ -224,7 +202,7 @@ function TeamPerformancePage() {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
-                      No account managers match these filters.
+                      No Client Partners match these filters.
                     </td>
                   </tr>
                 )}
@@ -250,9 +228,8 @@ function TeamPerformancePage() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Spend and ROAS are month to date. Each day counts once: when reports overlap, the most
-            specific one wins. Channel comparisons will become available when channel-level
-            reporting is enabled.
+            Spend, leads and booked calls are month to date. Each day counts once: when reports
+            overlap, the most specific one wins.
           </p>
         </>
       )}
@@ -293,12 +270,12 @@ function TeamRow({
           {formatCurrency(row.spend, "USD")}
         </td>
         <td className="px-3 py-3 tabular-nums font-medium">
-          {formatRoasValue(blendedRoas(row.revenue_est, row.spend))}
+          {formatCurrency(cpl(Number(row.spend), Number(row.leads)), "USD")}
         </td>
-        <Metric value={row.fully_launched} />
-        <Metric value={row.overdue_slots} alert={row.overdue_slots > 0} />
-        <Metric value={row.overdueActions} alert={row.overdueActions > 0} />
-        <Metric value={row.clients_below_roas} alert={row.clients_below_roas > 0} />
+        <Metric value={Number(row.booked_calls)} />
+        <Metric value={row.assets_not_approved} alert={row.assets_not_approved > 0} />
+        <Metric value={row.clients_missing_info} alert={row.clients_missing_info > 0} />
+        <Metric value={row.clients_stale} alert={row.clients_stale > 0} />
         <Metric value={row.clients_no_report} alert={row.clients_no_report > 0} />
       </tr>
       {expanded && (
@@ -340,10 +317,10 @@ function ClientBreakdown({
           <tr>
             <th className="px-3 py-2 font-medium">Client</th>
             <th className="px-3 py-2 font-medium">Stage</th>
-            <th className="px-3 py-2 font-medium">Next action</th>
-            <th className="px-3 py-2 font-medium">Due</th>
-            <th className="px-3 py-2 font-medium">Overdue slots</th>
-            <th className="px-3 py-2 font-medium">ROAS (MTD)</th>
+            <th className="px-3 py-2 font-medium">Next step</th>
+            <th className="px-3 py-2 font-medium">Missing from client</th>
+            <th className="px-3 py-2 font-medium">Assets</th>
+            <th className="px-3 py-2 font-medium">CPL (MTD)</th>
           </tr>
         </thead>
         <tbody>
@@ -351,9 +328,7 @@ function ClientBreakdown({
             .slice()
             .sort(
               (first, second) =>
-                Number(Boolean(second.action_overdue)) - Number(Boolean(first.action_overdue)) ||
-                second.overdue_slots - first.overdue_slots ||
-                first.name.localeCompare(second.name),
+                second.risk_score - first.risk_score || first.name.localeCompare(second.name),
             )
             .map((client) => (
               <tr key={client.client_id} className="border-b border-border last:border-0">
@@ -366,23 +341,20 @@ function ClientBreakdown({
                     {client.name}
                   </Link>
                 </td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {operationStageFor(
-                    client,
-                    clientStatusFor(clientStatuses, client.status_id, client.status)?.name,
-                  )}
-                </td>
+                <td className="px-3 py-2 text-muted-foreground">{operationalStage(client)}</td>
                 <td className="max-w-72 truncate px-3 py-2 text-muted-foreground">
-                  {client.next_action || client.current_checklist_item || "—"}
+                  {client.next_step || "—"}
                 </td>
                 <td
-                  className={`px-3 py-2 tabular-nums ${client.action_overdue ? "font-semibold text-destructive" : "text-muted-foreground"}`}
+                  className={`max-w-60 truncate px-3 py-2 ${isStaleAccount(client) ? "text-warning" : "text-muted-foreground"}`}
                 >
-                  {formatDate(client.action_due_date)}
+                  {client.missing_from_client || "—"}
                 </td>
-                <Metric value={client.overdue_slots} alert={client.overdue_slots > 0} />
                 <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                  {formatRoasValue(client.latest_roas)}
+                  {client.assets_done}/{client.assets_total}
+                </td>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  {formatCurrency(client.latest_cpl, "USD")}
                 </td>
               </tr>
             ))}

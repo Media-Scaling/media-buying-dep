@@ -11,7 +11,6 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { usePublishedChecklistDefinition } from "@/features/process/queries";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -31,13 +30,14 @@ import { SummaryCard } from "@/components/app/summary-card";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import {
-  CLIENT_PRIORITY,
-  ClientPriority,
+  CLIENT_NICHES,
+  CLIENT_OFFERS,
+  CLIENT_PHASES,
+  DELIVERY_STAGE_COUNT,
   amDisplayName,
   formatDate,
   isInactiveStatus,
   pct,
-  priorityTone,
 } from "@/lib/am";
 
 export const Route = createFileRoute("/_authenticated/clients/")({
@@ -47,33 +47,39 @@ export const Route = createFileRoute("/_authenticated/clients/")({
       {
         name: "description",
         content:
-          "Client list, onboarding checklist progress, and filters by status, priority and product.",
+          "Client list with delivery stage, asset progress and filters by status, offer, niche and stage.",
       },
       { property: "og:title", content: "Client portfolio | Media Buying Hub" },
-      { property: "og:description", content: "Client list and onboarding checklist progress." },
+      {
+        property: "og:description",
+        content: "Client list with delivery stage and asset progress.",
+      },
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
   component: ClientsPage,
 });
 
+// Column keys kept from the previous app: priority = offer, product = niche,
+// phase = stage n of 7, checklist = assets approved of 9, updated = last update.
 type SortKey =
   "name" | "am" | "priority" | "product" | "status" | "phase" | "checklist" | "updated";
 type OptionalColumn = Exclude<SortKey, "name">;
 
 const CLIENT_COLUMNS: Array<{ key: OptionalColumn; label: string }> = [
-  { key: "am", label: "AM" },
-  { key: "priority", label: "Priority" },
-  { key: "product", label: "Product" },
+  { key: "am", label: "CP" },
+  { key: "priority", label: "Offer" },
+  { key: "product", label: "Niche" },
   { key: "status", label: "Status" },
-  { key: "phase", label: "Phase" },
-  { key: "checklist", label: "Checklist" },
-  { key: "updated", label: "Updated" },
+  { key: "phase", label: "Stage" },
+  { key: "checklist", label: "Assets" },
+  { key: "updated", label: "Last update" },
 ];
 const DEFAULT_CLIENT_COLUMNS = CLIENT_COLUMNS.map((column) => column.key);
-const CLIENT_COLUMNS_STORAGE_KEY = "ms-clients.visible-columns.v2";
+const CLIENT_COLUMNS_STORAGE_KEY = "ms-clients.visible-columns.v3";
 
-const PRIORITY_ORDER: Record<ClientPriority, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+const phaseOrder = (phase: string) =>
+  CLIENT_PHASES.indexOf(phase as (typeof CLIENT_PHASES)[number]);
 
 function loadVisibleColumns(): OptionalColumn[] {
   if (typeof window === "undefined") return DEFAULT_CLIENT_COLUMNS;
@@ -100,7 +106,6 @@ function ClientsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useClientsData();
   const { data: accountManagers } = useAccountManagers();
-  const { data: checklistDefinition } = usePublishedChecklistDefinition();
   const { data: clientStatuses } = useClientStatuses();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -116,15 +121,6 @@ function ClientsPage() {
   const [visibleColumns, setVisibleColumns] = useState<OptionalColumn[]>(loadVisibleColumns);
   const visibleColumnSet = useMemo(() => new Set(visibleColumns), [visibleColumns]);
   const tableColumnCount = visibleColumns.length + 2;
-  const checklistPhases = useMemo(() => checklistDefinition?.phases ?? [], [checklistDefinition]);
-  const finalPhase = checklistPhases.at(-1)?.phaseOrder ?? 0;
-  const productOptions = useMemo(
-    () =>
-      [
-        ...new Set((data ?? []).map(({ client }) => client.primary_product_name).filter(Boolean)),
-      ].sort() as string[],
-    [data],
-  );
 
   function setColumnVisible(column: OptionalColumn, visible: boolean) {
     if (!visible && sortKey === column) {
@@ -168,13 +164,13 @@ function ClientsPage() {
     const filtered = (data ?? []).filter(({ client, progress }) => {
       const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
       if (status && clientStatus?.id !== status) return false;
-      if (priority && client.priority !== priority) return false;
-      if (productFilter && client.primary_product_name !== productFilter) return false;
-      if (phase && progress.current_phase !== Number(phase)) return false;
+      if (priority && client.offer !== priority) return false;
+      if (productFilter && client.niche !== productFilter) return false;
+      if (phase && progress.phase !== phase) return false;
       if (amFilter && (client.assigned_am_id ?? "") !== amFilter) return false;
       if (
         search &&
-        !`${client.name} ${client.store_name ?? ""} ${client.email ?? ""} ${client.primary_product_name ?? ""} ${clientStatus?.name ?? client.status}`
+        !`${client.name} ${client.business ?? ""} ${client.niche ?? ""} ${clientStatus?.name ?? client.status}`
           .toLowerCase()
           .includes(search.toLowerCase())
       )
@@ -191,12 +187,9 @@ function ClientsPage() {
             dir * amName(a.client.assigned_am_id).localeCompare(amName(b.client.assigned_am_id))
           );
         case "priority":
-          return dir * (PRIORITY_ORDER[a.client.priority] - PRIORITY_ORDER[b.client.priority]);
+          return dir * (a.client.offer ?? "").localeCompare(b.client.offer ?? "");
         case "product":
-          return (
-            dir *
-            (a.client.primary_product_name ?? "").localeCompare(b.client.primary_product_name ?? "")
-          );
+          return dir * (a.client.niche ?? "").localeCompare(b.client.niche ?? "");
         case "status":
           return (
             dir *
@@ -206,16 +199,16 @@ function ClientsPage() {
                 ?.display_order ?? 999))
           );
         case "phase":
-          return dir * (a.progress.current_phase - b.progress.current_phase);
+          return dir * (phaseOrder(a.progress.phase) - phaseOrder(b.progress.phase));
         case "checklist":
           return (
             dir *
-            (pct(a.progress.done_count, a.progress.total_count) -
-              pct(b.progress.done_count, b.progress.total_count))
+            (pct(a.progress.assets_done, a.progress.assets_total) -
+              pct(b.progress.assets_done, b.progress.assets_total))
           );
         case "updated": {
-          const ta = new Date(a.progress.last_checklist_update ?? a.client.updated_at).getTime();
-          const tb = new Date(b.progress.last_checklist_update ?? b.client.updated_at).getTime();
+          const ta = new Date(a.client.last_update).getTime();
+          const tb = new Date(b.client.last_update).getTime();
           return dir * (ta - tb);
         }
         default:
@@ -294,19 +287,17 @@ function ClientsPage() {
     const all = (data ?? []).filter(({ client }) => !isInactiveStatus(client.status));
     const avg = all.length
       ? Math.round(
-          all.reduce((s, r) => s + pct(r.progress.done_count, r.progress.total_count), 0) /
+          all.reduce((s, r) => s + pct(r.progress.assets_done, r.progress.assets_total), 0) /
             all.length,
         )
       : 0;
     return {
       total: all.length,
       avg,
-      finalPhase: finalPhase
-        ? all.filter((r) => r.progress.current_phase === finalPhase).length
-        : 0,
-      notStarted: all.filter((r) => r.progress.done_count === 0).length,
+      live: all.filter((r) => ["Go live", "Optimize", "Scale"].includes(r.progress.phase)).length,
+      notStarted: all.filter((r) => r.progress.assets_done === 0).length,
     };
-  }, [data, finalPhase]);
+  }, [data]);
 
   return (
     <div className="space-y-5">
@@ -314,7 +305,7 @@ function ClientsPage() {
         <div>
           <h1 className="text-[26px] font-extrabold tracking-[-0.042em]">Client portfolio</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Onboarding/launch progress for each account.
+            Delivery stage and asset progress for each client.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -359,22 +350,18 @@ function ClientsPage() {
           value={String(summary.total)}
           hint="inactive not counted"
         />
+        <SummaryCard label="Avg. assets approved" value={`${summary.avg}%`} hint="of 9 assets" />
+        <SummaryCard label="Live" value={String(summary.live)} hint="stages 5-7" />
         <SummaryCard
-          label="Avg. completion"
-          value={`${summary.avg}%`}
-          hint={`average across ${checklistDefinition?.itemCount ?? 0} active checklist items`}
+          label="No asset approved"
+          value={String(summary.notStarted)}
+          hint="0 of 9 approved"
         />
-        <SummaryCard
-          label="In final phase"
-          value={String(summary.finalPhase)}
-          hint={finalPhase ? `phase ${finalPhase}` : "no active phases"}
-        />
-        <SummaryCard label="Not started" value={String(summary.notStarted)} hint="0 items done" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          placeholder="Search by name, store or email"
+          placeholder="Search by name, business or niche"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-9 w-64"
@@ -395,33 +382,27 @@ function ClientsPage() {
         <FilterSelect
           value={priority}
           onChange={setPriority}
-          options={CLIENT_PRIORITY}
-          placeholder="Priority"
+          options={CLIENT_OFFERS}
+          placeholder="Offer"
         />
         <FilterSelect
           value={productFilter}
           onChange={setProductFilter}
-          options={productOptions}
-          placeholder="Product"
+          options={CLIENT_NICHES}
+          placeholder="Niche"
         />
-        <select
+        <FilterSelect
           value={phase}
-          onChange={(e) => setPhase(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">Phase: all</option>
-          {checklistPhases.map((checklistPhase) => (
-            <option key={checklistPhase.id} value={checklistPhase.phaseOrder}>
-              {checklistPhase.phaseOrder}. {checklistPhase.phaseName}
-            </option>
-          ))}
-        </select>
+          onChange={setPhase}
+          options={CLIENT_PHASES}
+          placeholder="Stage"
+        />
         <select
           value={amFilter}
           onChange={(e) => setAmFilter(e.target.value)}
           className="h-9 rounded-md border border-input bg-background px-2 text-sm"
         >
-          <option value="">AM: all</option>
+          <option value="">CP: all</option>
           {(accountManagers ?? []).map((am) => (
             <option key={am.id} value={am.id}>
               {amDisplayName(am)}
@@ -503,7 +484,7 @@ function ClientsPage() {
               />
               {visibleColumnSet.has("am") && (
                 <SortableTh
-                  label="AM"
+                  label="CP"
                   sortKey="am"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -512,7 +493,7 @@ function ClientsPage() {
               )}
               {visibleColumnSet.has("priority") && (
                 <SortableTh
-                  label="Priority"
+                  label="Offer"
                   sortKey="priority"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -521,7 +502,7 @@ function ClientsPage() {
               )}
               {visibleColumnSet.has("product") && (
                 <SortableTh
-                  label="Product"
+                  label="Niche"
                   sortKey="product"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -539,7 +520,7 @@ function ClientsPage() {
               )}
               {visibleColumnSet.has("phase") && (
                 <SortableTh
-                  label="Phase"
+                  label="Stage"
                   sortKey="phase"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -548,7 +529,7 @@ function ClientsPage() {
               )}
               {visibleColumnSet.has("checklist") && (
                 <SortableTh
-                  label="Checklist"
+                  label="Assets"
                   sortKey="checklist"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -557,7 +538,7 @@ function ClientsPage() {
               )}
               {visibleColumnSet.has("updated") && (
                 <SortableTh
-                  label="Updated"
+                  label="Last update"
                   sortKey="updated"
                   currentKey={sortKey}
                   dir={sortDir}
@@ -595,8 +576,8 @@ function ClientsPage() {
               </tr>
             )}
             {rows.map(({ client, progress }) => {
-              const total = progress.total_count;
-              const p = pct(progress.done_count, total);
+              const total = progress.assets_total;
+              const p = pct(progress.assets_done, total);
               const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
               return (
                 <tr
@@ -624,7 +605,7 @@ function ClientsPage() {
                           {client.name}
                         </Link>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {client.store_name ?? "—"}
+                          {client.business ?? "—"}
                         </span>
                       </span>
                     </div>
@@ -636,13 +617,11 @@ function ClientsPage() {
                   )}
                   {visibleColumnSet.has("priority") && (
                     <td className="px-3 py-3">
-                      <Chip tone={priorityTone[client.priority]}>{client.priority}</Chip>
+                      {client.offer ? <Chip>{client.offer}</Chip> : "—"}
                     </td>
                   )}
                   {visibleColumnSet.has("product") && (
-                    <td className="px-3 py-3 text-muted-foreground">
-                      {client.primary_product_name ?? "Unassigned"}
-                    </td>
+                    <td className="px-3 py-3 text-muted-foreground">{client.niche ?? "—"}</td>
                   )}
                   {visibleColumnSet.has("status") && (
                     <td className="px-3 py-3">
@@ -653,7 +632,9 @@ function ClientsPage() {
                   )}
                   {visibleColumnSet.has("phase") && (
                     <td className="px-3 py-3 tabular-nums text-muted-foreground">
-                      {progress.current_phase}/{finalPhase || "—"}
+                      {progress.stage_number
+                        ? `${progress.stage_number}/${DELIVERY_STAGE_COUNT} ${progress.phase}`
+                        : progress.phase}
                     </td>
                   )}
                   {visibleColumnSet.has("checklist") && (
@@ -667,14 +648,14 @@ function ClientsPage() {
                         </div>
                         <span className="text-xs font-semibold tabular-nums">{p}%</span>
                         <span className="text-xs text-muted-foreground">
-                          {progress.done_count}/{total}
+                          {progress.assets_done}/{total}
                         </span>
                       </div>
                     </td>
                   )}
                   {visibleColumnSet.has("updated") && (
                     <td className="px-3 py-3 text-xs text-muted-foreground">
-                      {formatDate(progress.last_checklist_update ?? client.updated_at)}
+                      {formatDate(client.last_update)}
                     </td>
                   )}
                 </tr>

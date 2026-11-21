@@ -73,7 +73,6 @@ export const inviteAccountManager = createServerFn({ method: "POST" })
         .update({
           full_name: data.fullName,
           role: "account_manager",
-          is_manager: false,
           is_active: true,
         })
         .eq("id", newId);
@@ -247,7 +246,7 @@ export const deactivateAccountManager = createServerFn({ method: "POST" })
 
     const { data: moved, error: offboardError } = await ctx.supabase.rpc("offboard_team_member", {
       target_user_id: data.profileId,
-      reassign_to_id: data.reassignToId,
+      ...(data.reassignToId ? { reassign_to_id: data.reassignToId } : {}),
     });
     if (offboardError) {
       const { error: rollbackError } = await supabaseAdmin.auth.admin.updateUserById(

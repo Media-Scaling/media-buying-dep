@@ -1,18 +1,12 @@
 import {
   Activity,
-  BadgeDollarSign,
   BarChart3,
-  BookOpenText,
-  Boxes,
   Cable,
   ChartNoAxesCombined,
-  ClipboardCheck,
   ClipboardList,
-  Coins,
   FlaskConical,
   Inbox,
   LayoutDashboard,
-  ListChecks,
   ListTodo,
   RadioTower,
   Shapes,
@@ -33,17 +27,11 @@ export type NavTarget =
   | "/clients"
   | "/setup"
   | "/test-slots"
-  | "/commitments"
   | "/reports"
   | "/team-performance"
-  | "/pricing"
-  | "/currencies"
   | "/operation"
   | "/team"
-  | "/products"
-  | "/checklist-templates"
-  | "/client-statuses"
-  | "/reference";
+  | "/client-statuses";
 
 export type NavigationItem = {
   label: string;
@@ -99,21 +87,15 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Users,
         capability: "portfolio.view",
       },
-      {
-        label: "Commitments",
-        to: "/commitments",
-        icon: ClipboardCheck,
-        capability: "commitments.view",
-      },
     ],
   },
   {
     id: "delivery",
     label: "Delivery",
     items: [
-      { label: "Setup", to: "/setup", icon: Wrench, capability: "setup.view" },
+      { label: "Assets", to: "/setup", icon: Wrench, capability: "setup.view" },
       {
-        label: "Test slots",
+        label: "Ad tests",
         to: "/test-slots",
         icon: FlaskConical,
         capability: "test_slots.view",
@@ -134,14 +116,6 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     ],
   },
   {
-    id: "catalog",
-    label: "Catalog",
-    items: [
-      { label: "Products", to: "/products", icon: Boxes, capability: "catalog.manage" },
-      { label: "Pricing", to: "/pricing", icon: BadgeDollarSign, capability: "pricing.view" },
-    ],
-  },
-  {
     id: "settings",
     label: "Settings",
     capability: "team.manage",
@@ -149,27 +123,14 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     items: [
       { label: "Team", to: "/team", icon: UserCog, capability: "team.manage" },
       {
-        label: "Checklist process",
-        to: "/checklist-templates",
-        icon: ListChecks,
-        capability: "process.manage",
-      },
-      {
         label: "Client statuses",
         to: "/client-statuses",
         icon: Tags,
         capability: "process.manage",
       },
-      { label: "Currencies", to: "/currencies", icon: Coins, capability: "catalog.manage" },
     ],
   },
 ];
-
-export const REFERENCE_NAVIGATION_ITEM: NavigationItem = {
-  label: "Quick reference",
-  to: "/reference",
-  icon: BookOpenText,
-};
 
 /** Modules on the roadmap: shown together under one collapsed "Roadmap" entry. */
 export const UPCOMING_NAVIGATION_ITEMS: UpcomingNavigationItem[] = [
@@ -207,13 +168,6 @@ export function getActiveNavigation(pathname: string) {
   for (const group of NAVIGATION_GROUPS) {
     const item = group.items.find((candidate) => isNavigationItemActive(pathname, candidate.to));
     if (item) return { group, item };
-  }
-
-  if (isNavigationItemActive(pathname, REFERENCE_NAVIGATION_ITEM.to)) {
-    return {
-      group: { id: "reference", label: "Reference", items: [REFERENCE_NAVIGATION_ITEM] },
-      item: REFERENCE_NAVIGATION_ITEM,
-    };
   }
 
   return null;

@@ -1,67 +1,39 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export const DUPLICATE_CHANNEL_MESSAGE =
-  "A client is already associated with this Slack channel ID.";
+/**
+ * A client is identified by name + business (case and outer spaces ignored).
+ * The database enforces it with the unique index clients_identity_unique.
+ */
+export const DUPLICATE_CLIENT_MESSAGE = "A client with this name and business already exists.";
 
-export function normalizeSlackChannelId(value: string) {
-  const normalized = value.trim().toUpperCase();
-  if (/^[CGD][A-Z0-9]{8,}$/.test(normalized)) return normalized;
-  return normalized.match(/\/ARCHIVES\/([CGD][A-Z0-9]{8,})/)?.[1] ?? "";
+export function clientIdentityKey(
+  name: string | null | undefined,
+  business: string | null | undefined,
+) {
+  return `${(name ?? "").trim().toLowerCase()}|${(business ?? "").trim().toLowerCase()}`;
 }
 
 type DatabaseError = { code?: string | null; message?: string | null };
 
 export function clientIdentityError(error: DatabaseError, fallback: string) {
-  const message = error.message ?? "";
-  if (
-    error.code === "23505" &&
-    (message.includes("clients_slack_channel_id_unique") ||
-      message.toLowerCase().includes("slack channel id"))
-  ) {
-    return DUPLICATE_CHANNEL_MESSAGE;
-  }
-  if (error.code === "23502" && message.toLowerCase().includes("slack channel id")) {
-    return "Slack channel ID is required for new clients.";
+  if (error.code === "23505" && (error.message ?? "").includes("clients_identity_unique")) {
+    return DUPLICATE_CLIENT_MESSAGE;
   }
   return fallback;
 }
 
-export async function findClientBySlackChannelId(channelId: string, excludeClientId?: string) {
-  const normalized = normalizeSlackChannelId(channelId);
-  if (!normalized) return null;
-
-  let currentFieldQuery = supabase
-    .from("clients")
-    .select("id, name")
-    .eq("slack_channel_id", normalized)
-    .limit(1);
-  let legacyBareQuery = supabase
-    .from("clients")
-    .select("id, name")
-    .ilike("slack_channel", normalized)
-    .is("slack_channel_id", null)
-    .limit(1);
-  let legacyUrlQuery = supabase
-    .from("clients")
-    .select("id, name")
-    .ilike("slack_channel", `%/archives/${normalized}%`)
-    .is("slack_channel_id", null)
-    .limit(1);
-
-  if (excludeClientId) {
-    currentFieldQuery = currentFieldQuery.neq("id", excludeClientId);
-    legacyBareQuery = legacyBareQuery.neq("id", excludeClientId);
-    legacyUrlQuery = legacyUrlQuery.neq("id", excludeClientId);
-  }
-
-  const [currentField, legacyBare, legacyUrl] = await Promise.all([
-    currentFieldQuery.maybeSingle(),
-    legacyBareQuery.maybeSingle(),
-    legacyUrlQuery.maybeSingle(),
-  ]);
-
-  if (currentField.error) throw currentField.error;
-  if (legacyBare.error) throw legacyBare.error;
-  if (legacyUrl.error) throw legacyUrl.error;
-  return currentField.data ?? legacyBare.data ?? legacyUrl.data;
+/** Visible client with the same identity, if any (the database check is global). */
+export async function findClientByIdentity(
+  name: string,
+  business: string | null,
+  excludeClientId?: string,
+) {
+  const trimmedName = name.trim();
+  if (!trimmedName) return null;
+  let query = supabase.from("clients").select("id, name, business").ilike("name", trimmedName);
+  if (excludeClientId) query = query.neq("id", excludeClientId);
+  const { data, error } = await query;
+  if (error) throw error;
+  const key = clientIdentityKey(trimmedName, business);
+  return (data ?? []).find((row) => clientIdentityKey(row.name, row.business) === key) ?? null;
 }

@@ -4,5 +4,4 @@ export const operationsKeys = {
   setupSummary: () => [...operationsKeys.all, "setup-summary"] as const,
   testSlots: (clientId: string) => [...operationsKeys.all, "test-slots", clientId] as const,
   testSlotSummary: () => [...operationsKeys.all, "test-slot-summary"] as const,
-  reportingGeos: () => [...operationsKeys.all, "reporting-geos"] as const,
 };

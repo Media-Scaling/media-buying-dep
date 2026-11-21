@@ -1,7 +1,8 @@
 # Media Buying Hub
 
-Internal operations platform for managing client portfolios, onboarding, setup,
-commitments, test slots, pricing and media-buying reports.
+Media Scaling's client ads tracker: client portfolio by Client Partner, the 7 delivery
+stages, the 9-asset checklist, the ad idea bank and media-buying reports (spend, leads,
+booked calls, CPL, cost per booked call).
 
 ## Local development
 

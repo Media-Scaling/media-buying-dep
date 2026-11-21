@@ -3,39 +3,30 @@ import { useMemo, useState } from "react";
 import { Chip } from "@/components/app/chip";
 import { Input } from "@/components/ui/input";
 import { clientStatusFor, useClientStatuses } from "@/features/portfolio/client-statuses";
-import { amDisplayName, formatDate, type AccountManager, type ClientRiskRow } from "@/lib/am";
+import { amDisplayName, type AccountManager, type ClientRiskRow } from "@/lib/am";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   PIPELINE_STAGES,
   compareOperationalRows,
-  hasPendingChecklistWork,
-  isBlockedAccount,
   isInactiveAccount,
   isMissingNextAction,
-  isOverdueAccount,
-  isRowActionDueToday,
-  isRowActionOverdue,
+  isMissingReport,
   isStaleAccount,
+  isWaitingOnClient,
   needsActionReasons,
   needsOperationalAction,
   nextActionFor,
-  operationStageFor,
   operationStageTone,
+  operationalStage,
   pipelineStageFor,
   type PipelineStageKey,
 } from "@/features/operations/model/account-operation";
 
 type UrgencyFilter =
-  "needs-action" | "overdue" | "due-today" | "blocked" | "missing-action" | "stale";
+  "needs-action" | "not-approved" | "waiting-client" | "no-report" | "missing-action" | "stale";
 
-type QueueFilter =
-  | UrgencyFilter
-  | "waiting-client"
-  | "waiting-internal"
-  | "waiting-external"
-  | `stage:${PipelineStageKey}`
-  | "inactive"
-  | "all";
+type QueueFilter = UrgencyFilter | `stage:${PipelineStageKey}` | "inactive" | "all";
 
 const URGENCY_CARDS: Array<{
   filter: UrgencyFilter;
@@ -47,24 +38,28 @@ const URGENCY_CARDS: Array<{
     filter: "needs-action",
     label: "Needs action",
     tone: "attention",
-    hint: "Everything pending with us",
+    hint: "Any reason below",
   },
-  { filter: "overdue", label: "Overdue", tone: "critical", hint: "Action, slot or commitment" },
-  { filter: "due-today", label: "Due today", tone: "attention", hint: "Next action due today" },
-  { filter: "blocked", label: "Blocked / QA", tone: "attention", hint: "Blocker or stuck in QA" },
+  {
+    filter: "not-approved",
+    label: "Not approved",
+    tone: "critical",
+    hint: "Asset rejected by the client",
+  },
+  {
+    filter: "waiting-client",
+    label: "Waiting on client",
+    tone: "attention",
+    hint: "Missing from client",
+  },
+  { filter: "no-report", label: "No report", tone: "attention", hint: "Live, nothing this month" },
   {
     filter: "missing-action",
-    label: "Missing next action",
+    label: "Missing next step",
     tone: "attention",
     hint: "Nothing defined",
   },
-  { filter: "stale", label: "Stalled 14d+", tone: "attention", hint: "No movement" },
-];
-
-const WAITING_FILTERS: Array<{ filter: QueueFilter; label: string }> = [
-  { filter: "waiting-client", label: "Client" },
-  { filter: "waiting-internal", label: "Internal" },
-  { filter: "waiting-external", label: "External" },
+  { filter: "stale", label: "Stalled 14d+", tone: "attention", hint: "No update" },
 ];
 
 export function AccountOperationQueue({
@@ -99,7 +94,6 @@ export function AccountOperationQueue({
       scoped.filter((row) => matchesQueueFilter(row, filter)).length;
     const map = new Map<QueueFilter, number>();
     for (const card of URGENCY_CARDS) map.set(card.filter, count(card.filter));
-    for (const waiting of WAITING_FILTERS) map.set(waiting.filter, count(waiting.filter));
     for (const stage of PIPELINE_STAGES) map.set(`stage:${stage.key}`, count(`stage:${stage.key}`));
     map.set("inactive", count("inactive"));
     return map;
@@ -146,7 +140,7 @@ export function AccountOperationQueue({
             {activeCount} active account{activeCount === 1 ? "" : "s"}
           </p>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 xl:grid-cols-9">
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
           {PIPELINE_STAGES.map((stage) => {
             const filter = `stage:${stage.key}` as const;
             const value = counts.get(filter) ?? 0;
@@ -184,7 +178,7 @@ export function AccountOperationQueue({
             onChange={(event) => setAmFilter(event.target.value)}
             className="h-9 rounded-md border border-input bg-background px-2 text-sm"
           >
-            <option value="">AM: all</option>
+            <option value="">CP: all</option>
             {accountManagers.map((accountManager) => (
               <option key={accountManager.id} value={accountManager.id}>
                 {amDisplayName(accountManager)}
@@ -202,11 +196,6 @@ export function AccountOperationQueue({
               {card.label}
             </option>
           ))}
-          {WAITING_FILTERS.map((waiting) => (
-            <option key={waiting.filter} value={waiting.filter}>
-              Waiting on {waiting.label.toLowerCase()}
-            </option>
-          ))}
           {PIPELINE_STAGES.map((stage) => (
             <option key={stage.key} value={`stage:${stage.key}`}>
               Stage: {stage.label}
@@ -215,25 +204,6 @@ export function AccountOperationQueue({
           <option value="inactive">Inactive (not counted)</option>
           <option value="all">All accounts</option>
         </select>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <span>Waiting on:</span>
-          {WAITING_FILTERS.map((waiting) => (
-            <button
-              key={waiting.filter}
-              type="button"
-              aria-pressed={queueFilter === waiting.filter}
-              onClick={() => setQueueFilter(waiting.filter)}
-              className={cn(
-                "rounded-full border px-2 py-0.5 tabular-nums hover:border-primary/40",
-                queueFilter === waiting.filter
-                  ? "border-primary bg-primary-soft text-foreground"
-                  : "border-border",
-              )}
-            >
-              {waiting.label} {counts.get(waiting.filter) ?? 0}
-            </button>
-          ))}
-        </div>
         <span className="text-xs text-muted-foreground">
           {rows.length} account{rows.length === 1 ? "" : "s"}
           {(counts.get("inactive") ?? 0) > 0 && ` · ${counts.get("inactive")} inactive not counted`}
@@ -245,13 +215,13 @@ export function AccountOperationQueue({
           <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Current stage</th>
-              <th className="px-3 py-2 font-medium">Blocker</th>
-              <th className="px-3 py-2 font-medium">Next action</th>
-              <th className="px-3 py-2 font-medium">Waiting on</th>
-              <th className="px-3 py-2 font-medium">Due date</th>
-              <th className="px-3 py-2 font-medium">Stuck for</th>
-              {isManager && <th className="px-3 py-2 font-medium">Owner</th>}
+              <th className="px-3 py-2 font-medium">Stage</th>
+              <th className="px-3 py-2 font-medium">Missing from client</th>
+              <th className="px-3 py-2 font-medium">Next step</th>
+              <th className="px-3 py-2 font-medium">Assets</th>
+              <th className="px-3 py-2 font-medium">Last update</th>
+              <th className="px-3 py-2 font-medium">Idle for</th>
+              {isManager && <th className="px-3 py-2 font-medium">Client Partner</th>}
             </tr>
           </thead>
           <tbody>
@@ -289,15 +259,11 @@ function matchesQueueFilter(row: ClientRiskRow, filter: QueueFilter) {
   if (filter === "inactive") return isInactiveAccount(row);
   if (isInactiveAccount(row)) return false;
   if (filter === "needs-action") return needsOperationalAction(row);
-  if (filter === "overdue") return isOverdueAccount(row);
-  if (filter === "due-today") return isRowActionDueToday(row);
-  if (filter === "blocked") return isBlockedAccount(row);
+  if (filter === "not-approved") return row.assets_not_approved > 0;
+  if (filter === "waiting-client") return isWaitingOnClient(row);
+  if (filter === "no-report") return isMissingReport(row);
   if (filter === "missing-action") return isMissingNextAction(row);
   if (filter === "stale") return isStaleAccount(row);
-  if (filter === "waiting-client") return row.waiting_on === "Client";
-  if (filter === "waiting-internal")
-    return ["Account Manager", "Tech", "Media Buyer"].includes(row.waiting_on ?? "");
-  if (filter === "waiting-external") return row.waiting_on === "External";
   if (filter.startsWith("stage:")) return `stage:${pipelineStageFor(row)}` === filter;
   return true;
 }
@@ -363,15 +329,10 @@ function AccountOperationRow({
   showOwner: boolean;
   statusName: string;
 }) {
-  const stage = operationStageFor(row, statusName);
+  const inactive = isInactiveAccount(row);
+  const stage = inactive ? statusName : operationalStage(row);
   const nextAction = nextActionFor(row);
-  const hasManualOverride = Boolean(row.next_action?.trim());
-  const overdue = isRowActionOverdue(row);
   const reasons = needsActionReasons(row);
-  const hasBlocker = Boolean(row.blocker_notes?.trim());
-  const terminalInactive = isInactiveAccount(row);
-  const terminal = (row.status === "Live" && !hasPendingChecklistWork(row)) || terminalInactive;
-  const dueToday = isRowActionDueToday(row);
 
   return (
     <tr className="border-b border-border align-top last:border-0 hover:bg-muted/35">
@@ -383,6 +344,7 @@ function AccountOperationRow({
         >
           {row.name}
         </Link>
+        {row.business && <p className="text-[11px] text-muted-foreground">{row.business}</p>}
         {reasons.length > 0 && (
           <div className="mt-1.5 flex max-w-[260px] flex-wrap gap-1">
             {reasons.map((reason) => (
@@ -402,70 +364,35 @@ function AccountOperationRow({
         )}
       </td>
       <td className="px-3 py-3">
-        <Chip tone={operationStageTone(stage, row.status)}>{stage}</Chip>
-        {!terminal && row.current_checklist_item && (
-          <p className="mt-1.5 max-w-[230px] line-clamp-2 text-xs text-muted-foreground">
-            {row.current_checklist_item}
-          </p>
-        )}
+        <Chip tone={operationStageTone(row)}>{stage}</Chip>
       </td>
       <td className="max-w-[220px] px-3 py-3">
-        {hasBlocker ? (
-          <p className="line-clamp-2 text-xs text-warning">{row.blocker_notes}</p>
+        {row.missing_from_client?.trim() ? (
+          <p className="line-clamp-2 text-xs text-warning">{row.missing_from_client}</p>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         )}
       </td>
       <td className="max-w-[250px] px-3 py-3">
         {nextAction ? (
-          <>
-            <p className="line-clamp-2 font-medium">{nextAction}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {hasManualOverride ? "Manual override" : "From checklist"}
-            </p>
-          </>
-        ) : terminal ? (
+          <p className="line-clamp-2 font-medium">{nextAction}</p>
+        ) : inactive ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <span className="font-medium text-warning">Define next action</span>
+          <span className="font-medium text-warning">Define next step</span>
         )}
       </td>
-      <td className="px-3 py-3 text-xs">
-        {row.waiting_on ? <Chip tone="bg-muted text-muted-foreground">{row.waiting_on}</Chip> : "—"}
-      </td>
-      <td className="px-3 py-3 text-xs">
-        {/* Overdue / due today already show as reasons under the client name. */}
-        <span
-          className={cn(
-            overdue && "font-semibold text-destructive",
-            dueToday && "font-semibold text-warning",
-          )}
-        >
-          {row.action_due_date ? formatDate(row.action_due_date) : "—"}
-        </span>
-        {!terminalInactive && row.next_launch_deadline && (
-          <p
-            className={cn(
-              "mt-1",
-              isPastDay(row.next_launch_deadline)
-                ? "font-medium text-destructive"
-                : "text-muted-foreground",
-            )}
-          >
-            Launch {formatDate(row.next_launch_deadline)}
-          </p>
+      <td className="px-3 py-3 text-xs tabular-nums">
+        {row.assets_done}/{row.assets_total} approved
+        {row.assets_sent > 0 && (
+          <p className="mt-1 text-muted-foreground">{row.assets_sent} awaiting approval</p>
         )}
       </td>
+      <td className="px-3 py-3 text-xs text-muted-foreground">{formatDateTime(row.last_update)}</td>
       <td className="px-3 py-3 text-xs tabular-nums text-muted-foreground">
-        {terminal ? "—" : `${row.days_since_movement}d`}
+        {inactive ? "—" : `${row.days_since_update}d`}
       </td>
       {showOwner && <td className="px-3 py-3 text-xs text-muted-foreground">{amName}</td>}
     </tr>
   );
-}
-
-function isPastDay(date: string) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return new Date(`${date}T00:00:00`).getTime() < today.getTime();
 }

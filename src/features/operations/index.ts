@@ -4,15 +4,16 @@ export { TestSlotsPage } from "./pages/test-slots-page";
 export { ClientSetup, SetupChip } from "./components/client-setup";
 export { ClientTestSlots } from "./components/client-test-slots";
 export { useClientSetupChecks, useSetupSummary } from "./api/setup-queries";
-export { useClientTestSlots, useReportingGeos, useTestSlotSummary } from "./api/test-slot-queries";
+export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries";
 export { operationsKeys } from "./query-keys";
 export {
   compareOperationalRows,
-  effectiveNextAction,
-  isActionOverdue,
+  isLivePhase,
   needsActionReasons,
   needsOperationalAction,
+  nextActionFor,
   operationalStage,
+  operationStageTone,
   riskSignals,
 } from "./model/account-operation";
 export {
@@ -27,31 +28,13 @@ export {
   type SetupSummaryRow,
 } from "./model/setup";
 export {
-  SLOT_STATUS,
-  TEST_RESULTS,
-  clientHasZeroTests,
-  lastLaunchDate,
-  nextLaunchDeadline,
-  slotHasProduct,
-  slotIsDueSoon,
-  slotIsFullyLaunched,
-  slotIsOverdue,
-  slotIsShipped,
-  slotIsStuckInQa,
-  slotStateLabel,
-  slotStatusTone,
-  testResultTone,
-  testSlotDeadline,
-  type SlotStatus,
-  type TestResult,
+  AD_FORMATS,
+  AD_TEST_STATUS,
+  AWARENESS_LEVELS,
+  adTestStatusTone,
+  type AdFormat,
+  type AdTest,
+  type AdTestStatus,
+  type AwarenessLevel,
   type TestSlot,
-  type TestSlotSummaryRow,
 } from "./model/test-slot";
-export {
-  canonicalReportingGeoCode,
-  formatReportingGeoName,
-  getReportingGeoName,
-  normalizeReportingGeos,
-  type ReportingGeoOption,
-} from "./model/reporting-geos";
-export { numberToTestResultInput, parseTestSlotResult } from "./model/test-slot-result";

@@ -1,20 +1,17 @@
 import { useMemo, useState } from "react";
-import { Chip } from "@/components/app/chip";
 import { SortableTh } from "@/components/app/sortable-th";
 import { SummaryCard } from "@/components/app/summary-card";
-import {
-  ROAS_TARGET,
-  amDisplayName,
-  blendedRoas,
-  fmtMoney,
-  fmtRoas,
-  pct,
-  type AccountManager,
-  type AmOperationRow,
-} from "@/lib/am";
+import { amDisplayName, fmtMoney, pct, type AccountManager, type AmOperationRow } from "@/lib/am";
 
-type SortKey = "am" | "clients" | "shipped" | "launched" | "overdue" | "spend" | "roas";
+type SortKey = "am" | "clients" | "assets" | "attention" | "spend" | "leads" | "booked";
 
+function attentionCount(row: AmOperationRow) {
+  return (
+    row.assets_not_approved + row.clients_missing_info + row.clients_stale + row.clients_no_report
+  );
+}
+
+/** One row per Client Partner (view am_operation_overview, manager-only). */
 export function TeamOperationOverview({
   rows,
   accountManagers,
@@ -22,7 +19,7 @@ export function TeamOperationOverview({
   rows: AmOperationRow[];
   accountManagers: AccountManager[];
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>("overdue");
+  const [sortKey, setSortKey] = useState<SortKey>("attention");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const amName = useMemo(() => {
@@ -32,42 +29,53 @@ export function TeamOperationOverview({
 
   const totals = useMemo(() => {
     const sum = (pick: (row: AmOperationRow) => number) =>
-      rows.reduce((total, row) => total + (pick(row) || 0), 0);
-    const spend = sum((row) => Number(row.spend));
-    const revenue = sum((row) => Number(row.revenue_est));
+      rows.reduce((total, row) => total + (Number(pick(row)) || 0), 0);
+    const spend = sum((row) => row.spend);
+    const leads = sum((row) => row.leads);
     return {
-      clients: sum((row) => row.clients),
-      ams: rows.filter((row) => row.am_id).length,
-      testsRunning: sum((row) => row.tests_running),
-      shipped: sum((row) => row.funnels_shipped),
-      launched: sum((row) => row.fully_launched),
-      overdueSlots: sum((row) => row.overdue_slots),
-      overdueCommitments: sum((row) => row.overdue_commitments),
+      clients: sum((row) => row.clients - row.clients_paused - row.clients_churn),
+      cps: rows.filter((row) => row.am_id).length,
+      live: sum((row) => row.clients_live),
+      building: sum((row) => row.clients_building),
+      assetsDone: sum((row) => row.assets_done),
+      assetsTotal: sum((row) => row.assets_total),
+      awaiting: sum((row) => row.assets_awaiting_approval),
+      notApproved: sum((row) => row.assets_not_approved),
+      missingInfo: sum((row) => row.clients_missing_info),
       stale: sum((row) => row.clients_stale),
-      belowRoas: sum((row) => row.clients_below_roas),
       unassigned: rows.find((row) => !row.am_id)?.clients ?? 0,
       spend,
-      blended: blendedRoas(revenue, spend),
+      leads,
+      booked: sum((row) => row.booked_calls),
+      cpl: leads > 0 ? spend / leads : null,
     };
   }, [rows]);
 
   const sortedRows = useMemo(() => {
     const direction = sortDir === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      if (sortKey === "am") return direction * amName(a.am_id).localeCompare(amName(b.am_id));
-      if (sortKey === "clients") return direction * (a.clients - b.clients);
-      if (sortKey === "shipped") return direction * (a.funnels_shipped - b.funnels_shipped);
-      if (sortKey === "launched") return direction * (a.fully_launched - b.fully_launched);
-      if (sortKey === "overdue")
-        return (
-          direction *
-          (a.overdue_slots + a.overdue_commitments - b.overdue_slots - b.overdue_commitments)
-        );
-      if (sortKey === "spend") return direction * (Number(a.spend) - Number(b.spend));
-      const aRoas = blendedRoas(Number(a.revenue_est), Number(a.spend)) ?? -1;
-      const bRoas = blendedRoas(Number(b.revenue_est), Number(b.spend)) ?? -1;
-      return direction * (aRoas - bRoas);
-    });
+    const value = (row: AmOperationRow) => {
+      switch (sortKey) {
+        case "clients":
+          return row.clients;
+        case "assets":
+          return pct(row.assets_done, row.assets_total);
+        case "attention":
+          return attentionCount(row);
+        case "spend":
+          return Number(row.spend);
+        case "leads":
+          return Number(row.leads);
+        case "booked":
+          return Number(row.booked_calls);
+        default:
+          return 0;
+      }
+    };
+    return [...rows].sort((a, b) =>
+      sortKey === "am"
+        ? direction * amName(a.am_id).localeCompare(amName(b.am_id))
+        : direction * (value(a) - value(b)),
+    );
   }, [amName, rows, sortDir, sortKey]);
 
   function toggleSort(key: SortKey) {
@@ -87,34 +95,35 @@ export function TeamOperationOverview({
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <SummaryCard
-          label="Clients"
+          label="Active clients"
           value={String(totals.clients)}
           hint={
             totals.unassigned
-              ? `${totals.unassigned} with no AM · ${totals.ams} AMs`
-              : `across ${totals.ams} AMs`
+              ? `${totals.unassigned} with no CP · ${totals.cps} CPs`
+              : `across ${totals.cps} CPs`
           }
         />
         <SummaryCard
-          label="Tests running"
-          value={String(totals.testsRunning)}
-          hint={`${totals.shipped} shipped · ${totals.launched} fully launched`}
+          label="Live"
+          value={String(totals.live)}
+          hint={`${totals.building} still building (stages 1-4)`}
         />
         <SummaryCard
-          label="Overdue"
-          value={String(totals.overdueSlots + totals.overdueCommitments)}
-          hint={`${totals.overdueSlots} slots · ${totals.overdueCommitments} commitments`}
+          label="Assets approved"
+          value={`${pct(totals.assetsDone, totals.assetsTotal)}%`}
+          hint={`${totals.awaiting} awaiting · ${totals.notApproved} not approved`}
+          tone={totals.notApproved > 0 ? "attention" : undefined}
         />
         <SummaryCard
-          label="Stalled clients"
-          value={String(totals.stale)}
-          hint="onboarding, 14+ days without movement"
+          label="Waiting on clients"
+          value={String(totals.missingInfo)}
+          hint={`${totals.stale} stalled 14+ days`}
         />
         <SummaryCard label="Spend" value={fmtMoney(totals.spend)} hint="month to date" />
         <SummaryCard
-          label="Blended ROAS"
-          value={totals.blended === null ? "—" : fmtRoas(totals.blended)}
-          hint={`${totals.belowRoas} clients below ${ROAS_TARGET}x`}
+          label="Blended CPL"
+          value={totals.cpl === null ? "—" : fmtMoney(totals.cpl)}
+          hint={`${totals.leads} leads · ${totals.booked} booked calls`}
         />
       </div>
 
@@ -123,7 +132,7 @@ export function TeamOperationOverview({
           <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <SortableTh
-                label="AM"
+                label="CP"
                 sortKey="am"
                 currentKey={sortKey}
                 dir={sortDir}
@@ -137,30 +146,21 @@ export function TeamOperationOverview({
                 onSort={toggleSort}
               />
               <th className="px-3 py-2 font-medium">Workload</th>
-              <th className="px-3 py-2 font-medium">Checklist</th>
-              <th className="px-3 py-2 font-medium">Tests</th>
               <SortableTh
-                label="Shipped"
-                sortKey="shipped"
+                label="Assets"
+                sortKey="assets"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
               />
               <SortableTh
-                label="Launched"
-                sortKey="launched"
+                label="Attention"
+                sortKey="attention"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-3 py-2 font-medium">Stuck</th>
-              <SortableTh
-                label="Overdue"
-                sortKey="overdue"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
+              <th className="px-3 py-2 font-medium">Ad tests live</th>
               <SortableTh
                 label="Spend"
                 sortKey="spend"
@@ -169,8 +169,15 @@ export function TeamOperationOverview({
                 onSort={toggleSort}
               />
               <SortableTh
-                label="ROAS"
-                sortKey="roas"
+                label="Leads"
+                sortKey="leads"
+                currentKey={sortKey}
+                dir={sortDir}
+                onSort={toggleSort}
+              />
+              <SortableTh
+                label="Booked"
+                sortKey="booked"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
@@ -180,14 +187,13 @@ export function TeamOperationOverview({
           <tbody>
             {!sortedRows.length && (
               <tr>
-                <td colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
+                <td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">
                   No clients registered yet.
                 </td>
               </tr>
             )}
             {sortedRows.map((row) => {
-              const roas = blendedRoas(Number(row.revenue_est), Number(row.spend));
-              const overdue = row.overdue_slots + row.overdue_commitments;
+              const attention = attentionCount(row);
               return (
                 <tr
                   key={row.am_id ?? "unassigned"}
@@ -205,49 +211,24 @@ export function TeamOperationOverview({
                     <WorkloadBar row={row} />
                   </td>
                   <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
-                    {pct(row.checklist_done, row.checklist_total)}%
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                    {row.tests_running}
-                    {row.clients_zero_tests > 0 && (
-                      <span className="ml-1 text-xs text-muted-foreground">
-                        ({row.clients_zero_tests} w/ 0)
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                    {row.funnels_shipped}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                    {row.fully_launched}
+                    {row.assets_done}/{row.assets_total}
                   </td>
                   <td
-                    className={`px-3 py-2 tabular-nums ${row.stuck_in_qa > 0 ? "text-warning" : "text-muted-foreground"}`}
+                    className={`px-3 py-2 tabular-nums ${attention > 0 ? "font-medium text-warning" : "text-muted-foreground"}`}
                   >
-                    {row.stuck_in_qa}
+                    {attention}
                   </td>
-                  <td
-                    className={`px-3 py-2 tabular-nums ${overdue > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}
-                  >
-                    {overdue}
+                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                    {row.ad_tests_live}
                   </td>
                   <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
                     {fmtMoney(Number(row.spend))}
                   </td>
-                  <td className="px-3 py-2 text-xs">
-                    {roas === null ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      <Chip
-                        tone={
-                          roas >= ROAS_TARGET
-                            ? "bg-success/12 text-success border-success/30"
-                            : "bg-destructive/10 text-destructive border-destructive/30"
-                        }
-                      >
-                        {fmtRoas(roas)}
-                      </Chip>
-                    )}
+                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                    {Number(row.leads)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                    {Number(row.booked_calls)}
                   </td>
                 </tr>
               );
@@ -261,31 +242,27 @@ export function TeamOperationOverview({
 
 function WorkloadBar({ row }: { row: AmOperationRow }) {
   const segments = [
-    { label: "Live", count: row.clients_live, className: "bg-success" },
-    { label: "Onboarding", count: row.clients_onboarding, className: "bg-warning" },
-    { label: "Start", count: row.clients_start, className: "bg-primary" },
-    // Inactive accounts are not part of the workload; row.clients counts active only.
+    { label: "Live (stages 5-7)", count: row.clients_live, className: "bg-success" },
+    { label: "Building (stages 1-4)", count: row.clients_building, className: "bg-primary" },
+    {
+      label: "Paused / churn",
+      count: row.clients_paused + row.clients_churn,
+      className: "bg-muted-foreground/40",
+    },
   ].filter((segment) => segment.count > 0);
 
   if (!row.clients) return <span className="text-xs text-muted-foreground">—</span>;
 
   return (
-    <div className="flex min-w-[120px] items-center gap-2">
-      <div className="flex h-1.5 w-24 overflow-hidden rounded bg-muted">
-        {segments.map((segment) => (
-          <div
-            key={segment.label}
-            className={segment.className}
-            style={{ width: `${(segment.count / row.clients) * 100}%` }}
-            title={`${segment.label}: ${segment.count}`}
-          />
-        ))}
-      </div>
-      {row.clients_critical > 0 && (
-        <span className="text-[11px] font-medium text-destructive">
-          {row.clients_critical} crit
-        </span>
-      )}
+    <div className="flex h-1.5 w-24 overflow-hidden rounded bg-muted">
+      {segments.map((segment) => (
+        <div
+          key={segment.label}
+          className={segment.className}
+          style={{ width: `${(segment.count / row.clients) * 100}%` }}
+          title={`${segment.label}: ${segment.count}`}
+        />
+      ))}
     </div>
   );
 }

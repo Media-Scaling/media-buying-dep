@@ -1,6 +1,5 @@
 import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { RoasBadge } from "@/components/app/metrics";
 import {
   useClientMonthToDatePerformance,
   useReportCampaigns,
@@ -12,14 +11,8 @@ import {
   todayDateInput,
   type ReportCoverage,
 } from "@/features/media-buying/report-form";
-import { ROAS_TARGET, type PerformanceReport, type ReportCampaign } from "@/lib/am";
-import {
-  formatCurrency,
-  formatDecimal,
-  formatInteger,
-  formatPercentage,
-  formatRoasValue,
-} from "@/lib/format";
+import type { PerformanceReport, ReportCampaign } from "@/lib/am";
+import { formatCurrency, formatDecimal, formatInteger, formatPercentage } from "@/lib/format";
 
 /** One color per report that owns days in the month strip. */
 const OWNER_COLORS = [
@@ -99,8 +92,8 @@ export function PerformanceMonthCard({
     legend.find((item) => item.report.id === reportId)?.color;
   const elapsedDays = monthDays.filter((day) => day <= today).length;
   const coveredDays = month?.covered_days ?? 0;
-  const roasDelta =
-    month?.roas != null && month.previous_roas != null ? month.roas - month.previous_roas : null;
+  const cplDelta =
+    month?.cpl != null && month.previous_cpl != null ? month.cpl - month.previous_cpl : null;
 
   return (
     <section className="rounded-lg border border-border bg-card p-4">
@@ -116,7 +109,6 @@ export function PerformanceMonthCard({
               : ""}
           </p>
         </div>
-        <RoasBadge roas={month?.roas ?? null} />
       </div>
 
       {isLoading ? (
@@ -124,19 +116,20 @@ export function PerformanceMonthCard({
       ) : (
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:grid-cols-8">
           <Figure label="Spend" value={formatCurrency(month?.spend, "USD")} />
-          <Figure label="Revenue" value={formatCurrency(month?.revenue, "USD")} />
+          <Figure label="Impressions" value={formatInteger(month?.impressions)} />
+          <Figure label="Clicks" value={formatInteger(month?.clicks)} />
+          <Figure label="CTR" value={formatPercentage(month?.ctr)} />
           <Figure
-            label="ROAS"
-            value={formatRoasValue(month?.roas)}
-            hint={`Target ${ROAS_TARGET}x`}
-            tone={month?.roas != null && month.roas < ROAS_TARGET ? "critical" : undefined}
+            label="Leads · booked"
+            value={`${formatDecimal(month?.leads, { maximumFractionDigits: 1 })} · ${formatDecimal(month?.booked_calls, { maximumFractionDigits: 1 })}`}
           />
+          <Figure label="CPL" value={formatCurrency(month?.cpl, "USD")} />
           <Figure
-            label="vs last month"
+            label="CPL vs last month"
             value={
-              roasDelta === null
+              cplDelta === null
                 ? "—"
-                : `${roasDelta > 0 ? "▲ +" : roasDelta < 0 ? "▼ " : ""}${formatDecimal(roasDelta, { minimumFractionDigits: 2 })}`
+                : `${cplDelta > 0 ? "▲ +" : cplDelta < 0 ? "▼ " : ""}${formatCurrency(cplDelta, "USD")}`
             }
             hint={
               month
@@ -144,15 +137,9 @@ export function PerformanceMonthCard({
                 : undefined
             }
           />
-          <Figure label="CTR" value={formatPercentage(month?.ctr)} />
-          <Figure label="Connect" value={formatPercentage(month?.connect_rate)} />
           <Figure
-            label="ATC · IC"
-            value={`${formatDecimal(month?.atc, { maximumFractionDigits: 1 })} · ${formatDecimal(month?.ic, { maximumFractionDigits: 1 })}`}
-          />
-          <Figure
-            label="Purchases"
-            value={formatDecimal(month?.purchases, { maximumFractionDigits: 1 })}
+            label="Cost / booked call"
+            value={formatCurrency(month?.cost_per_booked_call, "USD")}
           />
         </dl>
       )}
@@ -269,13 +256,13 @@ export function ReportHistoryTable({
               <th className="px-4 py-2 font-medium">Period</th>
               <th className="px-3 py-2 font-medium">Counted</th>
               <th className="px-3 py-2 text-right font-medium">Spend</th>
-              <th className="px-3 py-2 text-right font-medium">Revenue</th>
-              <th className="px-3 py-2 font-medium">ROAS</th>
+              <th className="px-3 py-2 text-right font-medium">Impr.</th>
+              <th className="px-3 py-2 text-right font-medium">Clicks</th>
               <th className="px-3 py-2 text-right font-medium">CTR</th>
-              <th className="px-3 py-2 text-right font-medium">Connect</th>
-              <th className="px-3 py-2 text-right font-medium">ATC</th>
-              <th className="px-3 py-2 text-right font-medium">IC</th>
-              <th className="px-3 py-2 text-right font-medium">Purch.</th>
+              <th className="px-3 py-2 text-right font-medium">Leads</th>
+              <th className="px-3 py-2 text-right font-medium">CPL</th>
+              <th className="px-3 py-2 text-right font-medium">Booked</th>
+              <th className="px-3 py-2 text-right font-medium">Cost/booked</th>
               <th className="px-3 py-2" aria-label="Actions" />
             </tr>
           </thead>
@@ -313,15 +300,13 @@ export function ReportHistoryTable({
                       )}
                     </td>
                     <Num>{formatCurrency(report.spend, "USD")}</Num>
-                    <Num>{formatCurrency(report.revenue, "USD")}</Num>
-                    <td className="px-3 py-2.5">
-                      <RoasBadge roas={report.roas} />
-                    </td>
+                    <Num>{formatInteger(report.impressions)}</Num>
+                    <Num>{formatInteger(report.clicks)}</Num>
                     <Num>{formatPercentage(report.ctr)}</Num>
-                    <Num>{formatPercentage(report.connect_rate)}</Num>
-                    <Num>{formatDecimal(report.atc)}</Num>
-                    <Num>{formatDecimal(report.ic)}</Num>
-                    <Num>{formatInteger(report.purchases)}</Num>
+                    <Num>{formatInteger(report.leads)}</Num>
+                    <Num>{formatCurrency(report.cpl, "USD")}</Num>
+                    <Num>{formatInteger(report.booked_calls)}</Num>
+                    <Num>{formatCurrency(report.cost_per_booked_call, "USD")}</Num>
                     <td className="px-3 py-2.5 text-right">
                       <Button
                         type="button"
@@ -399,13 +384,12 @@ function ReportDetails({
               <tr>
                 <th className="px-3 py-1.5">Campaign</th>
                 <th className="px-3 py-1.5 text-right">Spend</th>
-                <th className="px-3 py-1.5 text-right">Revenue</th>
-                <th className="px-3 py-1.5">ROAS</th>
+                <th className="px-3 py-1.5 text-right">Impr.</th>
+                <th className="px-3 py-1.5 text-right">Clicks</th>
                 <th className="px-3 py-1.5 text-right">CTR</th>
-                <th className="px-3 py-1.5 text-right">Connect</th>
-                <th className="px-3 py-1.5 text-right">ATC</th>
-                <th className="px-3 py-1.5 text-right">IC</th>
-                <th className="px-3 py-1.5 text-right">Purch.</th>
+                <th className="px-3 py-1.5 text-right">Leads</th>
+                <th className="px-3 py-1.5 text-right">CPL</th>
+                <th className="px-3 py-1.5 text-right">Booked</th>
               </tr>
             </thead>
             <tbody>
@@ -416,25 +400,22 @@ function ReportDetails({
                     {formatCurrency(campaign.spend, "USD")}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatCurrency(campaign.revenue, "USD")}
+                    {formatInteger(campaign.impressions)}
                   </td>
-                  <td className="px-3 py-1.5">
-                    <RoasBadge roas={campaign.roas} />
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {formatInteger(campaign.clicks)}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {formatPercentage(campaign.ctr)}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatPercentage(campaign.connect_rate)}
+                    {formatInteger(campaign.leads)}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatDecimal(campaign.atc)}
+                    {formatCurrency(campaign.cpl, "USD")}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatDecimal(campaign.ic)}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatInteger(campaign.purchases)}
+                    {formatInteger(campaign.booked_calls)}
                   </td>
                 </tr>
               ))}

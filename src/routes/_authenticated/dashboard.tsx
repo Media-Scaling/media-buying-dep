@@ -7,22 +7,26 @@ import {
   clientStatusTone,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import { usePublishedChecklistDefinition } from "@/features/process/queries";
 import { Chip } from "@/components/app/chip";
 import { Button } from "@/components/ui/button";
 import {
-  ClientRiskRow,
-  ROAS_TARGET,
+  CLIENT_PHASES,
+  DELIVERY_STAGE_COUNT,
+  type ClientRiskRow,
   STALE_DAYS,
   amDisplayName,
-  blendedRoas,
   fmtMoney,
-  fmtRoas,
   isInactiveStatus,
   onlyActive,
   pct,
 } from "@/lib/am";
-import { compareOperationalRows, needsOperationalAction, riskSignals } from "@/features/operations";
+import {
+  compareOperationalRows,
+  isLivePhase,
+  needsOperationalAction,
+  operationalStage,
+  riskSignals,
+} from "@/features/operations";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -49,7 +53,6 @@ function DashboardPage() {
   const { data: profile } = useCurrentProfile();
   const { data: amRows } = useAmOperationOverview();
   const { data: accountManagers } = useAccountManagers();
-  const { data: checklistDefinition } = usePublishedChecklistDefinition();
   const { data: clientStatuses } = useClientStatuses();
   const [scope, setScope] = useState<"mine" | "all">("mine");
 
@@ -68,24 +71,19 @@ function DashboardPage() {
   const inactiveCount = scoped.length - rows.length;
 
   const triage = useMemo(() => {
-    const overdueSlots = rows.reduce((a, r) => a + r.overdue_slots, 0);
-    const overdueCommitments = rows.reduce((a, r) => a + r.overdue_commitments, 0);
-    const stuckInQa = rows.reduce((a, r) => a + r.stuck_in_qa, 0);
-    const stale = rows.filter(
-      (r) =>
-        (r.status === "Start" || r.status === "Onboarding") &&
-        r.checklist_done < r.checklist_total &&
-        r.days_since_movement >= STALE_DAYS,
-    ).length;
-    const noTests = rows.filter((r) => r.products_filled === 0).length;
+    const notApproved = rows.reduce((a, r) => a + r.assets_not_approved, 0);
+    const waitingClient = rows.filter((r) => Boolean(r.missing_from_client?.trim())).length;
+    const awaitingApproval = rows.reduce((a, r) => a + r.assets_sent, 0);
+    const stale = rows.filter((r) => r.days_since_update >= STALE_DAYS).length;
+    const noTests = rows.filter((r) => isLivePhase(r.phase) && r.ad_tests_live === 0).length;
     return {
-      overdueSlots,
-      overdueCommitments,
-      stuckInQa,
+      notApproved,
+      waitingClient,
+      awaitingApproval,
       stale,
       noTests,
-      total: overdueSlots + overdueCommitments + stuckInQa + stale,
-      allClear: overdueSlots === 0 && overdueCommitments === 0 && stuckInQa === 0 && stale === 0,
+      total: notApproved + waitingClient + stale,
+      allClear: notApproved === 0 && waitingClient === 0 && stale === 0,
     };
   }, [rows]);
 
@@ -94,50 +92,29 @@ function DashboardPage() {
     [rows],
   );
 
-  const checklistProgress = useMemo(() => {
-    const tracked = rows.filter((row) => row.checklist_total > 0);
-    return {
-      incomplete: tracked.filter((row) => row.checklist_done < row.checklist_total),
-      completed: tracked.filter((row) => row.checklist_done >= row.checklist_total).length,
-      untracked: rows.length - tracked.length,
-    };
-  }, [rows]);
-
-  // Each incomplete client lands in exactly one bar: its current phase in the
-  // published checklist, or "Phase not in this version" (a client still on an
-  // older checklist version whose phase no longer exists), so the bars always
-  // add up to the incomplete total.
-  const phases = useMemo(() => {
-    const definitionPhases = checklistDefinition?.phases ?? [];
-    const matchesPhase = (row: ClientRiskRow, phase: (typeof definitionPhases)[number]) =>
-      row.current_phase_key
-        ? row.current_phase_key === phase.phaseKey
-        : row.current_phase === phase.phaseOrder;
-    const bars = definitionPhases.map((phase) => ({
-      key: phase.phaseKey,
-      label: `${phase.phaseOrder}. ${phase.phaseName}`,
-      count: checklistProgress.incomplete.filter((row) => matchesPhase(row, phase)).length,
-    }));
-    const unmatched = checklistProgress.incomplete.filter(
-      (row) => !definitionPhases.some((phase) => matchesPhase(row, phase)),
-    ).length;
-    if (unmatched > 0) {
-      bars.push({ key: "__other-version", label: "Phase not in this version", count: unmatched });
-    }
-    return bars;
-  }, [checklistDefinition, checklistProgress.incomplete]);
+  // Every active client lands in exactly one bar: its delivery stage (1-7) or Paused.
+  const phases = useMemo(
+    () =>
+      CLIENT_PHASES.map((phase, index) => ({
+        key: phase,
+        label: phase === "Paused" ? phase : `${index + 1}. ${phase}`,
+        count: rows.filter((row) => row.phase === phase).length,
+      })),
+    [rows],
+  );
 
   const money = useMemo(() => {
-    const live = rows.filter((row) => row.status === "Live");
+    const live = rows.filter((row) => isLivePhase(row.phase));
     const withReport = live.filter((row) => row.latest_period !== null);
     const spend = withReport.reduce((a, r) => a + Number(r.latest_spend ?? 0), 0);
-    const revenue = withReport.reduce((a, r) => a + Number(r.latest_revenue ?? 0), 0);
+    const leads = withReport.reduce((a, r) => a + Number(r.latest_leads ?? 0), 0);
+    const booked = withReport.reduce((a, r) => a + Number(r.latest_booked_calls ?? 0), 0);
     return {
       spend,
-      blended: blendedRoas(revenue, spend),
-      below: withReport.filter(
-        (row) => row.latest_roas !== null && Number(row.latest_roas) < ROAS_TARGET,
-      ).length,
+      leads,
+      booked,
+      cpl: leads > 0 ? spend / leads : null,
+      costPerBooked: booked > 0 ? spend / booked : null,
       reported: withReport.length,
       live: live.length,
       noReport: live.length - withReport.length,
@@ -153,7 +130,7 @@ function DashboardPage() {
             (row) => clientStatusFor(clientStatuses, row.status_id, row.status)?.id === status.id,
           ).length,
         }))
-        .filter(({ status }) => !isInactiveStatus(status.legacy_status))
+        .filter(({ status }) => !isInactiveStatus(status.behavior))
         .filter(({ status, count }) => status.is_active || count > 0),
     [clientStatuses, rows],
   );
@@ -224,45 +201,45 @@ function DashboardPage() {
             Nothing overdue or blocked.{" "}
             <span className="text-muted-foreground">
               {triage.noTests > 0
-                ? `${triage.noTests} client${triage.noTests === 1 ? "" : "s"} still have no product in test — that's the next move.`
+                ? `${triage.noTests} live client${triage.noTests === 1 ? "" : "s"} with no ad test running.`
                 : "The portfolio is on track."}
             </span>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <TriageStat
-              to="/test-slots"
-              kind="Overdue"
-              value={triage.overdueSlots}
-              label="Test slots past due"
+              to="/setup"
+              kind="Rejected"
+              value={triage.notApproved}
+              label="Assets not approved"
               tone="critical"
             />
             <TriageStat
-              to="/commitments"
-              kind="Overdue"
-              value={triage.overdueCommitments}
-              label="Commitments past due"
-              tone="critical"
-            />
-            <TriageStat
-              to="/test-slots"
-              kind="Stalled"
-              value={triage.stuckInQa}
-              label="Stuck in Tech QA"
+              to="/operation"
+              kind="Waiting"
+              value={triage.waitingClient}
+              label="Clients with missing info"
               tone="warning"
+            />
+            <TriageStat
+              to="/setup"
+              kind="Waiting"
+              value={triage.awaitingApproval}
+              label="Assets sent, awaiting approval"
+              tone="muted"
             />
             <TriageStat
               to="/clients"
               kind="Stalled"
               value={triage.stale}
-              label={`No movement in ${STALE_DAYS}+ days`}
+              label={`No update in ${STALE_DAYS}+ days`}
               tone="warning"
             />
             <TriageStat
               to="/test-slots"
               kind="Idle"
               value={triage.noTests}
-              label="No test running"
+              label="Live, no ad test running"
               tone="muted"
             />
           </div>
@@ -293,47 +270,32 @@ function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {/* ---------- where clients are stuck ---------- */}
         <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="text-base font-bold tracking-[-0.022em]">Where the portfolio is stuck</h2>
+          <h2 className="text-base font-bold tracking-[-0.022em]">Where the portfolio is</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Current phase for {checklistProgress.incomplete.length} incomplete client
-            {checklistProgress.incomplete.length === 1 ? "" : "s"} on checklist v
-            {checklistDefinition?.versionNumber ?? "—"}.
+            Delivery stage of {rows.length} active client{rows.length === 1 ? "" : "s"} (
+            {DELIVERY_STAGE_COUNT} stages plus Paused).
           </p>
-          {phases.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">No active checklist phases.</p>
-          ) : checklistProgress.incomplete.length === 0 ? (
-            <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-sm text-success">
-              No clients are currently stuck in the checklist.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-1.5">
-              {phases.map((p) => (
-                <div key={p.key} className="flex items-center gap-3 text-sm">
-                  <span
-                    className="w-32 shrink-0 truncate text-xs text-muted-foreground"
-                    title={p.label}
-                  >
-                    {p.label}
-                  </span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded bg-muted">
-                    <div
-                      className="h-full rounded bg-primary"
-                      style={{ width: `${pct(p.count, checklistProgress.incomplete.length)}%` }}
-                    />
-                  </div>
-                  <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                    {p.count}
-                  </span>
+          <div className="mt-3 space-y-1.5">
+            {phases.map((p) => (
+              <div key={p.key} className="flex items-center gap-3 text-sm">
+                <span
+                  className="w-32 shrink-0 truncate text-xs text-muted-foreground"
+                  title={p.label}
+                >
+                  {p.label}
+                </span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-muted">
+                  <div
+                    className="h-full rounded bg-primary"
+                    style={{ width: `${pct(p.count, rows.length)}%` }}
+                  />
                 </div>
-              ))}
-            </div>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            {checklistProgress.completed} completed
-            {checklistProgress.untracked > 0
-              ? ` · ${checklistProgress.untracked} without active checklist items`
-              : ""}
-          </p>
+                <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {p.count}
+                </span>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* ---------- money + mix ---------- */}
@@ -343,7 +305,8 @@ function DashboardPage() {
               <div>
                 <h2 className="text-base font-bold tracking-[-0.022em]">Media performance</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Month to date, Live accounts only. Overlapping reports count each day once.
+                  Month to date, clients in Go live, Optimize or Scale. Overlapping reports count
+                  each day once.
                 </p>
               </div>
               {money.noReport > 0 && (
@@ -357,23 +320,19 @@ function DashboardPage() {
                 hint={money.reported > 0 ? "Month to date" : "No reports this month"}
               />
               <Figure
-                label="Portfolio ROAS"
-                value={money.blended === null ? "—" : fmtRoas(money.blended)}
-                hint={`Target: ${ROAS_TARGET}x`}
-                tone={
-                  money.blended !== null && money.blended < ROAS_TARGET ? "critical" : undefined
-                }
+                label="CPL"
+                value={money.cpl === null ? "—" : fmtMoney(money.cpl)}
+                hint={`${money.leads} leads`}
               />
               <Figure
-                label="Below target"
-                value={String(money.below)}
-                hint={`Of ${money.reported} reported`}
-                tone={money.below > 0 ? "warning" : undefined}
+                label="Cost per booked call"
+                value={money.costPerBooked === null ? "—" : fmtMoney(money.costPerBooked)}
+                hint={`${money.booked} booked calls`}
               />
               <Figure
                 label="Report coverage"
                 value={`${money.reported}/${money.live}`}
-                hint="Live accounts"
+                hint="Live clients"
                 tone={money.noReport > 0 ? "warning" : undefined}
               />
             </div>
@@ -381,10 +340,10 @@ function DashboardPage() {
               <div>
                 <p className="text-sm font-medium">
                   {money.live === 0
-                    ? "No Live accounts in this view."
+                    ? "No live clients in this view."
                     : money.noReport > 0
-                      ? `${money.noReport} Live account${money.noReport === 1 ? "" : "s"} without a report this month.`
-                      : "All Live accounts have a report this month."}
+                      ? `${money.noReport} live client${money.noReport === 1 ? "" : "s"} without a report this month.`
+                      : "All live clients have a report this month."}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Portfolio totals become more reliable as report coverage increases.
@@ -416,20 +375,20 @@ function DashboardPage() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-bold tracking-[-0.022em]">Team overview</h2>
             <p className="text-xs text-muted-foreground">
-              Funnel URL = shipped · Actual launch date reached = fully launched
+              Live = stages 5-7 · Assets = approved of 9
             </p>
           </div>
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 font-medium">AM</th>
+                  <th className="px-3 py-2 font-medium">CP</th>
                   <th className="px-3 py-2 font-medium">Clients</th>
-                  <th className="px-3 py-2 font-medium">Shipped</th>
-                  <th className="px-3 py-2 font-medium">Launched</th>
-                  <th className="px-3 py-2 font-medium">Stuck</th>
-                  <th className="px-3 py-2 font-medium">Overdue</th>
-                  <th className="px-3 py-2 font-medium">Due 7d</th>
+                  <th className="px-3 py-2 font-medium">Live</th>
+                  <th className="px-3 py-2 font-medium">Assets</th>
+                  <th className="px-3 py-2 font-medium">Not approved</th>
+                  <th className="px-3 py-2 font-medium">Missing info</th>
+                  <th className="px-3 py-2 font-medium">Stalled</th>
                 </tr>
               </thead>
               <tbody>
@@ -454,23 +413,23 @@ function DashboardPage() {
                     </td>
                     <td className="px-3 py-2 tabular-nums text-muted-foreground">{r.clients}</td>
                     <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                      {r.funnels_shipped}
+                      {r.clients_live}
                     </td>
                     <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                      {r.fully_launched}
+                      {r.assets_done}/{r.assets_total}
                     </td>
                     <td
-                      className={`px-3 py-2 tabular-nums ${r.stuck_in_qa > 0 ? "text-warning" : "text-muted-foreground"}`}
+                      className={`px-3 py-2 tabular-nums ${r.assets_not_approved > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}
                     >
-                      {r.stuck_in_qa}
+                      {r.assets_not_approved}
                     </td>
                     <td
-                      className={`px-3 py-2 tabular-nums ${r.overdue_slots > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}
+                      className={`px-3 py-2 tabular-nums ${r.clients_missing_info > 0 ? "text-warning" : "text-muted-foreground"}`}
                     >
-                      {r.overdue_slots}
+                      {r.clients_missing_info}
                     </td>
                     <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                      {r.due_soon_slots}
+                      {r.clients_stale}
                     </td>
                   </tr>
                 ))}
@@ -561,7 +520,7 @@ function initials(name: string) {
 
 function AttentionRow({ row, amName }: { row: ClientRiskRow; amName: string }) {
   const signals = riskSignals(row);
-  const hot = row.overdue_slots > 0 || row.overdue_commitments > 0;
+  const hot = row.assets_not_approved > 0;
 
   return (
     <Link
@@ -586,7 +545,7 @@ function AttentionRow({ row, amName }: { row: ClientRiskRow; amName: string }) {
         ))}
       </span>
       <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
-        phase {row.current_phase} · {amName}
+        {operationalStage(row)} · {amName}
       </span>
     </Link>
   );

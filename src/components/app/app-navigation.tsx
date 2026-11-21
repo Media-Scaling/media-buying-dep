@@ -5,7 +5,6 @@ import {
   isNavigationItemActive,
   navigationLabel,
   NAVIGATION_GROUPS,
-  REFERENCE_NAVIGATION_ITEM,
   UPCOMING_NAVIGATION_ITEMS,
   type NavigationGroup,
   type NavigationItem,
@@ -170,13 +169,6 @@ export function AppNavigation({
           collapsed ? "pt-3" : "pt-4",
         )}
       >
-        <NavigationLink
-          item={REFERENCE_NAVIGATION_ITEM}
-          label={REFERENCE_NAVIGATION_ITEM.label}
-          pathname={pathname}
-          collapsed={collapsed}
-          onNavigate={onNavigate}
-        />
         {upcoming.length > 0 &&
           (collapsed ? (
             <div

@@ -13,13 +13,7 @@ import {
   clientStatusTone,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import { useClientChecklist } from "@/features/process/queries";
-import {
-  ClientSetup,
-  ClientTestSlots,
-  operationalStage,
-  operationsKeys,
-} from "@/features/operations";
+import { ClientSetup, ClientTestSlots, operationsKeys } from "@/features/operations";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -29,33 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Chip } from "@/components/app/chip";
-import { QueryFeedback } from "@/components/app/query-feedback";
-import { ClientChecklist } from "@/components/client/client-checklist";
 import { ClientAssignmentHistory } from "@/components/client/client-assignment-history";
-import { ClientCommitments } from "@/components/client/client-commitments";
 import { ClientForm } from "@/components/client/client-form";
 import { ClientOverview } from "@/components/client/client-overview";
 import { ClientOperationalSummary } from "@/components/client/client-operational-summary";
 import { ClientPerformance } from "@/components/client/client-performance";
-import { ClientProducts } from "@/components/client/client-products";
-import {
-  amDisplayName,
-  countedChecklistItems,
-  nextChecklistItem,
-  pct,
-  priorityTone,
-} from "@/lib/am";
+import { amDisplayName } from "@/lib/am";
 
-type ClientSection =
-  | "overview"
-  | "checklist"
-  | "products"
-  | "setup"
-  | "test-slots"
-  | "commitments"
-  | "performance"
-  | "activity"
-  | "settings";
+type ClientSection = "overview" | "setup" | "test-slots" | "performance" | "activity" | "settings";
 
 export const Route = createFileRoute("/_authenticated/clients/$clientId")({
   head: () => ({
@@ -63,10 +38,10 @@ export const Route = createFileRoute("/_authenticated/clients/$clientId")({
       { title: "Client detail | Media Buying Hub" },
       {
         name: "description",
-        content: "Client data and a configurable onboarding checklist with per-item notes.",
+        content: "Client data, delivery stage, asset checklist, ad tests and performance.",
       },
       { property: "og:title", content: "Client detail | Media Buying Hub" },
-      { property: "og:description", content: "Client data and onboarding checklist." },
+      { property: "og:description", content: "Client data and delivery stage." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
@@ -83,7 +58,6 @@ function ClientDetailPage() {
   const [activeSection, setActiveSection] = useState<ClientSection>("overview");
 
   const clientQuery = useClient(clientId);
-  const checklistQuery = useClientChecklist(clientId);
 
   if (clientQuery.isLoading) return <p className="text-sm text-muted-foreground">Loading...</p>;
   if (clientQuery.error || !clientQuery.data)
@@ -91,33 +65,12 @@ function ClientDetailPage() {
 
   const client = clientQuery.data;
   const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
-  const checklistItems = checklistQuery.data?.items ?? [];
-  const template = checklistQuery.data?.template ?? [];
   const assignedAm = amDisplayName(
     (accountManagers ?? []).find((accountManager) => accountManager.id === client.assigned_am_id),
   );
-  // Tasks removed for this client only do not count toward progress.
-  const removedTemplateIds = new Set(
-    checklistItems.filter((item) => item.excluded_at).map((item) => item.template_item_id),
-  );
-  const countedTemplate = template.filter((item) => !removedTemplateIds.has(item.id));
-  const completedChecklistItems = countedChecklistItems(checklistItems).filter(
-    (item) => item.status === "Feito",
-  ).length;
-  const currentChecklistItem = nextChecklistItem(template, checklistItems);
-  const checklistUnavailable = checklistQuery.isPending || checklistQuery.isError;
-  const stage =
-    client.status === "Sleeping"
-      ? (clientStatus?.name ?? client.status)
-      : operationalStage({
-          status: client.status,
-          stageKey: currentChecklistItem?.operational_stage_key,
-          done: completedChecklistItems,
-          total: countedTemplate.length,
-        });
 
   async function removeClient() {
-    if (!window.confirm("Delete this client and their entire checklist?")) return;
+    if (!window.confirm("Delete this client with its assets, ad tests and reports?")) return;
     const ok = await runWrite(supabase.from("clients").delete().eq("id", clientId), {
       error: "Couldn't delete this client",
       success: "Client deleted",
@@ -147,10 +100,9 @@ function ClientDetailPage() {
             <Chip tone={clientStatusTone(clientStatus?.color)}>
               {clientStatus?.name ?? client.status}
             </Chip>
-            <Chip tone={priorityTone[client.priority]}>{client.priority}</Chip>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {client.primary_product_name ?? "Unassigned product"} · {assignedAm}
+            {client.business ?? "No business set"} · {assignedAm}
           </p>
         </div>
 
@@ -166,7 +118,7 @@ function ClientDetailPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem onSelect={() => setActiveSection("settings")}>
-              <Pencil /> Manage account
+              <Pencil /> Edit client
             </DropdownMenuItem>
             {profile?.is_manager && (
               <>
@@ -183,24 +135,7 @@ function ClientDetailPage() {
         </DropdownMenu>
       </header>
 
-      {checklistUnavailable ? (
-        <QueryFeedback
-          error={checklistQuery.isError}
-          loadingLabel="Loading account progress..."
-          errorLabel="Couldn't load the checklist. The account stage and progress are unavailable."
-          onRetry={() => void checklistQuery.refetch()}
-          retrying={checklistQuery.isFetching}
-        />
-      ) : (
-        <ClientOperationalSummary
-          client={client}
-          stage={stage}
-          currentTask={
-            client.status === "Sleeping" ? null : (currentChecklistItem?.item_text ?? null)
-          }
-          assignedAm={assignedAm}
-        />
-      )}
+      <ClientOperationalSummary client={client} assignedAm={assignedAm} />
 
       <Tabs
         value={activeSection}
@@ -214,11 +149,8 @@ function ClientDetailPage() {
                 {(
                   [
                     ["overview", "Overview"],
-                    ["checklist", "Checklist"],
-                    ["products", "Products"],
-                    ["setup", "Setup"],
-                    ["test-slots", "Test slots"],
-                    ["commitments", "Commitments"],
+                    ["setup", "Assets"],
+                    ["test-slots", "Ad tests"],
                     ["performance", "Performance"],
                     ["activity", "Activity"],
                   ] as const
@@ -237,41 +169,13 @@ function ClientDetailPage() {
         )}
 
         <TabsContent value="overview" className="mt-0">
-          {!checklistUnavailable && (
-            <ClientOverview
-              client={client}
-              template={template}
-              checklistItems={checklistItems}
-              assignedAm={assignedAm}
-              onOpenWorkspace={(section) => setActiveSection(section)}
-              onOpenPerformance={() => setActiveSection("performance")}
-              onOpenSettings={() => setActiveSection("settings")}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="checklist" className="mt-0">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">Checklist</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Track the client onboarding process.
-                </p>
-              </div>
-              {!checklistUnavailable && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {completedChecklistItems} of {countedTemplate.length} completed ·{" "}
-                  {pct(completedChecklistItems, countedTemplate.length)}%
-                </span>
-              )}
-            </div>
-            <ClientChecklist clientId={clientId} />
-          </div>
-        </TabsContent>
-
-        <TabsContent value="products" className="mt-0">
-          <ClientProducts clientId={clientId} canManage={Boolean(profile?.is_manager)} />
+          <ClientOverview
+            client={client}
+            assignedAm={assignedAm}
+            onOpenWorkspace={(section) => setActiveSection(section)}
+            onOpenPerformance={() => setActiveSection("performance")}
+            onOpenSettings={() => setActiveSection("settings")}
+          />
         </TabsContent>
 
         <TabsContent value="setup" className="mt-0">
@@ -280,10 +184,6 @@ function ClientDetailPage() {
 
         <TabsContent value="test-slots" className="mt-0">
           <ClientTestSlots clientId={clientId} />
-        </TabsContent>
-
-        <TabsContent value="commitments" className="mt-0">
-          <ClientCommitments clientId={clientId} />
         </TabsContent>
 
         <TabsContent value="performance" className="mt-0">

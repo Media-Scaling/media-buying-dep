@@ -41,16 +41,20 @@ export function LabeledSelect({
   value,
   onChange,
   options,
+  emptyLabel,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: readonly string[];
+  /** When set, adds an empty option (stored as null) with this text. */
+  emptyLabel?: string;
 }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
         {options.map((o) => (
           <option key={o} value={o}>
             {o}
@@ -62,7 +66,7 @@ export function LabeledSelect({
 }
 
 /**
- * Account manager picker. Empty value means unassigned.
+ * Client Partner (account manager) picker. Empty value means unassigned.
  */
 export function AmSelect({
   value,
@@ -75,7 +79,7 @@ export function AmSelect({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label>Assigned AM</Label>
+      <Label>Client Partner</Label>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
         <option value="">Unassigned</option>
         {accountManagers.map((am) => (

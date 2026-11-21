@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { SetupCheck, SetupSummaryRow } from "../model/setup";
+import { summarizeAssets, type SetupCheck } from "../model/setup";
 import { operationsKeys } from "../query-keys";
 
+/** The 9 asset rows of one client (table client_assets). */
 export async function getClientSetupChecks(clientId: string) {
   const { data, error } = await supabase
-    .from("client_setup_checks")
+    .from("client_assets")
     .select("*")
-    .eq("client_id", clientId);
+    .eq("client_id", clientId)
+    .order("asset");
   if (error) throw error;
-  return (data ?? []) as unknown as SetupCheck[];
+  return (data ?? []) as SetupCheck[];
 }
 
 export function useClientSetupChecks(clientId: string) {
@@ -20,10 +22,11 @@ export function useClientSetupChecks(clientId: string) {
   });
 }
 
+/** One row per visible client with the status of each asset. */
 export async function getSetupSummary() {
-  const { data, error } = await supabase.from("client_setup_summary").select("*");
+  const { data, error } = await supabase.from("client_assets").select("*");
   if (error) throw error;
-  return (data ?? []) as unknown as SetupSummaryRow[];
+  return summarizeAssets((data ?? []) as SetupCheck[]);
 }
 
 export function useSetupSummary() {

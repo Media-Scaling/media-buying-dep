@@ -31,11 +31,11 @@ export function activeClientStatuses(statuses: ClientStatusDefinition[] | undefi
 export function clientStatusFor(
   statuses: ClientStatusDefinition[] | undefined,
   statusId: string | null | undefined,
-  legacyStatus?: ClientStatus,
+  behavior?: ClientStatus,
 ) {
   return (
     (statuses ?? []).find((status) => status.id === statusId) ??
-    (statuses ?? []).find((status) => status.is_default && status.legacy_status === legacyStatus) ??
+    (statuses ?? []).find((status) => status.is_default && status.behavior === behavior) ??
     null
   );
 }
@@ -58,10 +58,10 @@ export function clientStatusTone(color: string | null | undefined) {
 }
 
 export const CLIENT_STATUS_BEHAVIORS: Array<{ value: ClientStatus; label: string }> = [
-  { value: "Start", label: "Starting — new account" },
-  { value: "Onboarding", label: "Onboarding — active delivery" },
-  { value: "Live", label: "Live — campaigns running" },
-  { value: "Sleeping", label: "Inactive — no active delivery" },
+  { value: "Active", label: "Active — ads work in progress" },
+  { value: "Onboarding", label: "Onboarding — being onboarded" },
+  { value: "Paused", label: "Paused — inactive, work on hold" },
+  { value: "Churn", label: "Churn — inactive, client left" },
 ];
 
 export const CLIENT_STATUS_COLORS: Array<{ value: ClientStatusColor; label: string }> = [

@@ -3,7 +3,6 @@ import {
   getActiveNavigation,
   navigationLabel,
   NAVIGATION_GROUPS,
-  REFERENCE_NAVIGATION_ITEM,
   UPCOMING_NAVIGATION_ITEMS,
 } from "./app-navigation-config.ts";
 
@@ -30,10 +29,9 @@ assert.equal(getActiveNavigation("/operation")?.group.id, "workspace");
 assert.equal(getActiveNavigation("/operation")?.item.label, "Action queue");
 assert.equal(getActiveNavigation("/setup")?.group.id, "delivery");
 assert.equal(getActiveNavigation("/reports")?.group.id, "performance");
-assert.equal(getActiveNavigation("/pricing")?.group.id, "catalog");
-assert.equal(getActiveNavigation("/currencies")?.group.id, "settings");
+assert.equal(getActiveNavigation("/team")?.group.id, "settings");
 assert.equal(getActiveNavigation("/client-statuses")?.item.label, "Client statuses");
-assert.equal(getActiveNavigation(REFERENCE_NAVIGATION_ITEM.to)?.item.label, "Quick reference");
+assert.equal(getActiveNavigation("/pricing"), null);
 assert.equal(getActiveNavigation("/not-a-route"), null);
 
 assert.equal(
@@ -51,6 +49,6 @@ const queue = getActiveNavigation("/operation")!.item;
 assert.equal(navigationLabel(queue, false), "My queue", "AMs see their own queue");
 assert.equal(navigationLabel(queue, true), "Action queue", "Managers see the team queue");
 assert.equal(navigationLabel(getActiveNavigation("/clients")!.item, false), "My clients");
-assert.equal(navigationLabel(getActiveNavigation("/setup")!.item, false), "Setup");
+assert.equal(navigationLabel(getActiveNavigation("/setup")!.item, false), "Assets");
 
 console.log("navigation configuration tests passed");

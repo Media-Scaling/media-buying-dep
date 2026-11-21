@@ -1,34 +1,33 @@
 import type { TablesInsert } from "@/integrations/supabase/types";
 import {
-  CLIENT_PACKAGE,
-  CLIENT_PRIORITY,
-  CLIENT_PROGRAM,
+  CLIENT_NICHES,
+  CLIENT_OFFERS,
+  CLIENT_PHASES,
   CLIENT_STATUS,
+  CLOSE_MODELS,
+  ONBOARDING_FORM_STATUS,
   type AccountManager,
 } from "@/lib/am";
-import { normalizeSlackChannelId } from "@/lib/client-identity";
+import { clientIdentityKey } from "@/lib/client-identity";
 
 export const CLIENT_IMPORT_HEADERS = [
   "name",
-  "email",
+  "business",
+  "client_partner_email",
+  "offer",
+  "niche",
   "status",
-  "priority",
-  "program",
-  "package",
-  "assigned_am_email",
-  "store_name",
-  "shopify_link",
-  "meta_bm_name",
+  "onboarding_form",
+  "ticket",
+  "close_model",
+  "monthly_ad_budget",
+  "crm",
+  "website_platform",
   "ad_account_id",
-  "ad_account_name",
-  "pixel_id",
-  "page_name",
-  "slack_channel",
-  "slack_channel_id",
-  "date_joined",
-  "funnels_ready",
-  "ads_launched",
-  "blocker_notes",
+  "phase",
+  "missing_from_client",
+  "next_step",
+  "links",
   "notes",
 ] as const;
 
@@ -39,25 +38,22 @@ type ClientInsert = TablesInsert<"clients">;
 export type ClientImportPayload = Pick<
   ClientInsert,
   | "name"
-  | "email"
-  | "status"
-  | "priority"
-  | "program"
-  | "package"
+  | "business"
   | "assigned_am_id"
-  | "store_name"
-  | "shopify_link"
-  | "meta_bm_name"
+  | "offer"
+  | "niche"
+  | "status"
+  | "onboarding_form"
+  | "ticket"
+  | "close_model"
+  | "monthly_ad_budget"
+  | "crm"
+  | "website_platform"
   | "ad_account_id"
-  | "ad_account_name"
-  | "pixel_id"
-  | "page_name"
-  | "slack_channel"
-  | "slack_channel_id"
-  | "date_joined"
-  | "funnels_ready"
-  | "ads_launched"
-  | "blocker_notes"
+  | "phase"
+  | "missing_from_client"
+  | "next_step"
+  | "links"
   | "notes"
 >;
 
@@ -91,17 +87,18 @@ export type ClientImportContext = {
   actor: ImportAccountManager;
   accountManagers: readonly ImportAccountManager[];
   defaultAssignedAmId?: string | null;
-  existingSlackChannelIds?: Iterable<string>;
+  /** Identity keys (clientIdentityKey) of clients already visible to the user. */
+  existingIdentityKeys?: Iterable<string>;
   maxRows?: number;
 };
 
 type CsvRecord = { line: number; cells: string[] };
 
-const REQUIRED_HEADERS = ["name", "slack_channel_id"] as const;
+const REQUIRED_HEADERS = ["name"] as const;
 const HEADER_SET = new Set<string>(CLIENT_IMPORT_HEADERS);
 const DEFAULT_MAX_ROWS = 500;
 
-export const CLIENT_IMPORT_TEMPLATE_FILENAME = "am-manager-client-import.csv";
+export const CLIENT_IMPORT_TEMPLATE_FILENAME = "media-buying-client-import.csv";
 
 /** UTF-8 BOM helps spreadsheet applications open the template with the right encoding. */
 export function createClientImportTemplate() {
@@ -184,30 +181,26 @@ export function validateClientImportCsv(
     });
   }
 
-  const knownChannelIds = new Set(
-    Array.from(context.existingSlackChannelIds ?? [])
-      .map(normalizeSlackChannelId)
-      .filter(Boolean),
-  );
+  const knownKeys = new Set(context.existingIdentityKeys ?? []);
   const rows = dataRecords
     .slice(0, maxRows)
     .map((record) =>
-      validateRow(record, normalizedHeaders, headerRecord.cells.length, context, knownChannelIds),
+      validateRow(record, normalizedHeaders, headerRecord.cells.length, context, knownKeys),
     );
 
-  const channelCounts = new Map<string, number>();
+  const keyCounts = new Map<string, number>();
   for (const row of rows) {
-    const channelId = normalizeSlackChannelId(row.raw.slack_channel_id);
-    if (channelId) channelCounts.set(channelId, (channelCounts.get(channelId) ?? 0) + 1);
+    const key = clientIdentityKey(row.raw.name, row.raw.business);
+    keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
   }
 
   for (const row of rows) {
-    const channelId = normalizeSlackChannelId(row.raw.slack_channel_id);
-    if (channelId && (channelCounts.get(channelId) ?? 0) > 1) {
+    if (!row.raw.name.trim()) continue;
+    if ((keyCounts.get(clientIdentityKey(row.raw.name, row.raw.business)) ?? 0) > 1) {
       row.issues.push({
         rowNumber: row.rowNumber,
-        field: "slack_channel_id",
-        message: `Slack channel ID ${channelId} appears more than once in this file.`,
+        field: "name",
+        message: "This client and business appear more than once in this file.",
       });
       row.payload = null;
     }
@@ -225,7 +218,7 @@ function validateRow(
   headers: string[],
   expectedCells: number,
   context: ClientImportContext,
-  knownChannelIds: Set<string>,
+  knownKeys: Set<string>,
 ): ClientImportRow {
   const issues: ClientImportIssue[] = [];
   const raw = emptyRawRow();
@@ -246,47 +239,40 @@ function validateRow(
   const name = raw.name.trim();
   if (!name) addRowIssue(issues, record.line, "name", "Client name is required.");
 
-  const email = nullableText(raw.email);
-  if (email && !isEmail(email)) {
-    addRowIssue(issues, record.line, "email", "Enter a valid client email address.");
-  }
-
-  const slackChannelId = normalizeSlackChannelId(raw.slack_channel_id);
-  const alreadyExists = Boolean(slackChannelId && knownChannelIds.has(slackChannelId));
-  if (!slackChannelId) {
-    addRowIssue(
-      issues,
-      record.line,
-      "slack_channel_id",
-      "A valid Slack channel ID is required (for example C012ABCDEF).",
-    );
-  }
-
-  const dateJoined = parseDate(raw.date_joined, record.line, issues);
-  const funnelsReady = parseBoolean(raw.funnels_ready, record.line, issues);
-  const assignedAmId = resolveAssignedAm(raw.assigned_am_email, record.line, context, issues);
+  const business = nullableText(raw.business);
+  const alreadyExists = Boolean(name && knownKeys.has(clientIdentityKey(name, business)));
+  const assignedAmId = resolveAssignedAm(raw.client_partner_email, record.line, context, issues);
 
   const payload: ClientImportPayload = {
     name,
-    email,
-    status: parseEnum(raw.status, CLIENT_STATUS, "Start", "status", record.line, issues),
-    priority: parseEnum(raw.priority, CLIENT_PRIORITY, "Medium", "priority", record.line, issues),
-    program: parseEnum(raw.program, CLIENT_PROGRAM, "Old DFY", "program", record.line, issues),
-    package: parseEnum(raw.package, CLIENT_PACKAGE, "Launchpad", "package", record.line, issues),
+    business,
     assigned_am_id: assignedAmId,
-    store_name: nullableText(raw.store_name),
-    shopify_link: nullableText(raw.shopify_link),
-    meta_bm_name: nullableText(raw.meta_bm_name),
+    offer: parseOptionalEnum(raw.offer, CLIENT_OFFERS, "offer", record.line, issues),
+    niche: parseOptionalEnum(raw.niche, CLIENT_NICHES, "niche", record.line, issues),
+    status: parseEnum(raw.status, CLIENT_STATUS, "Onboarding", "status", record.line, issues),
+    onboarding_form: parseOptionalEnum(
+      raw.onboarding_form,
+      ONBOARDING_FORM_STATUS,
+      "onboarding_form",
+      record.line,
+      issues,
+    ),
+    ticket: parseAmount(raw.ticket, "ticket", record.line, issues),
+    close_model: parseOptionalEnum(
+      raw.close_model,
+      CLOSE_MODELS,
+      "close_model",
+      record.line,
+      issues,
+    ),
+    monthly_ad_budget: parseAmount(raw.monthly_ad_budget, "monthly_ad_budget", record.line, issues),
+    crm: nullableText(raw.crm),
+    website_platform: nullableText(raw.website_platform),
     ad_account_id: nullableText(raw.ad_account_id),
-    ad_account_name: nullableText(raw.ad_account_name),
-    pixel_id: nullableText(raw.pixel_id),
-    page_name: nullableText(raw.page_name),
-    slack_channel: nullableText(raw.slack_channel),
-    slack_channel_id: slackChannelId,
-    date_joined: dateJoined,
-    funnels_ready: funnelsReady,
-    ads_launched: nullableText(raw.ads_launched),
-    blocker_notes: nullableText(raw.blocker_notes),
+    phase: parseEnum(raw.phase, CLIENT_PHASES, "Onboarding", "phase", record.line, issues),
+    missing_from_client: nullableText(raw.missing_from_client),
+    next_step: nullableText(raw.next_step),
+    links: nullableText(raw.links),
     notes: nullableText(raw.notes),
   };
 
@@ -312,8 +298,8 @@ function resolveAssignedAm(
       addRowIssue(
         issues,
         rowNumber,
-        "assigned_am_email",
-        "Account Managers can import clients only into their own portfolio.",
+        "client_partner_email",
+        "Client Partners can import clients only into their own portfolio.",
       );
     }
     return context.actor.id;
@@ -328,10 +314,10 @@ function resolveAssignedAm(
       addRowIssue(
         issues,
         rowNumber,
-        "assigned_am_email",
+        "client_partner_email",
         matches.length
           ? `More than one active user has the email ${requestedEmail}.`
-          : `No active Account Manager was found for ${requestedEmail}.`,
+          : `No active Client Partner was found for ${requestedEmail}.`,
       );
       return null;
     }
@@ -345,8 +331,8 @@ function resolveAssignedAm(
     addRowIssue(
       issues,
       rowNumber,
-      "assigned_am_email",
-      "Set an active default Account Manager or fill assigned_am_email.",
+      "client_partner_email",
+      "Set an active default Client Partner or fill client_partner_email.",
     );
     return null;
   }
@@ -369,28 +355,36 @@ function parseEnum<const T extends readonly string[]>(
   return fallback;
 }
 
-function parseDate(value: string, rowNumber: number, issues: ClientImportIssue[]) {
-  const normalized = value.trim();
-  if (!normalized) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-    addRowIssue(issues, rowNumber, "date_joined", "Use the date format YYYY-MM-DD.");
-    return null;
-  }
-  const date = new Date(`${normalized}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== normalized) {
-    addRowIssue(issues, rowNumber, "date_joined", "Enter a valid calendar date.");
-    return null;
-  }
-  return normalized;
-}
-
-function parseBoolean(value: string, rowNumber: number, issues: ClientImportIssue[]) {
+function parseOptionalEnum<const T extends readonly string[]>(
+  value: string,
+  allowed: T,
+  field: ClientImportHeader,
+  rowNumber: number,
+  issues: ClientImportIssue[],
+): T[number] | null {
   const normalized = value.trim().toLowerCase();
   if (!normalized) return null;
-  if (["true", "1", "yes", "y", "sim"].includes(normalized)) return true;
-  if (["false", "0", "no", "n", "nao", "não"].includes(normalized)) return false;
-  addRowIssue(issues, rowNumber, "funnels_ready", "Use true or false for funnels_ready.");
+  const match = allowed.find((item) => item.toLowerCase() === normalized);
+  if (match) return match;
+  addRowIssue(issues, rowNumber, field, `Invalid value. Use one of: ${allowed.join(", ")}.`);
   return null;
+}
+
+/** Accepts "5000", "5,000" or "$5,000.50". Empty means no value. */
+function parseAmount(
+  value: string,
+  field: ClientImportHeader,
+  rowNumber: number,
+  issues: ClientImportIssue[],
+) {
+  const normalized = value.trim().replace(/[$,\s]/g, "");
+  if (!normalized) return null;
+  const amount = Number(normalized);
+  if (!Number.isFinite(amount) || amount < 0) {
+    addRowIssue(issues, rowNumber, field, "Enter a non-negative amount, for example 5000.");
+    return null;
+  }
+  return amount;
 }
 
 function parseCsv(input: string): { records: CsvRecord[]; issues: string[] } {
@@ -468,10 +462,6 @@ function nullableText(value: string) {
 
 function isBlankRecord(record: CsvRecord) {
   return record.cells.every((cell) => !cell.trim());
-}
-
-function isEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 function addRowIssue(

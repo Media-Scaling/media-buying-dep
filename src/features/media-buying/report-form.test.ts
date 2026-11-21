@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import type { PerformanceReport } from "../../lib/am.ts";
 import {
-  calculateReportRoas,
+  calculateReportMetrics,
   findOverlappingReports,
   findReportForPeriod,
   eachDay,
-  previewReportRoas,
+  previewReportMetrics,
   reportCoverage,
   reportDayOwners,
   formatReportPeriod,
@@ -21,13 +21,14 @@ const reports = [
     period: "2026-09-01",
     period_end: "2026-09-30",
     spend: 100,
-    revenue: null,
+    impressions: null,
+    clicks: null,
+    leads: null,
+    booked_calls: null,
     ctr: null,
-    connect_rate: null,
-    atc: null,
-    ic: null,
-    purchases: null,
-    roas: null,
+    cpc: null,
+    cpl: null,
+    cost_per_booked_call: null,
     notes: null,
     created_at: "2026-09-01T00:00:00Z",
     updated_at: "2026-09-01T00:00:00Z",
@@ -48,13 +49,31 @@ assert.deepEqual(validateReportPeriod("2026-09-01", "2026-09-14"), {
 assert.throws(() => validateReportPeriod("2026-09-14", "2026-09-01"), /end date/i);
 assert.equal(todayDateInput(new Date(2026, 8, 14)), "2026-09-14");
 
-// Calculated ROAS
-assert.equal(calculateReportRoas(200, 500), 2.5);
-assert.equal(calculateReportRoas(0, 500), null);
-assert.equal(calculateReportRoas(null, 500), null);
-assert.equal(calculateReportRoas(200, null), null);
-assert.equal(previewReportRoas("1,000.00", "3,250.00"), 3.25);
-assert.equal(previewReportRoas("", "100"), null);
+// Calculated metrics (same rules as the database generated columns)
+assert.deepEqual(
+  calculateReportMetrics({
+    spend: 500,
+    impressions: 10000,
+    clicks: 200,
+    leads: 25,
+    booked_calls: 5,
+  }),
+  { ctr: 2, cpc: 2.5, cpl: 20, cost_per_booked_call: 100 },
+);
+assert.deepEqual(
+  calculateReportMetrics({ spend: 100, impressions: 0, clicks: null, leads: 0, booked_calls: 3 }),
+  { ctr: null, cpc: null, cpl: null, cost_per_booked_call: 33.33 },
+);
+assert.equal(
+  previewReportMetrics({
+    spend: "1,000.00",
+    impressions: "",
+    clicks: "",
+    leads: "40",
+    booked_calls: "",
+  }).cpl,
+  25,
+);
 
 // Overlapping reports
 const report = (

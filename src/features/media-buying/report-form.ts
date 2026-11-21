@@ -30,17 +30,45 @@ export function findOverlappingReports(
   );
 }
 
-/** ROAS = revenue ÷ spend, the same rule the database applies on save. */
-export function calculateReportRoas(spend: number | null, revenue: number | null) {
-  return spend !== null && spend > 0 && revenue !== null ? revenue / spend : null;
+export type ReportCounts = {
+  spend: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  leads: number | null;
+  booked_calls: number | null;
+};
+
+function ratio(numerator: number | null, denominator: number | null, factor = 1) {
+  if (numerator === null || denominator === null || denominator <= 0) return null;
+  return Math.round(((numerator * factor) / denominator) * 100) / 100;
 }
 
-/** Live ROAS preview for the form; null while either value is empty or invalid. */
-export function previewReportRoas(spend: string, revenue: string) {
-  const parsedSpend = parseNumberInput(spend, { label: "Spend", min: 0 });
-  const parsedRevenue = parseNumberInput(revenue, { label: "Revenue", min: 0 });
-  if (!parsedSpend.ok || !parsedRevenue.ok) return null;
-  return calculateReportRoas(parsedSpend.value, parsedRevenue.value);
+/**
+ * CTR, CPC, CPL and cost per booked call, the same rules (and rounding) the
+ * database applies in its generated columns.
+ */
+export function calculateReportMetrics(counts: ReportCounts) {
+  return {
+    ctr: ratio(counts.clicks, counts.impressions, 100),
+    cpc: ratio(counts.spend, counts.clicks),
+    cpl: ratio(counts.spend, counts.leads),
+    cost_per_booked_call: ratio(counts.spend, counts.booked_calls),
+  };
+}
+
+/** Live preview for the form; a field that is empty or invalid counts as missing. */
+export function previewReportMetrics(values: Record<keyof ReportCounts, string>) {
+  const read = (key: keyof ReportCounts, label: string) => {
+    const parsed = parseNumberInput(values[key], { label, min: 0 });
+    return parsed.ok ? parsed.value : null;
+  };
+  return calculateReportMetrics({
+    spend: read("spend", "Spend"),
+    impressions: read("impressions", "Impressions"),
+    clicks: read("clicks", "Clicks"),
+    leads: read("leads", "Leads"),
+    booked_calls: read("booked_calls", "Booked calls"),
+  });
 }
 
 export type ReportCoverage = {

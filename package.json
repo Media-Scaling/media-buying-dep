@@ -21,11 +21,7 @@
     "test:numeric-input": "node --experimental-strip-types src/lib/numeric-input.test.ts",
     "test:format": "node --experimental-strip-types src/lib/format.test.ts",
     "test:report-form": "node --experimental-strip-types src/features/media-buying/report-form.test.ts",
-    "test:reporting-geos": "node --experimental-strip-types src/features/operations/model/reporting-geos.test.ts",
-    "test:test-slot-result": "node --experimental-strip-types src/features/operations/model/test-slot-result.test.ts",
-    "test:test-slot-deadline": "node --experimental-strip-types src/features/operations/model/test-slot-deadline.test.ts",
     "test:account-operations": "node --experimental-strip-types src/lib/account-operations.test.ts",
-    "test:checklist-draft-review": "node --experimental-strip-types src/features/process/checklist-draft-review.test.ts",
     "lint": "eslint .",
     "lint:files": "eslint",
     "format": "prettier --write ."

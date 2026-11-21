@@ -2,33 +2,17 @@ import {
   ArrowUpRight,
   CheckCircle2,
   CircleAlert,
-  ClipboardCheck,
   FlaskConical,
   Gauge,
-  PackageCheck,
+  ListChecks,
 } from "lucide-react";
-import { useClientProducts } from "@/features/catalog/queries";
 import { useClientMonthToDatePerformance } from "@/features/media-buying/queries";
-import { useClientCommitments } from "@/features/process/queries";
-import {
-  nextLaunchDeadline,
-  slotIsOverdue,
-  slotIsStuckInQa,
-  useClientSetupChecks,
-  useClientTestSlots,
-} from "@/features/operations";
-import type { Client, ChecklistItem, TemplateItem } from "@/lib/am";
-import {
-  countedChecklistItems,
-  formatDate,
-  isCommitmentOpen,
-  isCommitmentOverdue,
-  nextChecklistItem,
-  pct,
-} from "@/lib/am";
+import { useClientSetupChecks, useClientTestSlots } from "@/features/operations";
+import { DELIVERY_STAGE_COUNT, type Client, formatDate, pct, stageNumber } from "@/lib/am";
+import { formatCurrency, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type ClientWorkspaceView = "checklist" | "products" | "setup" | "test-slots" | "commitments";
+type ClientWorkspaceView = "setup" | "test-slots";
 
 function MetricCard({
   icon: Icon,
@@ -38,7 +22,7 @@ function MetricCard({
   attention = false,
   onClick,
 }: {
-  icon: typeof ClipboardCheck;
+  icon: typeof ListChecks;
   label: string;
   value: string;
   detail: string;
@@ -69,72 +53,40 @@ function MetricCard({
   );
 }
 
+/** Client overview: stage n of 7, assets approved of 9, ad tests and month to date. */
 export function ClientOverview({
   client,
-  template,
-  checklistItems,
   assignedAm,
   onOpenWorkspace,
   onOpenPerformance,
   onOpenSettings,
 }: {
   client: Client;
-  template: TemplateItem[];
-  checklistItems: ChecklistItem[];
   assignedAm: string;
   onOpenWorkspace: (view: ClientWorkspaceView) => void;
   onOpenPerformance: () => void;
   onOpenSettings: () => void;
 }) {
-  const commitmentsQuery = useClientCommitments(client.id);
-  const setupQuery = useClientSetupChecks(client.id);
-  const slotsQuery = useClientTestSlots(client.id);
+  const assetsQuery = useClientSetupChecks(client.id);
+  const testsQuery = useClientTestSlots(client.id);
   const performanceQuery = useClientMonthToDatePerformance(client.id);
-  const productsQuery = useClientProducts(client.id);
 
-  // Tasks removed for this client only do not count toward progress.
-  const removedTemplateIds = new Set(
-    checklistItems.filter((item) => item.excluded_at).map((item) => item.template_item_id),
-  );
-  const countedTotal = template.filter((item) => !removedTemplateIds.has(item.id)).length;
-  const done = countedChecklistItems(checklistItems).filter(
-    (item) => item.status === "Feito",
-  ).length;
-  const progress = pct(done, countedTotal);
-  const nextItem = nextChecklistItem(template, checklistItems);
-  const currentPhase = nextItem?.phase_name ?? (template.length ? "Complete" : "Not configured");
+  const stage = stageNumber(client.phase);
+  const stageProgress = stage ? pct(stage, DELIVERY_STAGE_COUNT) : 0;
 
-  const commitments = commitmentsQuery.data ?? [];
-  const openCommitments = commitments.filter((commitment) => isCommitmentOpen(commitment.status));
-  const overdueCommitments = commitments.filter((commitment) =>
-    isCommitmentOverdue(commitment.due_date, commitment.status),
-  );
+  const assets = assetsQuery.data ?? [];
+  const assetsApproved = assets.filter((asset) => asset.status === "Approved").length;
+  const assetsNotApproved = assets.filter((asset) => asset.status === "Not approved").length;
+  const assetsSent = assets.filter((asset) => asset.status === "Sent").length;
 
-  const slots = slotsQuery.data ?? [];
-  const activeSlots = slots.filter((slot) => Boolean(slot.product?.trim()));
-  const slotIssues = slots.filter((slot) => slotIsStuckInQa(slot) || slotIsOverdue(slot)).length;
-  const completedTests = slots.filter((slot) => slot.result !== null).length;
-  const nextLaunch = nextLaunchDeadline(slots);
-
-  const setupChecks = setupQuery.data ?? [];
-  const setupIssues = setupChecks.filter((check) => check.status === "Issue").length;
-  const setupDone = setupChecks.filter((check) => check.status === "OK").length;
-
-  const productData = productsQuery.data;
-  const activeProducts = (productData?.assignments ?? []).filter(
-    (assignment) => assignment.status === "active" && !assignment.removed_at,
-  );
-  const activeProductIds = new Set(activeProducts.map((assignment) => assignment.id));
-  const pendingDeliverables = (productData?.deliverables ?? []).filter(
-    (deliverable) =>
-      activeProductIds.has(deliverable.client_product_id) &&
-      !deliverable.retired_at &&
-      deliverable.status !== "done",
-  ).length;
+  const tests = testsQuery.data ?? [];
+  const liveTests = tests.filter((test) => test.status === "Live").length;
+  const winners = tests.filter((test) => test.status === "Winner").length;
 
   const monthToDate = performanceQuery.data;
   const hasMonthData = Boolean(monthToDate && monthToDate.report_count > 0);
-  const attentionCount = overdueCommitments.length + slotIssues + setupIssues;
+  const missingFromClient = Boolean(client.missing_from_client?.trim());
+  const attentionCount = assetsNotApproved + (missingFromClient ? 1 : 0);
 
   return (
     <div className="space-y-5">
@@ -143,37 +95,28 @@ export function ClientOverview({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Delivery progress
+                Delivery stage
               </p>
-              <p className="mt-2 text-lg font-semibold">{currentPhase}</p>
+              <p className="mt-2 text-lg font-semibold">
+                {stage ? `Stage ${stage} of ${DELIVERY_STAGE_COUNT} · ${client.phase}` : "Paused"}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {nextItem
-                  ? `Next: ${nextItem.item_text}`
-                  : template.length
-                    ? "All checklist items are complete."
-                    : "No active checklist items are configured."}
+                {client.next_step ? `Next: ${client.next_step}` : "No next step set."}
               </p>
             </div>
-            <span className="text-3xl font-semibold tracking-tight text-primary">{progress}%</span>
+            <span className="text-3xl font-semibold tracking-tight text-primary">
+              {stage ? `${stage}/${DELIVERY_STAGE_COUNT}` : "—"}
+            </span>
           </div>
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${progress}%` }}
+              style={{ width: `${stageProgress}%` }}
             />
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              {done} of {countedTotal} checklist items complete
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpenWorkspace("checklist")}
-              className="font-medium text-primary hover:underline"
-            >
-              Open checklist
-            </button>
-          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Last update {formatDateTime(client.last_update)}
+          </p>
         </section>
 
         <section
@@ -194,89 +137,66 @@ export function ClientOverview({
           </div>
           <p className="mt-3 text-3xl font-semibold tracking-tight">{attentionCount}</p>
           <div className="mt-3 space-y-1.5 text-xs text-muted-foreground">
-            <p>{overdueCommitments.length} overdue commitments</p>
-            <p>{slotIssues} test slot issues</p>
-            <p>{setupIssues} setup issues</p>
+            <p>{assetsNotApproved} assets not approved</p>
+            <p>{assetsSent} assets waiting for approval</p>
+            <p>Missing from client: {client.missing_from_client?.trim() || "nothing"}</p>
           </div>
         </section>
       </div>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold">Delivery modules</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Open the area that needs action.</p>
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard
-            icon={ClipboardCheck}
-            label="Commitments"
-            value={String(openCommitments.length)}
-            detail={`${overdueCommitments.length} overdue`}
-            attention={overdueCommitments.length > 0}
-            onClick={() => onOpenWorkspace("commitments")}
-          />
-          <MetricCard
-            icon={PackageCheck}
-            label="Products"
-            value={String(activeProducts.length)}
-            detail={`${pendingDeliverables} deliverables pending`}
-            attention={pendingDeliverables > 0}
-            onClick={() => onOpenWorkspace("products")}
-          />
-          <MetricCard
-            icon={FlaskConical}
-            label="Test slots"
-            value={String(activeSlots.length)}
-            detail={
-              nextLaunch
-                ? `${completedTests} results logged · next launch ${formatDate(nextLaunch)}`
-                : `${completedTests} results logged`
-            }
-            attention={slotIssues > 0}
-            onClick={() => onOpenWorkspace("test-slots")}
-          />
-          <MetricCard
-            icon={Gauge}
-            label="ROAS this month"
-            value={monthToDate?.roas == null ? "—" : `${Number(monthToDate.roas).toFixed(2)}×`}
-            detail={
-              hasMonthData && monthToDate?.covered_to
-                ? `${monthToDate.covered_days} day${monthToDate.covered_days === 1 ? "" : "s"} reported, through ${formatDate(monthToDate.covered_to)}`
-                : "No report this month"
-            }
-            onClick={onOpenPerformance}
-          />
-        </div>
+      <section className="grid gap-3 sm:grid-cols-3">
+        <MetricCard
+          icon={ListChecks}
+          label="Assets approved"
+          value={`${assetsApproved}/${assets.length || 9}`}
+          detail={`${assetsSent} sent · ${assetsNotApproved} not approved`}
+          attention={assetsNotApproved > 0}
+          onClick={() => onOpenWorkspace("setup")}
+        />
+        <MetricCard
+          icon={FlaskConical}
+          label="Ad tests"
+          value={String(tests.length)}
+          detail={`${liveTests} live · ${winners} winners`}
+          onClick={() => onOpenWorkspace("test-slots")}
+        />
+        <MetricCard
+          icon={Gauge}
+          label="CPL this month"
+          value={formatCurrency(monthToDate?.cpl)}
+          detail={
+            hasMonthData && monthToDate?.covered_to
+              ? `${formatCurrency(monthToDate.spend)} spend · through ${formatDate(monthToDate.covered_to)}`
+              : "No report this month"
+          }
+          onClick={onOpenPerformance}
+        />
       </section>
 
       <section className="rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold">Account profile</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Key ownership and connected account context.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold">Client profile</h2>
           <button
             type="button"
             onClick={onOpenSettings}
             className="text-xs font-medium text-primary hover:underline"
           >
-            Manage account
+            Edit client
           </button>
         </div>
         <dl className="grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Account manager", assignedAm],
-            ["Product", client.primary_product_name || "Unassigned"],
-            ["Product code", client.primary_product_code || "—"],
-            ["Date joined", formatDate(client.date_joined)],
-            ["Store", client.store_name || "—"],
-            ["Slack channel", client.slack_channel || "—"],
-            ["Setup checks", `${setupDone}/${setupChecks.length || 0} ready`],
-            ["Priority", client.priority],
+            ["Client Partner", assignedAm],
+            ["Business", client.business || "—"],
+            ["Offer", client.offer || "—"],
+            ["Niche", client.niche || "—"],
+            ["Ticket", formatCurrency(client.ticket)],
+            ["Close model", client.close_model || "—"],
+            ["Monthly ad budget", formatCurrency(client.monthly_ad_budget)],
+            ["Onboarding form", client.onboarding_form || "—"],
+            ["CRM", client.crm || "—"],
+            ["Website platform", client.website_platform || "—"],
+            ["Ad account ID", client.ad_account_id || "—"],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -286,6 +206,14 @@ export function ClientOverview({
             </div>
           ))}
         </dl>
+        {(client.links || client.notes) && (
+          <div className="space-y-2 border-t border-border px-5 py-4 text-sm">
+            {client.links && <p className="whitespace-pre-wrap break-words">{client.links}</p>}
+            {client.notes && (
+              <p className="whitespace-pre-wrap text-muted-foreground">{client.notes}</p>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
