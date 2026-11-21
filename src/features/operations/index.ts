@@ -4,6 +4,8 @@ export { TestSlotsPage } from "./pages/test-slots-page";
 export { ClientSetup, SetupChip } from "./components/client-setup";
 export { ClientTestSlots } from "./components/client-test-slots";
 export { useClientSetupChecks, useSetupSummary } from "./api/setup-queries";
+export { useUpdateAsset, type AssetPatch } from "./api/asset-mutations";
+export { AssetStatusMenu } from "./components/asset-status-menu";
 export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries";
 export { operationsKeys } from "./query-keys";
 export {
@@ -19,6 +21,7 @@ export {
 export {
   SETUP_STATUS,
   SETUP_STEPS,
+  setupStatusFill,
   setupStatusTone,
   setupStepLabel,
   setupStepShort,
