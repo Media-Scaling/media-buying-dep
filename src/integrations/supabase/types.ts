@@ -290,6 +290,7 @@ export type Database = {
           ad_account_id: string | null
           assigned_am_id: string | null
           business: string | null
+          client_partner: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           created_at: string
           crm: string | null
@@ -317,6 +318,7 @@ export type Database = {
           ad_account_id?: string | null
           assigned_am_id?: string | null
           business?: string | null
+          client_partner?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
           crm?: string | null
@@ -344,6 +346,7 @@ export type Database = {
           ad_account_id?: string | null
           assigned_am_id?: string | null
           business?: string | null
+          client_partner?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
           crm?: string | null
@@ -728,6 +731,7 @@ export type Database = {
           assets_not_approved: number | null
           assets_total: number | null
           booked_calls: number | null
+          client_partners: string[] | null
           clients: number | null
           clients_active: number | null
           clients_building: number | null
@@ -787,6 +791,7 @@ export type Database = {
           assets_sent: number | null
           assets_total: number | null
           client_id: string | null
+          client_partner: string | null
           last_asset_update: string | null
           phase: Database["public"]["Enums"]["client_phase"] | null
           stage_number: number | null
@@ -806,6 +811,7 @@ export type Database = {
           assigned_am_id: string | null
           business: string | null
           client_id: string | null
+          client_partner: string | null
           days_since_update: number | null
           is_inactive: boolean | null
           last_update: string | null
@@ -850,6 +856,7 @@ export type Database = {
       operational_group_portfolio: {
         Row: {
           client_id: string | null
+          client_partner: string | null
           group_id: string | null
           group_name: string | null
           leader_id: string | null

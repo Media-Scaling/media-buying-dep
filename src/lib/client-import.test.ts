@@ -28,8 +28,8 @@ const accountManagers = [manager, cp, otherCp];
 
 const valid = validateClientImportCsv(
   [
-    "name,business,status,offer,niche,ticket,close_model,phase,notes",
-    '"Doe, Jane",Acme,active,oss,finance,"$5,000",2 calls,go live,"A ""quoted"" note"',
+    "name,business,client_partner,status,offer,niche,ticket,close_model,phase,notes",
+    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000",2 calls,go live,"A ""quoted"" note"',
   ].join("\n"),
   { actor: manager, accountManagers, defaultAssignedAmId: cp.id },
 );
@@ -45,6 +45,7 @@ assert.equal(valid.rows[0]?.payload?.ticket, 5000);
 assert.equal(valid.rows[0]?.payload?.close_model, "2 Calls");
 assert.equal(valid.rows[0]?.payload?.phase, "Go live");
 assert.equal(valid.rows[0]?.payload?.assigned_am_id, cp.id);
+assert.equal(valid.rows[0]?.payload?.client_partner, "Andy Flores");
 assert.equal(valid.rows[0]?.payload?.notes, 'A "quoted" note');
 
 const defaults = validateClientImportCsv("name\nSolo", {
@@ -56,10 +57,19 @@ assert.equal(defaults.rows[0]?.payload?.status, "Onboarding");
 assert.equal(defaults.rows[0]?.payload?.phase, "Onboarding");
 assert.equal(defaults.rows[0]?.payload?.offer, null);
 assert.equal(defaults.rows[0]?.payload?.assigned_am_id, cp.id);
+assert.equal(defaults.rows[0]?.payload?.client_partner, null);
+
+const unowned = validateClientImportCsv("name,client_partner\nSolo,Erick Abramson", {
+  actor: manager,
+  accountManagers,
+});
+assert.equal(unowned.canImport, true);
+assert.equal(unowned.rows[0]?.payload?.assigned_am_id, null);
+assert.equal(unowned.rows[0]?.payload?.client_partner, "Erick Abramson");
 
 const multiline = validateClientImportCsv(
   [
-    "name,business,client_partner_email,notes",
+    "name,business,owner_email,notes",
     'One,A,other@example.com,"first line',
     'second line"',
     "Two,B,cp@example.com,plain note",
@@ -88,7 +98,7 @@ assert.equal(existingDuplicate.existingCount, 1);
 assert.equal(existingDuplicate.newCount, 0);
 assert.equal(existingDuplicate.rows[0]?.alreadyExists, true);
 
-const crossPortfolio = validateClientImportCsv("name,client_partner_email\nOne,other@example.com", {
+const crossPortfolio = validateClientImportCsv("name,owner_email\nOne,other@example.com", {
   actor: cp,
   accountManagers,
 });

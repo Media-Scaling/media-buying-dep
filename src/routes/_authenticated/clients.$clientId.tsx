@@ -36,7 +36,7 @@ import { phaseTone, toneClass } from "@/components/app/status-tone";
 import { ClientAssignmentHistory } from "@/components/client/client-assignment-history";
 import { ClientForm } from "@/components/client/client-form";
 import { ClientPerformance } from "@/components/client/client-performance";
-import { DELIVERY_STAGE_COUNT, amDisplayName, stageNumber } from "@/lib/am";
+import { DELIVERY_STAGE_COUNT, cpDisplayName, stageNumber } from "@/lib/am";
 import { formatDate } from "@/lib/format";
 
 type ClientSection = "summary" | "assets" | "ad-tests" | "performance" | "activity";
@@ -103,9 +103,7 @@ function ClientDetailPage() {
 
   const client = clientQuery.data;
   const clientStatus = clientStatusFor(clientStatuses, client.status_id, client.status);
-  const cpName = amDisplayName(
-    (accountManagers ?? []).find((accountManager) => accountManager.id === client.assigned_am_id),
-  );
+  const cpName = cpDisplayName(client.client_partner);
   const stage = stageNumber(client.phase);
   const assets = assetsQuery.data ?? [];
   const approved = assets.filter((asset) => asset.status === "Approved").length;

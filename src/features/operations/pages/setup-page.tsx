@@ -7,9 +7,8 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBand } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { PillSelect, Segmented } from "@/components/app/segmented";
-import { useAccountManagers } from "@/features/management/queries";
 import { useClientsData } from "@/features/portfolio/queries";
-import { amDisplayName } from "@/lib/am";
+import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
 import { useUpdateAsset } from "../api/asset-mutations";
 import { useSetupSummary } from "../api/setup-queries";
 import { AssetsGrid } from "../components/assets-grid";
@@ -21,9 +20,7 @@ type View = "all" | "attention" | "waiting" | "done";
 export function SetupPage() {
   const clientsQuery = useClientsData();
   const summaryQuery = useSetupSummary();
-  const accountManagersQuery = useAccountManagers();
   const updateAsset = useUpdateAsset();
-  const accountManagers = accountManagersQuery.data;
 
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
@@ -39,10 +36,10 @@ export function SetupPage() {
     [summaryQuery.data],
   );
 
-  const cpName = useMemo(() => {
-    const names = new Map((accountManagers ?? []).map((am) => [am.id, amDisplayName(am)]));
-    return (id: string | null) => (id ? (names.get(id) ?? "Unassigned") : "Unassigned");
-  }, [accountManagers]);
+  const cpOptions = useMemo(
+    () => clientPartnerFilterOptions(clients.map(({ client }) => client.client_partner)),
+    [clients],
+  );
 
   const allRows = useMemo(
     () => clients.map(({ client }) => ({ client, setup: byClient.get(client.id) ?? null })),
@@ -67,7 +64,7 @@ export function SetupPage() {
         ({ client }) =>
           !term || `${client.name} ${client.business ?? ""}`.toLowerCase().includes(term),
       )
-      .filter(({ client }) => !cpFilter || (client.assigned_am_id ?? "none") === cpFilter)
+      .filter(({ client }) => matchesClientPartner(client.client_partner, cpFilter))
       .filter(({ setup }) => {
         if (view === "attention") return (setup?.steps_issue ?? 0) > 0;
         if (view === "waiting") return SETUP_STEPS.some((step) => setup?.[step] === "Sent");
@@ -79,9 +76,8 @@ export function SetupPage() {
       );
   }, [allRows, search, cpFilter, view]);
 
-  const isLoading =
-    clientsQuery.isPending || summaryQuery.isPending || accountManagersQuery.isPending;
-  const isError = clientsQuery.isError || summaryQuery.isError || accountManagersQuery.isError;
+  const isLoading = clientsQuery.isPending || summaryQuery.isPending;
+  const isError = clientsQuery.isError || summaryQuery.isError;
   const totalCells = allRows.length * SETUP_STEPS.length;
 
   return (
@@ -120,10 +116,7 @@ export function SetupPage() {
           value={cpFilter}
           onChange={setCpFilter}
           allLabel="All Client Partners"
-          options={[
-            ...(accountManagers ?? []).map((am) => ({ value: am.id, label: amDisplayName(am) })),
-            { value: "none", label: "Unassigned" },
-          ]}
+          options={cpOptions}
         />
         <Segmented
           label="Show"
@@ -146,7 +139,6 @@ export function SetupPage() {
           onRetry={() => {
             void clientsQuery.refetch();
             void summaryQuery.refetch();
-            void accountManagersQuery.refetch();
           }}
           retrying={clientsQuery.isFetching || summaryQuery.isFetching}
         />
@@ -181,7 +173,6 @@ export function SetupPage() {
       ) : (
         <AssetsGrid
           rows={rows}
-          cpName={cpName}
           onChange={(clientId, asset, status) => updateAsset(clientId, asset, { status })}
         />
       )}

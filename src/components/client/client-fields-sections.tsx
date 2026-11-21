@@ -74,18 +74,21 @@ export function ClientFieldsSections({
   onChange,
   statusOptions,
   accountManagers,
-  canAssignCp,
-  cpLockedName,
-  cpLockedHint,
+  clientPartnerSuggestions,
+  canAssignOwner,
+  ownerLockedName,
+  ownerLockedHint,
 }: {
   values: ClientFieldValues;
   onChange: (key: string, value: string) => void;
   statusOptions: ClientStatusDefinition[];
   accountManagers: AccountManager[];
-  /** Managers pick the Client Partner; everyone else sees it read-only. */
-  canAssignCp: boolean;
-  cpLockedName: string;
-  cpLockedHint: string;
+  /** Existing Client Partner names, offered as suggestions in the free-text field. */
+  clientPartnerSuggestions: readonly string[];
+  /** Managers pick the internal owner (an app user); everyone else sees it read-only. */
+  canAssignOwner: boolean;
+  ownerLockedName: string;
+  ownerLockedHint: string;
 }) {
   const text = (
     key: string,
@@ -161,15 +164,38 @@ export function ClientFieldsSections({
       <Section eyebrow="01" title="Client">
         {text("name", "Client name", { required: true })}
         {text("business", "Business")}
-        {canAssignCp ? (
-          <Field id="client-assigned_am_id" label="Client Partner">
+        <Field
+          id="client-client_partner"
+          label="Client Partner"
+          hint="The CP who talks to the client. Pick a suggestion or type a new name."
+        >
+          <Input
+            id="client-client_partner"
+            list="client-partner-suggestions"
+            autoComplete="off"
+            value={values["client_partner"] ?? ""}
+            onChange={(event) => onChange("client_partner", event.target.value)}
+            className="rounded-lg bg-card"
+          />
+          <datalist id="client-partner-suggestions">
+            {clientPartnerSuggestions.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </Field>
+        {canAssignOwner ? (
+          <Field
+            id="client-assigned_am_id"
+            label="Owner"
+            hint="Internal user who can see and edit this client."
+          >
             <select
               id="client-assigned_am_id"
               value={values["assigned_am_id"] ?? ""}
               onChange={(event) => onChange("assigned_am_id", event.target.value)}
               className={controlClass}
             >
-              <option value="">Unassigned</option>
+              <option value="">No owner</option>
               {accountManagers.map((am) => (
                 <option key={am.id} value={am.id}>
                   {amDisplayName(am)}
@@ -178,10 +204,10 @@ export function ClientFieldsSections({
             </select>
           </Field>
         ) : (
-          <Field id="client-assigned_am_id" label="Client Partner" hint={cpLockedHint}>
+          <Field id="client-assigned_am_id" label="Owner" hint={ownerLockedHint}>
             <Input
               id="client-assigned_am_id"
-              value={cpLockedName}
+              value={ownerLockedName}
               disabled
               className="rounded-lg"
             />

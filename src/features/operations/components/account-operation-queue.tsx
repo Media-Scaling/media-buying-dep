@@ -178,7 +178,7 @@ export function AccountOperationQueue({
             onChange={(event) => setAmFilter(event.target.value)}
             className="h-9 rounded-md border border-input bg-background px-2 text-sm"
           >
-            <option value="">CP: all</option>
+            <option value="">Owner: all</option>
             {accountManagers.map((accountManager) => (
               <option key={accountManager.id} value={accountManager.id}>
                 {amDisplayName(accountManager)}
@@ -221,7 +221,7 @@ export function AccountOperationQueue({
               <th className="px-3 py-2 font-medium">Assets</th>
               <th className="px-3 py-2 font-medium">Last update</th>
               <th className="px-3 py-2 font-medium">Idle for</th>
-              {isManager && <th className="px-3 py-2 font-medium">Client Partner</th>}
+              {isManager && <th className="px-3 py-2 font-medium">Owner</th>}
             </tr>
           </thead>
           <tbody>

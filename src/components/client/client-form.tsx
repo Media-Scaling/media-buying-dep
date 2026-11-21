@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview } from "@/features/portfolio/queries";
+import { invalidatePortfolioOverview, useClientsData } from "@/features/portfolio/queries";
 import {
   activeClientStatuses,
   clientStatusFor,
@@ -13,7 +13,7 @@ import {
 import { clientPayloadFromForm, clientToFormValues } from "@/features/portfolio/client-fields";
 import { Button } from "@/components/ui/button";
 import { ClientFieldsSections } from "@/components/client/client-fields-sections";
-import { type Client, amDisplayName } from "@/lib/am";
+import { type Client, amDisplayName, distinctClientPartners } from "@/lib/am";
 import { formatDateTime } from "@/lib/format";
 import {
   DUPLICATE_CLIENT_MESSAGE,
@@ -35,6 +35,11 @@ export function ClientForm({ client }: { client: Client }) {
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
+  const { data: clientsData } = useClientsData();
+  const clientPartnerSuggestions = useMemo(
+    () => distinctClientPartners((clientsData ?? []).map(({ client }) => client.client_partner)),
+    [clientsData],
+  );
   const statusOptions = useMemo(() => {
     const active = activeClientStatuses(clientStatuses);
     const current = clientStatusFor(clientStatuses, client.status_id, client.status);
@@ -100,11 +105,12 @@ export function ClientForm({ client }: { client: Client }) {
         onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
         statusOptions={statusOptions}
         accountManagers={accountManagers ?? []}
-        canAssignCp={Boolean(profile?.is_manager)}
-        cpLockedName={amDisplayName(
+        clientPartnerSuggestions={clientPartnerSuggestions}
+        canAssignOwner={Boolean(profile?.is_manager)}
+        ownerLockedName={amDisplayName(
           (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null,
         )}
-        cpLockedHint="Only a manager can reassign clients."
+        ownerLockedHint="Only a manager can change the owner."
       />
 
       <div

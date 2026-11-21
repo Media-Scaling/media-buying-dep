@@ -103,12 +103,12 @@ top-level admin-client import can leak server-only code or configuration.
 
 ## 4. Domain data model
 
-The schema lives in one baseline, `drizzle/migrations/0000_baseline.sql`. The main
-relationships are:
+The schema starts from `drizzle/migrations/0000_baseline.sql`, followed by numbered forward
+migrations. The main relationships are:
 
 ```text
-profiles (role: admin | manager | account_manager = "Client Partner" | tech)
-  └─ clients.assigned_am_id
+profiles (role: admin | manager | account_manager | tech)
+  └─ clients.assigned_am_id   internal owner (optional), used for access control
        ├─ client_assets            9 rows per client, created by trigger
        ├─ ad_tests                 idea bank and tests by awareness level
        └─ performance_reports ─ performance_report_campaigns
@@ -116,6 +116,10 @@ client_statuses (catalog; behavior Active | Onboarding | Paused | Churn)
 operational_groups ─ operational_group_memberships
 activity_events ─ notifications
 ```
+
+`clients.client_partner` is the Client Partner (CP) as free text. CPs are not app users and
+never sign in; every screen that shows or filters by "Client Partner" uses this field, never
+`assigned_am_id`.
 
 `clients.phase` holds the 7 delivery stages (Onboarding, Build, Approval, Editing, Go live,
 Optimize, Scale) plus Paused. Paused and Churn statuses are inactive and stay out of every
@@ -131,7 +135,7 @@ Database views (all `security_invoker`):
 - `client_progress`: stage n of 7 and assets approved of 9;
 - `client_performance_month_to_date`: month to date per client, each day counted once;
 - `client_risk_overview`: operational signals and risk score used by the dashboard and queue;
-- `am_operation_overview`: manager-only aggregate per Client Partner;
+- `am_operation_overview`: manager-only aggregate per internal owner, with `client_partners`;
 - `operational_group_portfolio`: group-to-client mapping.
 
 Clients are identified by name + business (`clients_identity_unique`). Manual creation and

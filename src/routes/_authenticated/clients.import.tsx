@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
@@ -69,10 +69,6 @@ function ClientImportPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<ImportResult[] | null>(null);
-
-  useEffect(() => {
-    if (profile?.is_manager && !defaultAssignedAmId) setDefaultAssignedAmId(profile.id);
-  }, [defaultAssignedAmId, profile]);
 
   const existingIdentityKeys = useMemo(
     () => (identities ?? []).map((identity) => clientIdentityKey(identity.name, identity.business)),
@@ -203,14 +199,15 @@ function ClientImportPage() {
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            CSV values in client_partner_email override the default for managers.
+            The client_partner column fills the Client Partner (free text). owner_email is optional
+            and sets the internal owner, the app user who can access the client.
           </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           {profile?.is_manager ? (
             <div className="space-y-1.5">
-              <Label htmlFor="default-am">Default Account Manager</Label>
+              <Label htmlFor="default-am">Default owner (optional)</Label>
               <select
                 id="default-am"
                 value={defaultAssignedAmId}
@@ -222,24 +219,20 @@ function ClientImportPage() {
                 disabled={loadingContext || contextUnavailable}
                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               >
-                <option value="">Select an active Client Partner</option>
+                <option value="">No owner</option>
                 {(accountManagers ?? []).map((am) => (
                   <option key={am.id} value={am.id}>
                     {amDisplayName(am)}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground">
-                Used only when client_partner_email is blank.
-              </p>
+              <p className="text-xs text-muted-foreground">Used only when owner_email is blank.</p>
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Label>Assigned Account Manager</Label>
+              <Label>Owner</Label>
               <Input value={amDisplayName(profile)} disabled />
-              <p className="text-xs text-muted-foreground">
-                Imported clients are assigned to your portfolio.
-              </p>
+              <p className="text-xs text-muted-foreground">Imported clients are owned by you.</p>
             </div>
           )}
 
@@ -263,8 +256,8 @@ function ClientImportPage() {
         <Alert variant="destructive">
           <AlertTitle>Import context unavailable</AlertTitle>
           <AlertDescription>
-            We could not load your permissions, Account Managers, or existing client IDs. Refresh
-            the page before selecting a CSV.
+            We could not load your permissions, team members, or existing client IDs. Refresh the
+            page before selecting a CSV.
           </AlertDescription>
         </Alert>
       )}
@@ -350,6 +343,7 @@ function Preview({
               <th className="px-3 py-2 font-medium">Business</th>
               <th className="px-3 py-2 font-medium">Status</th>
               <th className="px-3 py-2 font-medium">Client Partner</th>
+              <th className="px-3 py-2 font-medium">Owner</th>
               <th className="px-3 py-2 font-medium">Validation</th>
             </tr>
           </thead>
@@ -367,9 +361,12 @@ function Preview({
                     {payload?.status || row.raw.status || "Onboarding"}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">
+                    {payload?.client_partner || row.raw.client_partner || "—"}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">
                     {payload?.assigned_am_id
                       ? (amNames.get(payload.assigned_am_id) ?? "Unknown")
-                      : row.raw.client_partner_email || "—"}
+                      : row.raw.owner_email || "—"}
                   </td>
                   <td className="max-w-[420px] px-3 py-2">
                     {row.issues.length ? (

@@ -7,7 +7,7 @@ import { EmptyState, Legend } from "@/components/app/empty-state";
 import { PageBand, SectionTitle } from "@/components/app/page-band";
 import { AssetBar, StageBar } from "@/components/app/progress-bars";
 import { phaseTone, toneClass, toneFill } from "@/components/app/status-tone";
-import { CLIENT_PHASES, DELIVERY_STAGE_COUNT, type ClientRiskRow } from "@/lib/am";
+import { CLIENT_PHASES, DELIVERY_STAGE_COUNT, cpDisplayName, type ClientRiskRow } from "@/lib/am";
 import { cn } from "@/lib/utils";
 import {
   inPipeline,
@@ -31,17 +31,11 @@ export type OverviewScreenProps = {
   rows: ClientRiskRow[];
   /** Client ids whose "VSL recorded" asset is approved. */
   vslRecordedIds: ReadonlySet<string>;
-  cpName: (id: string | null) => string;
   canAddClient: boolean;
 };
 
 /** The dashboard Logan asked for: every ads client's progress at a glance. */
-export function OverviewScreen({
-  rows,
-  vslRecordedIds,
-  cpName,
-  canAddClient,
-}: OverviewScreenProps) {
+export function OverviewScreen({ rows, vslRecordedIds, canAddClient }: OverviewScreenProps) {
   const pipeline = useMemo(() => inPipeline(rows), [rows]);
   const distribution = useMemo(() => stageDistribution(pipeline), [pipeline]);
   const attention = useMemo(() => needsAttention(pipeline), [pipeline]);
@@ -216,7 +210,7 @@ export function OverviewScreen({
                               {row.business || row.name}
                             </span>
                             <span className="truncate text-xs text-muted-foreground">
-                              {row.business ? row.name : ""} · {cpName(row.assigned_am_id)}
+                              {row.business ? row.name : ""} · {cpDisplayName(row.client_partner)}
                             </span>
                           </span>
                           <span className="mt-1 flex flex-wrap gap-1.5">
@@ -286,11 +280,11 @@ export function OverviewScreen({
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {row.business ? row.name : "No business set"}
-                          <span className="md:hidden"> · {cpName(row.assigned_am_id)}</span>
+                          <span className="md:hidden"> · {cpDisplayName(row.client_partner)}</span>
                         </span>
                       </span>
                       <span className="hidden truncate text-[13px] text-muted-foreground md:block">
-                        {cpName(row.assigned_am_id)}
+                        {cpDisplayName(row.client_partner)}
                       </span>
                       <span className="col-span-2 md:col-span-1">
                         <Chip tone={toneClass[phaseTone[column]]}>{column}</Chip>

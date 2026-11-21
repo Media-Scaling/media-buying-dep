@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAccountManagers } from "@/features/management/queries";
+import { useEffect, useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClientsData } from "@/features/portfolio/queries";
 import {
@@ -37,7 +36,9 @@ import {
   CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
-  amDisplayName,
+  clientPartnerFilterOptions,
+  cpDisplayName,
+  matchesClientPartner,
   formatDate,
   isInactiveStatus,
   pct,
@@ -108,7 +109,6 @@ function persistVisibleColumns(columns: OptionalColumn[] | null) {
 function ClientsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useClientsData();
-  const { data: accountManagers } = useAccountManagers();
   const { data: clientStatuses } = useClientStatuses();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -144,15 +144,9 @@ function ClientsPage() {
     setVisibleColumns(DEFAULT_CLIENT_COLUMNS);
   }
 
-  const amMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const am of accountManagers ?? []) map.set(am.id, amDisplayName(am));
-    return map;
-  }, [accountManagers]);
-
-  const amName = useCallback(
-    (id: string | null) => (id ? (amMap.get(id) ?? "Unassigned") : "Unassigned"),
-    [amMap],
+  const cpOptions = useMemo(
+    () => clientPartnerFilterOptions((data ?? []).map(({ client }) => client.client_partner)),
+    [data],
   );
 
   function toggleSort(key: SortKey) {
@@ -170,7 +164,7 @@ function ClientsPage() {
       if (priority && client.offer !== priority) return false;
       if (productFilter && client.niche !== productFilter) return false;
       if (phase && progress.phase !== phase) return false;
-      if (amFilter && (client.assigned_am_id ?? "") !== amFilter) return false;
+      if (!matchesClientPartner(client.client_partner, amFilter)) return false;
       if (
         search &&
         !`${client.name} ${client.business ?? ""} ${client.niche ?? ""} ${clientStatus?.name ?? client.status}`
@@ -187,7 +181,10 @@ function ClientsPage() {
           return dir * a.client.name.localeCompare(b.client.name);
         case "am":
           return (
-            dir * amName(a.client.assigned_am_id).localeCompare(amName(b.client.assigned_am_id))
+            dir *
+            cpDisplayName(a.client.client_partner).localeCompare(
+              cpDisplayName(b.client.client_partner),
+            )
           );
         case "priority":
           return dir * (a.client.offer ?? "").localeCompare(b.client.offer ?? "");
@@ -228,7 +225,6 @@ function ClientsPage() {
     search,
     sortKey,
     sortDir,
-    amName,
     clientStatuses,
   ]);
 
@@ -384,10 +380,7 @@ function ClientsPage() {
           value={amFilter}
           onChange={setAmFilter}
           allLabel="All Client Partners"
-          options={(accountManagers ?? []).map((am) => ({
-            value: am.id,
-            label: amDisplayName(am),
-          }))}
+          options={cpOptions}
         />
         <PillSelect
           label="Stage"
@@ -655,7 +648,7 @@ function ClientsPage() {
                   </td>
                   {visibleColumnSet.has("am") && (
                     <td className="px-3 py-3 text-muted-foreground">
-                      {amName(client.assigned_am_id)}
+                      {cpDisplayName(client.client_partner)}
                     </td>
                   )}
                   {visibleColumnSet.has("priority") && (

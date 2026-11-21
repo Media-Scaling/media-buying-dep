@@ -21,6 +21,7 @@ function row(patch: Partial<ClientRiskRow> = {}): ClientRiskRow {
     status: "Active",
     status_id: null,
     assigned_am_id: null,
+    client_partner: null,
     offer: "OSS",
     niche: "Finance",
     phase: "Build",

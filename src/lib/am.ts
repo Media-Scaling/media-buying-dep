@@ -65,7 +65,41 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   tech: "Tech",
 };
 
-/** Display name of a Client Partner (account manager). */
+/** Display name of a Client Partner (free text on the client; CPs are not app users). */
+export function cpDisplayName(clientPartner: string | null | undefined) {
+  return clientPartner?.trim() || "Unassigned";
+}
+
+/** Distinct Client Partner names, trimmed, case-insensitively unique and sorted. */
+export function distinctClientPartners(values: Iterable<string | null | undefined>) {
+  const byKey = new Map<string, string>();
+  for (const value of values) {
+    const name = value?.trim();
+    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Value of the "Unassigned" option in Client Partner filters. */
+export const CP_FILTER_NONE = "__none__";
+
+/** Client Partner filter: "" = all, CP_FILTER_NONE = blank CP, otherwise a name (case-insensitive). */
+export function matchesClientPartner(clientPartner: string | null | undefined, filter: string) {
+  if (!filter) return true;
+  const name = clientPartner?.trim().toLowerCase() ?? "";
+  if (filter === CP_FILTER_NONE) return name === "";
+  return name === filter.trim().toLowerCase();
+}
+
+/** Options for a Client Partner PillSelect, built from the values in the data. */
+export function clientPartnerFilterOptions(values: Iterable<string | null | undefined>) {
+  return [
+    ...distinctClientPartners(values).map((name) => ({ value: name, label: name })),
+    { value: CP_FILTER_NONE, label: "Unassigned" },
+  ];
+}
+
+/** Display name of an app user (internal owner of a client). */
 export function amDisplayName(am: Pick<AccountManager, "full_name" | "email"> | null | undefined) {
   if (!am) return "Unassigned";
   return am.full_name || am.email || "Unassigned";
@@ -85,9 +119,12 @@ export type Progress = {
   assets_sent: number;
   assets_not_approved: number;
   last_asset_update: string | null;
+  client_partner: string | null;
 };
 
-export function emptyProgress(client: Pick<Client, "id" | "phase">): Progress {
+export function emptyProgress(
+  client: Pick<Client, "id" | "phase"> & Partial<Pick<Client, "client_partner">>,
+): Progress {
   return {
     client_id: client.id,
     phase: client.phase,
@@ -99,6 +136,7 @@ export function emptyProgress(client: Pick<Client, "id" | "phase">): Progress {
     assets_sent: 0,
     assets_not_approved: 0,
     last_asset_update: null,
+    client_partner: client.client_partner ?? null,
   };
 }
 
@@ -182,6 +220,8 @@ export type AmOperationRow = {
   spend: number;
   leads: number;
   booked_calls: number;
+  /** Distinct Client Partner names in this owner's portfolio. */
+  client_partners: string[];
 };
 
 export type ClientRiskRow = {
@@ -191,6 +231,7 @@ export type ClientRiskRow = {
   status: ClientStatus;
   status_id: string | null;
   assigned_am_id: string | null;
+  client_partner: string | null;
   offer: ClientOffer | null;
   niche: ClientNiche | null;
   phase: ClientPhase;

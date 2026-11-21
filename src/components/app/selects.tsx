@@ -66,7 +66,7 @@ export function LabeledSelect({
 }
 
 /**
- * Client Partner (account manager) picker. Empty value means unassigned.
+ * Internal owner picker (an app user, not the Client Partner). Empty value means no owner.
  */
 export function AmSelect({
   value,
@@ -79,9 +79,9 @@ export function AmSelect({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label>Client Partner</Label>
+      <Label>Owner</Label>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
-        <option value="">Unassigned</option>
+        <option value="">No owner</option>
         {accountManagers.map((am) => (
           <option key={am.id} value={am.id}>
             {amDisplayName(am)}

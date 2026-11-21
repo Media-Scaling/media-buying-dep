@@ -12,6 +12,7 @@ import {
 export const CLIENT_TEXT_FIELDS = [
   ["name", "Client name"],
   ["business", "Business"],
+  ["client_partner", "Client Partner"],
   ["crm", "CRM"],
   ["website_platform", "Website platform"],
   ["ad_account_id", "Ad account ID"],

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Chip } from "@/components/app/chip";
 import { Legend } from "@/components/app/empty-state";
 import { phaseTone, toneClass } from "@/components/app/status-tone";
-import type { Client } from "@/lib/am";
+import { cpDisplayName, type Client } from "@/lib/am";
 import { cn } from "@/lib/utils";
 import { AssetStatusMenu } from "./asset-status-menu";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../model/setup";
 
 export type AssetsGridRow = {
-  client: Pick<Client, "id" | "name" | "business" | "assigned_am_id" | "phase" | "status">;
+  client: Pick<Client, "id" | "name" | "business" | "client_partner" | "phase" | "status">;
   setup: SetupSummaryRow | null;
 };
 
@@ -27,12 +27,10 @@ export type AssetsGridRow = {
  */
 export function AssetsGrid({
   rows,
-  cpName,
   onChange,
   readOnly = false,
 }: {
   rows: AssetsGridRow[];
-  cpName: (id: string | null) => string;
   onChange: (clientId: string, asset: SetupStep, status: SetupStatus) => Promise<unknown>;
   readOnly?: boolean;
 }) {
@@ -86,7 +84,7 @@ export function AssetsGrid({
                       <span className="truncate">
                         {client.business ? client.name : ""}
                         {client.business ? " · " : ""}
-                        {cpName(client.assigned_am_id)}
+                        {cpDisplayName(client.client_partner)}
                       </span>
                       {paused && <Chip tone={toneClass[phaseTone.Paused]}>Paused</Chip>}
                     </span>

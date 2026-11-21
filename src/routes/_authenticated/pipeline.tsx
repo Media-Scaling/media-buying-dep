@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Columns3 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useAccountManagers } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClientRiskOverview } from "@/features/portfolio/queries";
 import { inPipeline, isAdsLive, isPausedClient } from "@/features/portfolio/overview-model";
@@ -12,7 +11,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBand } from "@/components/app/page-band";
 import { PillSelect, Segmented } from "@/components/app/segmented";
 import { QueryFeedback } from "@/components/app/query-feedback";
-import { CLIENT_OFFERS, amDisplayName } from "@/lib/am";
+import { CLIENT_OFFERS, clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
   head: () => ({
@@ -32,21 +31,19 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 
 function PipelinePage() {
   const riskQuery = useClientRiskOverview();
-  const { data: accountManagers } = useAccountManagers();
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
   const [offer, setOffer] = useState("");
 
-  const cpName = useMemo(() => {
-    const names = new Map((accountManagers ?? []).map((am) => [am.id, amDisplayName(am)]));
-    return (id: string | null) => (id ? (names.get(id) ?? "Unassigned") : "Unassigned");
-  }, [accountManagers]);
-
   const pipeline = useMemo(() => inPipeline(riskQuery.data ?? []), [riskQuery.data]);
+  const cpOptions = useMemo(
+    () => clientPartnerFilterOptions(pipeline.map((row) => row.client_partner)),
+    [pipeline],
+  );
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return pipeline.filter((row) => {
-      if (cpFilter && (row.assigned_am_id ?? "none") !== cpFilter) return false;
+      if (!matchesClientPartner(row.client_partner, cpFilter)) return false;
       if (offer && row.offer !== offer) return false;
       if (term && !`${row.name} ${row.business ?? ""}`.toLowerCase().includes(term)) return false;
       return true;
@@ -85,10 +82,7 @@ function PipelinePage() {
           value={cpFilter}
           onChange={setCpFilter}
           allLabel="All Client Partners"
-          options={[
-            ...(accountManagers ?? []).map((am) => ({ value: am.id, label: amDisplayName(am) })),
-            { value: "none", label: "Unassigned" },
-          ]}
+          options={cpOptions}
         />
         <Segmented
           label="Offer"
@@ -138,7 +132,7 @@ function PipelinePage() {
           />
         </section>
       ) : (
-        <PipelineBoard rows={rows} cpName={cpName} />
+        <PipelineBoard rows={rows} />
       )}
     </div>
   );

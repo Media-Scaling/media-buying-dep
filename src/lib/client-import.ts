@@ -13,7 +13,8 @@ import { clientIdentityKey } from "@/lib/client-identity";
 export const CLIENT_IMPORT_HEADERS = [
   "name",
   "business",
-  "client_partner_email",
+  "client_partner",
+  "owner_email",
   "offer",
   "niche",
   "status",
@@ -40,6 +41,7 @@ export type ClientImportPayload = Pick<
   | "name"
   | "business"
   | "assigned_am_id"
+  | "client_partner"
   | "offer"
   | "niche"
   | "status"
@@ -241,12 +243,13 @@ function validateRow(
 
   const business = nullableText(raw.business);
   const alreadyExists = Boolean(name && knownKeys.has(clientIdentityKey(name, business)));
-  const assignedAmId = resolveAssignedAm(raw.client_partner_email, record.line, context, issues);
+  const assignedAmId = resolveOwner(raw.owner_email, record.line, context, issues);
 
   const payload: ClientImportPayload = {
     name,
     business,
     assigned_am_id: assignedAmId,
+    client_partner: nullableText(raw.client_partner),
     offer: parseOptionalEnum(raw.offer, CLIENT_OFFERS, "offer", record.line, issues),
     niche: parseOptionalEnum(raw.niche, CLIENT_NICHES, "niche", record.line, issues),
     status: parseEnum(raw.status, CLIENT_STATUS, "Onboarding", "status", record.line, issues),
@@ -285,7 +288,12 @@ function validateRow(
   };
 }
 
-function resolveAssignedAm(
+/**
+ * Internal owner (an app user, used for access). Not the Client Partner, which
+ * is free text. A non-manager always owns what they import; a manager may set
+ * owner_email per row, rely on the default owner, or leave the client unowned.
+ */
+function resolveOwner(
   value: string,
   rowNumber: number,
   context: ClientImportContext,
@@ -298,8 +306,8 @@ function resolveAssignedAm(
       addRowIssue(
         issues,
         rowNumber,
-        "client_partner_email",
-        "Client Partners can import clients only into their own portfolio.",
+        "owner_email",
+        "You can import clients only into your own portfolio.",
       );
     }
     return context.actor.id;
@@ -314,26 +322,22 @@ function resolveAssignedAm(
       addRowIssue(
         issues,
         rowNumber,
-        "client_partner_email",
+        "owner_email",
         matches.length
           ? `More than one active user has the email ${requestedEmail}.`
-          : `No active Client Partner was found for ${requestedEmail}.`,
+          : `No active user was found for ${requestedEmail}.`,
       );
       return null;
     }
     return matches[0]?.id ?? null;
   }
 
+  if (!context.defaultAssignedAmId) return null;
   const defaultManager = activeManagers.find(
     (manager) => manager.id === context.defaultAssignedAmId,
   );
   if (!defaultManager) {
-    addRowIssue(
-      issues,
-      rowNumber,
-      "client_partner_email",
-      "Set an active default Client Partner or fill client_partner_email.",
-    );
+    addRowIssue(issues, rowNumber, "owner_email", "The default owner is no longer active.");
     return null;
   }
   return defaultManager.id;

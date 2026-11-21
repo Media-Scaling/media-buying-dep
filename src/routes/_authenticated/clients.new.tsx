@@ -1,19 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { invalidatePortfolioOverview } from "@/features/portfolio/queries";
+import { invalidatePortfolioOverview, useClientsData } from "@/features/portfolio/queries";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
 import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
 import { operationsKeys } from "@/features/operations";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-band";
 import { ClientFieldsSections } from "@/components/client/client-fields-sections";
-import { amDisplayName } from "@/lib/am";
+import { amDisplayName, distinctClientPartners } from "@/lib/am";
 import {
   DUPLICATE_CLIENT_MESSAGE,
   clientIdentityError,
@@ -42,12 +42,17 @@ function NewClientPage() {
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
+  const { data: clientsData } = useClientsData();
+  const clientPartnerSuggestions = useMemo(
+    () => distinctClientPartners((clientsData ?? []).map(({ client }) => client.client_partner)),
+    [clientsData],
+  );
   const [values, setValues] = useState<Record<string, string>>({ phase: "Onboarding" });
   const [defaultedCp, setDefaultedCp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // The Media Buying team usually picks the CP; a CP creating a client owns it.
+  // A manager picks the internal owner; anyone else creating a client owns it.
   useEffect(() => {
     if (defaultedCp || !profile) return;
     if (!profile.is_manager) setValues((v) => ({ ...v, assigned_am_id: profile.id }));
@@ -138,9 +143,10 @@ function NewClientPage() {
           onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
           statusOptions={activeClientStatuses(clientStatuses)}
           accountManagers={accountManagers ?? []}
-          canAssignCp={Boolean(profile?.is_manager)}
-          cpLockedName={amDisplayName(profile)}
-          cpLockedHint="New clients are assigned to you."
+          clientPartnerSuggestions={clientPartnerSuggestions}
+          canAssignOwner={Boolean(profile?.is_manager)}
+          ownerLockedName={amDisplayName(profile)}
+          ownerLockedHint="New clients you create are owned by you."
         />
         <div className="flex flex-wrap items-center gap-3 border-t border-border bg-sunk px-[18px] py-3 sm:px-5">
           {error ? (
