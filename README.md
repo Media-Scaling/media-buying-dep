@@ -37,5 +37,7 @@ npm run lint:files -- path/to/file.ts path/to/file.tsx
 
 - [Development guide](docs/DEVELOPMENT_GUIDE.md)
 - [Client CSV import contract](docs/CLIENT_IMPORT_SCHEMA.md)
+- [Data model and canonical rules](docs/DATA_MODEL.md)
+- [Data audit (Phase A)](docs/DATA_AUDIT.md)
 
 Use forward-only migrations and never rewrite published Git history.

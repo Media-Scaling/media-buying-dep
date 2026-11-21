@@ -130,13 +130,17 @@ calls; CTR, CPC, CPL and cost per booked call are generated columns.
 deletion of a user or client. It is immutable to authenticated application users and is
 written by controlled triggers.
 
-Database views (all `security_invoker`):
+Database views (all `security_invoker`). Every client indicator is defined once, in
+`client_overview`; see [DATA_MODEL.md](DATA_MODEL.md) for each rule:
 
-- `client_progress`: stage n of 7 and assets approved of 9;
+- `client_overview`: the canonical per-client read model (stage, assets, VSL recorded,
+  paused/inactive, ads live, stalled, needs attention, risk score, month to date);
+- `portfolio_performance_month_to_date`: portfolio totals and blended metrics over active clients;
 - `client_performance_month_to_date`: month to date per client, each day counted once;
-- `client_risk_overview`: operational signals and risk score used by the dashboard and queue;
 - `am_operation_overview`: manager-only aggregate per internal owner, with `client_partners`;
-- `operational_group_portfolio`: group-to-client mapping.
+- `operational_group_portfolio`: group-to-client mapping;
+- `client_progress`, `client_risk_overview`: deprecated projections of `client_overview`,
+  dropped by migration `0004`.
 
 Clients are identified by name + business (`clients_identity_unique`). Manual creation and
 CSV import both rely on that database constraint.
@@ -173,7 +177,10 @@ but every protected read or mutation still needs database or server authorizatio
 ### Queries and cache keys
 
 - Put reusable reads in the matching `features/<domain>/queries.ts` file.
-- Define cache keys in that domain's `query-keys.ts`.
+- Define cache keys in that domain's `query-keys.ts`; they are gathered in the single
+  factory `src/features/query-keys.ts`.
+- Read client indicators from `client_overview` (`useClientOverview`, `useClientsData`,
+  `useClientOverviewRow`); never recompute a rule in TypeScript.
 - Keep keys hierarchical so a mutation can invalidate a record, list or domain aggregate
   deliberately.
 - Do not add unrelated queries to a central utility file.
@@ -184,7 +191,8 @@ but every protected read or mutation still needs database or server authorizatio
 - Use `runWrite` for ordinary writes that only need consistent toast/error handling.
 - Translate known database errors into specific user messages; preserve unexpected
   Supabase messages for diagnosis.
-- Invalidate every affected React Query key, including aggregate views.
+- After every successful write call `invalidateAfterWrite(queryClient, source)` from
+  `src/features/data-sync.ts`; add a new screen's cache root to `INVALIDATION_MAP`.
 - Use an RPC or server function when a write must be transactional, privileged or shared
   by multiple entry points.
 
