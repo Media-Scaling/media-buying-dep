@@ -755,6 +755,95 @@ export type Database = {
           },
         ]
       }
+      client_overview: {
+        Row: {
+          ad_account_id: string | null
+          ad_tests_live: number | null
+          ad_tests_total: number | null
+          ad_tests_winners: number | null
+          ads_live: boolean | null
+          assets_done: number | null
+          assets_in_progress: number | null
+          assets_not_approved: number | null
+          assets_not_started: number | null
+          assets_pct: number | null
+          assets_sent: number | null
+          assets_total: number | null
+          assigned_am_id: string | null
+          attention_reasons: string[] | null
+          business: string | null
+          client_id: string | null
+          client_partner: string | null
+          close_model: Database["public"]["Enums"]["close_model"] | null
+          created_at: string | null
+          crm: string | null
+          days_since_update: number | null
+          in_pipeline: boolean | null
+          is_building: boolean | null
+          is_churned: boolean | null
+          is_inactive: boolean | null
+          is_paused: boolean | null
+          is_stalled: boolean | null
+          last_asset_update: string | null
+          last_update: string | null
+          links: string | null
+          missing_from_client: string | null
+          monthly_ad_budget: number | null
+          mtd_booked_calls: number | null
+          mtd_clicks: number | null
+          mtd_cost_per_booked_call: number | null
+          mtd_covered_days: number | null
+          mtd_covered_from: string | null
+          mtd_covered_to: string | null
+          mtd_cpc: number | null
+          mtd_cpl: number | null
+          mtd_ctr: number | null
+          mtd_impressions: number | null
+          mtd_leads: number | null
+          mtd_report_count: number | null
+          mtd_spend: number | null
+          name: string | null
+          needs_attention: boolean | null
+          next_step: string | null
+          niche: Database["public"]["Enums"]["client_niche"] | null
+          notes: string | null
+          offer: Database["public"]["Enums"]["client_offer"] | null
+          onboarding_form:
+            | Database["public"]["Enums"]["onboarding_form_status"]
+            | null
+          phase: Database["public"]["Enums"]["client_phase"] | null
+          pipeline_column: Database["public"]["Enums"]["client_phase"] | null
+          risk_score: number | null
+          stage_number: number | null
+          stage_pct: number | null
+          stage_total: number | null
+          status_behavior: Database["public"]["Enums"]["client_status"] | null
+          status_color: string | null
+          status_id: string | null
+          status_key: string | null
+          status_name: string | null
+          ticket: number | null
+          updated_at: string | null
+          vsl_recorded: boolean | null
+          website_platform: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_assigned_am_id_fkey"
+            columns: ["assigned_am_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_status_id_fkey"
+            columns: ["status_id"]
+            isOneToOne: false
+            referencedRelation: "client_statuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_performance_month_to_date: {
         Row: {
           booked_calls: number | null
@@ -893,6 +982,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      portfolio_performance_month_to_date: {
+        Row: {
+          active_clients: number | null
+          booked_calls: number | null
+          clicks: number | null
+          clients_with_data: number | null
+          cost_per_booked_call: number | null
+          cpc: number | null
+          cpl: number | null
+          ctr: number | null
+          impressions: number | null
+          leads: number | null
+          spend: number | null
+          window_end: string | null
+          window_start: string | null
+        }
+        Relationships: []
       }
     }
     Functions: {
