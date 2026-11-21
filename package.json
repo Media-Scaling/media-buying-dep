@@ -16,6 +16,7 @@
     "test:auth-password": "node --experimental-strip-types src/lib/auth-password.test.ts",
     "test:team-access": "node --experimental-strip-types src/lib/team-access.test.ts",
     "test:navigation": "node --experimental-strip-types src/components/app/app-navigation-config.test.ts",
+    "test:overview": "node --experimental-strip-types src/features/portfolio/overview-model.test.ts",
     "test:auth-access": "node --experimental-strip-types src/lib/auth-access.test.ts",
     "test:access-control": "node --experimental-strip-types src/features/management/access-control.test.ts",
     "test:numeric-input": "node --experimental-strip-types src/lib/numeric-input.test.ts",
