@@ -63,12 +63,24 @@ are documented in `src/routes/README.md`.
 
 ### Current navigation modules
 
-| Module      | Current pages                               | Primary feature boundary                    |
-| ----------- | ------------------------------------------- | ------------------------------------------- |
-| Workspace   | Dashboard, Action queue, Clients            | `features/portfolio`, `features/operations` |
-| Delivery    | Assets (`/setup`), Ad tests (`/test-slots`) | `features/operations`                       |
-| Performance | Reports, Team performance                   | `features/media-buying`                     |
-| Settings    | Team, Client statuses                       | `features/management`                       |
+| Module       | Current pages                                                 | Primary feature boundary                       |
+| ------------ | ------------------------------------------------------------- | ---------------------------------------------- |
+| Workspace    | Overview (`/dashboard`), Pipeline, Clients, Assets (`/setup`) | `features/portfolio`, `features/operations`    |
+| Media buying | Ad tests (`/test-slots`), Reports                             | `features/operations`, `features/media-buying` |
+| Settings     | Team & access, Client statuses, Import (`/clients/import`)    | `features/management`, `features/portfolio`    |
+
+The action queue (`/operation`) and team performance routes still exist but are not listed in
+the navigation.
+
+### Design system
+
+`src/styles.css` holds the Media Scaling tokens (light and dark), Montserrat + JetBrains Mono
+and the status colors: green = approved/live, blue = sent/in progress, amber = waiting or
+attention, violet = being built, grey = not started/paused. Use the shared pieces in
+`components/app` (`PageBand`, `PageHeader`, `Segmented`, `PillSelect`, `StageBar`,
+`AssetBar`, `EmptyState`, `Legend`, `status-tone.ts`) and the `cta` button variant for main
+actions instead of per-screen colors. The theme (light, dark, system) is applied by the inline
+script from `components/app/theme-script.ts`.
 
 ## 3. Supabase clients and trust boundaries
 

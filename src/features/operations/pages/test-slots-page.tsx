@@ -12,6 +12,7 @@ import {
   adTestIsBacklog,
   adTestStatusTone,
 } from "../model/test-slot";
+import { PageHeader } from "@/components/app/page-band";
 
 /** Ad tests / idea bank across every visible client. Functional baseline. */
 export function TestSlotsPage() {
@@ -38,12 +39,11 @@ export function TestSlotsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Ad tests</h1>
-        <p className="text-sm text-muted-foreground">
-          Idea bank and ad tests for every client. Add and edit them on the client's Ad tests tab.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Media buying"
+        title="Ad tests"
+        description="Idea bank and ad tests for every client, by awareness level. Add and edit them on the client's Ad tests tab."
+      />
 
       {(testsQuery.isPending || testsQuery.isError) && (
         <QueryFeedback
@@ -99,9 +99,9 @@ export function TestSlotsPage() {
             </select>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-sm">
-              <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="border-b border-border text-left">
                 <tr>
                   <th className="px-3 py-2 font-medium">Client</th>
                   <th className="px-3 py-2 font-medium">Hook / angle</th>

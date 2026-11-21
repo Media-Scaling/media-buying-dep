@@ -32,6 +32,7 @@ import { Chip } from "@/components/app/chip";
 import { SummaryCard } from "@/components/app/summary-card";
 import { AccountManager, amDisplayName, formatDate, type UserRole } from "@/lib/am";
 import type { TeamAccessStatus } from "@/lib/team-access";
+import { PageHeader } from "@/components/app/page-band";
 
 export const Route = createFileRoute("/_authenticated/team")({
   head: () => ({
@@ -39,10 +40,11 @@ export const Route = createFileRoute("/_authenticated/team")({
       { title: "Team | Media Buying Hub" },
       {
         name: "description",
-        content: "Manage account managers: invite, deactivate and hand over portfolios.",
+        content:
+          "Manage the team and Client Partners: invite, deactivate and hand over portfolios.",
       },
       { property: "og:title", content: "Team | Media Buying Hub" },
-      { property: "og:description", content: "Account manager administration." },
+      { property: "og:description", content: "Team and access administration." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("team.manage"),
@@ -173,17 +175,20 @@ function TeamPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Team</h1>
-          <p className="text-sm text-muted-foreground">
-            Account managers, their portfolio size and who can sign in.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setShowInvite((s) => !s)}>
-          {showInvite ? "Cancel" : "Invite account manager"}
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Team & access"
+        description="The Media Buying team and Client Partners: roles, portfolio size and who can sign in."
+        actions={
+          <Button
+            size="sm"
+            variant={showInvite ? "outline" : "cta"}
+            onClick={() => setShowInvite((s) => !s)}
+          >
+            {showInvite ? "Cancel" : "Invite teammate"}
+          </Button>
+        }
+      />
 
       {showInvite && (
         <InviteForm
@@ -232,13 +237,13 @@ function TeamPage() {
         <SummaryCard
           label="Unassigned clients"
           value={String((amRows ?? []).find((r) => !r.am_id)?.clients ?? 0)}
-          hint="no AM responsible"
+          hint="no Client Partner"
         />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left">
             <tr>
               <th className="px-3 py-2 font-medium">Name</th>
               <th className="px-3 py-2 font-medium">Email</th>
@@ -324,7 +329,7 @@ function TeamPage() {
                               disabled={changingRoleId === m.id}
                               className="h-7 rounded-md border border-input bg-background px-2 text-xs"
                             >
-                              <option value="account_manager">Account manager</option>
+                              <option value="account_manager">Client Partner</option>
                               <option value="tech" disabled={memberClientCount > 0}>
                                 Tech{memberClientCount > 0 ? " — reassign clients first" : ""}
                               </option>
@@ -414,14 +419,14 @@ function RoleChip({ role }: { role: AccountManager["role"] }) {
   if (role === "tech") {
     return <Chip tone="bg-warning-soft text-warning">Tech</Chip>;
   }
-  return <Chip>Account manager</Chip>;
+  return <Chip>Client Partner</Chip>;
 }
 
 function roleLabel(role: UserRole) {
   if (role === "admin") return "Administrator";
   if (role === "manager") return "Manager";
   if (role === "tech") return "Tech";
-  return "Account manager";
+  return "Client Partner";
 }
 
 function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
@@ -445,7 +450,7 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border border-border bg-card p-4">
+    <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="invite-name">Full name</Label>
@@ -462,7 +467,7 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Every invited user starts as an account manager. Another manager can promote them later.
+        Every invited user starts as a Client Partner. Another manager can promote them later.
       </p>
       <Button type="submit" size="sm" disabled={saving}>
         {saving ? "Sending..." : "Send invite"}
@@ -555,7 +560,7 @@ function OffboardForm({
           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Future restore
           </p>
-          <p className="mt-1 text-sm font-medium">Returns as account manager</p>
+          <p className="mt-1 text-sm font-medium">Returns as Client Partner</p>
         </div>
       </div>
       {groupImpactUnavailable && (

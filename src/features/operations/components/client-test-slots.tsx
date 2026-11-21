@@ -80,16 +80,14 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Ad tests
-        </h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.015em]">Ad tests</h2>
         <span className="text-xs text-muted-foreground">
           {tests.filter((test) => test.status === "Live").length} live ·{" "}
           {tests.filter((test) => test.status === "Winner").length} winners · {tests.length} total
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
         <Input
           value={hook}
           onChange={(event) => setHook(event.target.value)}
@@ -127,7 +125,7 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
         </Button>
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-xl border border-border bg-card">
         {(testsQuery.isPending || testsQuery.isError) && (
           <div className="p-3">
             <QueryFeedback

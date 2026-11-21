@@ -98,7 +98,7 @@ function NotificationsPage() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading...</p>}
         {!isLoading && !error && notifications?.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">

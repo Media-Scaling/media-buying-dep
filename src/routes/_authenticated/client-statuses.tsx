@@ -32,6 +32,7 @@ import { requireCapabilityAccess } from "@/features/management/authorization";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import type { ClientStatus } from "@/lib/am";
+import { PageHeader } from "@/components/app/page-band";
 
 export const Route = createFileRoute("/_authenticated/client-statuses")({
   head: () => ({
@@ -138,18 +139,17 @@ function ClientStatusesPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Client statuses</h1>
-          <p className="text-sm text-muted-foreground">
-            Control the names, order and visual states used throughout the client portfolio.
-          </p>
-        </div>
-        <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          Add status
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Client statuses"
+        description="Control the names, order and colors of client statuses across the hub."
+        actions={
+          <Button type="button" size="sm" variant="cta" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" />
+            Add status
+          </Button>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <SummaryCard label="Active statuses" value={String(activeCount)} />

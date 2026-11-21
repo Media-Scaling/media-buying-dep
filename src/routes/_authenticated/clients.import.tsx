@@ -186,11 +186,11 @@ function ClientImportPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link to="/clients" className="text-xs text-muted-foreground hover:underline">
-            ← Back to clients
-          </Link>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">Import clients</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="eyebrow">Settings</p>
+          <h1 className="mt-1.5 text-[26px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[30px]">
+            Import clients
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Download the template, upload a completed CSV, and review every row before importing.
           </p>
         </div>
@@ -199,7 +199,7 @@ function ClientImportPage() {
         </Button>
       </div>
 
-      <section className="space-y-4 rounded-lg border border-border bg-card p-5">
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -341,9 +341,9 @@ function Preview({
         </Alert>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[850px] text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left">
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Client</th>
@@ -398,7 +398,7 @@ function Preview({
 
       {results && <ImportReport results={results} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
         <p className="text-sm text-muted-foreground">
           {results
             ? "This file has been processed. Select it again to start a new import."
@@ -433,9 +433,9 @@ function ImportReport({ results }: { results: ImportResult[] }) {
         </AlertDescription>
       </Alert>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[650px] text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left">
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Client</th>

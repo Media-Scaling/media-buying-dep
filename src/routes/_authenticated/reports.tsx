@@ -120,8 +120,11 @@ function ReportsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Reports</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="eyebrow">Media buying</p>
+        <h1 className="mt-1.5 text-[26px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[30px]">
+          Reports
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Month to date
           {monthWindow
             ? ` (${formatReportPeriod(monthWindow.window_start, monthWindow.window_end)})`
@@ -160,9 +163,9 @@ function ReportsPage() {
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left">
             <tr>
               <SortableTh
                 label="Client"
