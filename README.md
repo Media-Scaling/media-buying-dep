@@ -41,3 +41,7 @@ npm run lint:files -- path/to/file.ts path/to/file.tsx
 - [Data audit (Phase A)](docs/DATA_AUDIT.md)
 
 Use forward-only migrations and never rewrite published Git history.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before committing: Conventional Commits, branch naming and migration rules.
