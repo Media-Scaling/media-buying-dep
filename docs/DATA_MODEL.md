@@ -6,16 +6,16 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 
 ## 1. Where each piece of data lives
 
-| Data                                         | Single home                                                       | Notes                                                                                                                                  |
-| -------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                                                           |
-| Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. `clients.status` is a legacy mirror kept only until `0004` drops it; nothing reads it. |
-| Client Partner                               | `clients.client_partner` (free text)                              | `assigned_am_id` is the internal owner for access control, never shown as CP                                                           |
-| Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                                                        |
-| Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                                              |
-| Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                                                   |
-| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                                                           |
-| History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                                               |
+| Data                                         | Single home                                                       | Notes                                                                                                     |
+| -------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                              |
+| Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`. |
+| Client Partner                               | `clients.client_partner` (free text)                              | `assigned_am_id` is the internal owner for access control, never shown as CP                              |
+| Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                           |
+| Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                 |
+| Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                      |
+| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                              |
+| History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                  |
 
 ## 2. Canonical rules (all in `public.client_overview`)
 
@@ -114,11 +114,56 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
   throwaway clients; `supabase/tests/e2e_asset_status_propagation.sql` changes an asset
   status and verifies `client_overview`, the compatibility views, `am_operation_overview`,
   `last_update` and `activity_events`. Both run in a transaction that always rolls back.
+- Access: `supabase/tests/viewer_read_only.sql` (section 8) creates throwaway auth users,
+  checks the viewer and foreign-domain rules and the auth hook, and always rolls back.
 
-## 7. Pending: `0004`
+## 7. `0004` (applied 23/11)
 
-`drizzle/migrations/0004_drop_status_duplicate.sql` drops `clients.status`, the trigger that
-mirrored it and the compatibility views `client_progress` / `client_risk_overview`. Apply it
-only after the app version that reads `client_overview` is deployed (the previous app still
-reads those objects). It refuses to run if any row's `status` disagrees with its catalog
-entry.
+`drizzle/migrations/0004_drop_status_duplicate.sql` dropped `clients.status`, the trigger that
+mirrored it and the compatibility views `client_progress` / `client_risk_overview`. The status
+lives only in `clients.status_id`. `import_clients` still accepts a `status` behavior per row
+and maps it to that behavior's default catalog status.
+
+## 8. Sign-in and roles (migrations `0005`, `0006`)
+
+**Who can sign in.** Only `@mediascaling.com` accounts (case-insensitive), by any method
+(Google, e-mail, invite). The rule lives in one function, `private.is_allowed_email(email)`,
+and is enforced twice:
+
+1. `public.hook_before_user_created(event jsonb)`, the Supabase Auth Hook "Before User
+   Created", returns `{"error": {"http_code": 403, ...}}` for any other e-mail, so the auth
+   user is never created. Executable only by `supabase_auth_admin`. It must be enabled in the
+   dashboard: Auth → Hooks → Before User Created → Postgres function
+   `public.hook_before_user_created`.
+2. Defense in depth: `private.handle_new_user()` creates the profile with
+   `is_active = is_allowed_email(email)`. Every policy and RPC requires an active profile, so
+   an account from another domain (if the hook were ever off) reads and writes nothing.
+   `reactivate_team_member` refuses such accounts.
+
+**New profiles.** Role `viewer` (also the column default); the very first profile ever is
+still `admin`. Name = Google `full_name`, then `name`, then the e-mail's local part. The
+team-invite server function still sets invited people to `account_manager` explicitly.
+
+**Roles** (`public.user_role`):
+
+| Role              | Reads                          | Writes                                                                 |
+| ----------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `admin`           | everything                     | everything, plus `set_user_role`                                       |
+| `manager`         | everything                     | everything except role changes                                         |
+| `account_manager` | own clients (`assigned_am_id`) | own clients, their assets, ad tests and reports                        |
+| `tech`            | own clients (none in practice) | same rules as account_manager; cannot own clients                      |
+| `viewer`          | every client, like a manager   | nothing; only its own `full_name` and its own notifications' `read_at` |
+
+Helpers (all `private`, `SECURITY DEFINER`): `can_read_all()` (active admin, manager or viewer),
+`can_write()` (active and not viewer), `accessible_client_ids()` (read scope),
+`writable_client_ids()` / `writable_report_ids()` (write scope). Write policies on `clients`
+(insert, update), `client_assets` (update), `ad_tests`, `performance_reports` and
+`performance_report_campaigns` (insert, update, delete) use the write scope; `clients` delete,
+`client_statuses`, `operational_groups` and memberships stay manager-only. `import_clients`
+rejects viewers and never assigns a client to a viewer or tech; `set_user_role` refuses to
+make someone a viewer while they own clients; `reactivate_team_member` restores people as
+`viewer`. `am_operation_overview` is readable by viewers.
+
+**For the app.** Read `profiles.role` for the signed-in user (`role = 'viewer'` → hide every
+edit control). `canAccess(role, capability)` in `src/features/management/access-control.ts`
+has a `viewer` entry; the database blocks writes regardless of what the UI shows.

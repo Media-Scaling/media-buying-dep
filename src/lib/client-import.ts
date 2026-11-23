@@ -7,6 +7,7 @@ import {
   CLOSE_MODELS,
   ONBOARDING_FORM_STATUS,
   type AccountManager,
+  type ClientStatus,
 } from "@/lib/am";
 import { clientIdentityKey } from "@/lib/client-identity";
 
@@ -36,7 +37,9 @@ export type ClientImportHeader = (typeof CLIENT_IMPORT_HEADERS)[number];
 
 type ClientInsert = TablesInsert<"clients">;
 
-export type ClientImportPayload = Pick<
+// `status` is not a clients column (0004): import_clients maps this behavior to its
+// default catalog status (status_id).
+export type ClientImportPayload = { status: ClientStatus } & Pick<
   ClientInsert,
   | "name"
   | "business"
@@ -44,7 +47,6 @@ export type ClientImportPayload = Pick<
   | "client_partner"
   | "offer"
   | "niche"
-  | "status"
   | "onboarding_form"
   | "ticket"
   | "close_model"

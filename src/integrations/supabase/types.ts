@@ -138,21 +138,14 @@ export type Database = {
             foreignKeyName: "ad_tests_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_tests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_performance_month_to_date"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "ad_tests_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_progress"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "ad_tests_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_risk_overview"
             referencedColumns: ["client_id"]
           },
           {
@@ -210,21 +203,14 @@ export type Database = {
             foreignKeyName: "client_assets_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_assets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_performance_month_to_date"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "client_assets_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_progress"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "client_assets_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_risk_overview"
             referencedColumns: ["client_id"]
           },
           {
@@ -308,7 +294,6 @@ export type Database = {
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
           phase: Database["public"]["Enums"]["client_phase"]
-          status: Database["public"]["Enums"]["client_status"]
           status_id: string
           ticket: number | null
           updated_at: string
@@ -336,7 +321,6 @@ export type Database = {
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
           phase?: Database["public"]["Enums"]["client_phase"]
-          status?: Database["public"]["Enums"]["client_status"]
           status_id: string
           ticket?: number | null
           updated_at?: string
@@ -364,7 +348,6 @@ export type Database = {
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
           phase?: Database["public"]["Enums"]["client_phase"]
-          status?: Database["public"]["Enums"]["client_status"]
           status_id?: string
           ticket?: number | null
           updated_at?: string
@@ -654,21 +637,14 @@ export type Database = {
             foreignKeyName: "performance_reports_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "performance_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_performance_month_to_date"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "performance_reports_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_progress"
-            referencedColumns: ["client_id"]
-          },
-          {
-            foreignKeyName: "performance_reports_client_id_fkey"
-            columns: ["client_id"]
-            isOneToOne: false
-            referencedRelation: "client_risk_overview"
             referencedColumns: ["client_id"]
           },
           {
@@ -872,76 +848,6 @@ export type Database = {
         }
         Relationships: []
       }
-      client_progress: {
-        Row: {
-          assets_done: number | null
-          assets_in_progress: number | null
-          assets_not_approved: number | null
-          assets_sent: number | null
-          assets_total: number | null
-          client_id: string | null
-          client_partner: string | null
-          last_asset_update: string | null
-          phase: Database["public"]["Enums"]["client_phase"] | null
-          stage_number: number | null
-          stage_total: number | null
-        }
-        Relationships: []
-      }
-      client_risk_overview: {
-        Row: {
-          ad_tests_live: number | null
-          ad_tests_total: number | null
-          ad_tests_winners: number | null
-          assets_done: number | null
-          assets_not_approved: number | null
-          assets_sent: number | null
-          assets_total: number | null
-          assigned_am_id: string | null
-          business: string | null
-          client_id: string | null
-          client_partner: string | null
-          days_since_update: number | null
-          is_inactive: boolean | null
-          last_update: string | null
-          latest_booked_calls: number | null
-          latest_cost_per_booked_call: number | null
-          latest_cpl: number | null
-          latest_leads: number | null
-          latest_period: string | null
-          latest_period_end: string | null
-          latest_spend: number | null
-          missing_from_client: string | null
-          name: string | null
-          next_step: string | null
-          niche: Database["public"]["Enums"]["client_niche"] | null
-          offer: Database["public"]["Enums"]["client_offer"] | null
-          onboarding_form:
-            | Database["public"]["Enums"]["onboarding_form_status"]
-            | null
-          phase: Database["public"]["Enums"]["client_phase"] | null
-          risk_score: number | null
-          stage_number: number | null
-          status: Database["public"]["Enums"]["client_status"] | null
-          status_id: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clients_assigned_am_id_fkey"
-            columns: ["assigned_am_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_status_id_fkey"
-            columns: ["status_id"]
-            isOneToOne: false
-            referencedRelation: "client_statuses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       operational_group_portfolio: {
         Row: {
           client_id: string | null
@@ -1003,6 +909,7 @@ export type Database = {
       }
     }
     Functions: {
+      hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_clients: {
         Args: { batch: Json }
         Returns: {
@@ -1081,7 +988,7 @@ export type Database = {
       client_status: "Active" | "Onboarding" | "Paused" | "Churn"
       close_model: "1 Call" | "2 Calls"
       onboarding_form_status: "Filled" | "Sent" | "Missing Info"
-      user_role: "admin" | "manager" | "account_manager" | "tech"
+      user_role: "admin" | "manager" | "account_manager" | "tech" | "viewer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1266,7 +1173,7 @@ export const Constants = {
       client_status: ["Active", "Onboarding", "Paused", "Churn"],
       close_model: ["1 Call", "2 Calls"],
       onboarding_form_status: ["Filled", "Sent", "Missing Info"],
-      user_role: ["admin", "manager", "account_manager", "tech"],
+      user_role: ["admin", "manager", "account_manager", "tech", "viewer"],
     },
   },
 } as const
