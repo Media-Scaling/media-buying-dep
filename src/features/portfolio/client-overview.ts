@@ -85,6 +85,14 @@ export type ClientOverviewRow = {
   mtd_cpc: number | null;
   mtd_cpl: number | null;
   mtd_cost_per_booked_call: number | null;
+  mtd_page_views: number | null;
+  mtd_sales: number | null;
+  mtd_revenue: number | null;
+  /** Percent (page views / clicks x 100). */
+  mtd_connect_rate: number | null;
+  mtd_cost_per_sale: number | null;
+  /** Ratio (revenue / spend). */
+  mtd_roas: number | null;
 };
 
 /** A client record as edited in forms (clients table columns, without the derived status). */
@@ -165,6 +173,12 @@ const NUMERIC_FIELDS = [
   "mtd_cpc",
   "mtd_cpl",
   "mtd_cost_per_booked_call",
+  "mtd_page_views",
+  "mtd_sales",
+  "mtd_revenue",
+  "mtd_connect_rate",
+  "mtd_cost_per_sale",
+  "mtd_roas",
 ] as const;
 
 /**
@@ -233,4 +247,11 @@ export type PortfolioMonthToDate = {
   cpc: number | null;
   cpl: number | null;
   cost_per_booked_call: number | null;
+  /** 0008 funnel metrics over the same active clients; NULL when nobody reported them. */
+  page_views: number | null;
+  sales: number | null;
+  revenue: number | null;
+  connect_rate: number | null;
+  cost_per_sale: number | null;
+  roas: number | null;
 };

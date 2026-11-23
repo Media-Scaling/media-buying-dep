@@ -37,16 +37,74 @@ export type ReportCounts = {
   clicks: number | null;
   leads: number | null;
   booked_calls: number | null;
+  /** 0008 funnel fields; optional so older callers keep compiling. */
+  page_views?: number | null;
+  sales?: number | null;
+  revenue?: number | null;
 };
 
-function ratio(numerator: number | null, denominator: number | null, factor = 1) {
-  if (numerator === null || denominator === null || denominator <= 0) return null;
+export type ReportMetricKey = keyof Required<ReportCounts>;
+
+/**
+ * Every value a report (or campaign) stores, in form order, with the parsing
+ * rules the database enforces (all optional, >= 0; counts are whole numbers).
+ * The UI renders its inputs from this list.
+ */
+export const REPORT_METRIC_FIELDS = [
+  { key: "spend", label: "Spend", integer: false, money: true },
+  { key: "impressions", label: "Impressions", integer: true, money: false },
+  { key: "clicks", label: "Clicks", integer: true, money: false },
+  { key: "page_views", label: "Page views", integer: true, money: false },
+  { key: "leads", label: "Leads", integer: true, money: false },
+  { key: "booked_calls", label: "Bookings", integer: true, money: false },
+  { key: "sales", label: "Sales", integer: true, money: false },
+  { key: "revenue", label: "Revenue", integer: false, money: true },
+] as const satisfies ReadonlyArray<{
+  key: ReportMetricKey;
+  label: string;
+  integer: boolean;
+  money: boolean;
+}>;
+
+export type ReportMetricValues = { [K in ReportMetricKey]: number | null };
+export type ReportMetricInputs = Partial<Record<ReportMetricKey, string>>;
+
+/**
+ * Parses the form strings into the values saved on performance_reports (or a
+ * campaign). A missing or empty field is NULL. Throws the first validation
+ * error, prefixed with `labelPrefix` (e.g. "Campaign 2").
+ */
+export function parseReportMetricInputs(
+  inputs: ReportMetricInputs,
+  labelPrefix?: string,
+): ReportMetricValues {
+  const values = {} as ReportMetricValues;
+  for (const field of REPORT_METRIC_FIELDS) {
+    const label = labelPrefix ? `${labelPrefix} ${field.label.toLowerCase()}` : field.label;
+    const parsed = parseNumberInput(inputs[field.key] ?? "", {
+      label,
+      integer: field.integer,
+      min: 0,
+    });
+    if (!parsed.ok) throw new Error(parsed.error);
+    values[field.key] = parsed.value;
+  }
+  return values;
+}
+
+function ratio(
+  numerator: number | null | undefined,
+  denominator: number | null | undefined,
+  factor = 1,
+) {
+  if (numerator == null || denominator == null || denominator <= 0) return null;
   return Math.round(((numerator * factor) / denominator) * 100) / 100;
 }
 
 /**
- * CTR, CPC, CPL and cost per booked call, the same rules (and rounding) the
- * database applies in its generated columns.
+ * The ratios the database stores as generated columns, with the same rules and
+ * rounding (2 decimals, NULL when the denominator is 0 or a value is missing):
+ * CTR and connect rate are percentages, ROAS is a ratio (3.25 = 3.25x).
  */
 export function calculateReportMetrics(counts: ReportCounts) {
   return {
@@ -54,22 +112,23 @@ export function calculateReportMetrics(counts: ReportCounts) {
     cpc: ratio(counts.spend, counts.clicks),
     cpl: ratio(counts.spend, counts.leads),
     cost_per_booked_call: ratio(counts.spend, counts.booked_calls),
+    connect_rate: ratio(counts.page_views, counts.clicks, 100),
+    cost_per_sale: ratio(counts.spend, counts.sales),
+    roas: ratio(counts.revenue, counts.spend),
   };
 }
 
+type PreviewInputs = Record<"spend" | "impressions" | "clicks" | "leads" | "booked_calls", string> &
+  Partial<Record<"page_views" | "sales" | "revenue", string>>;
+
 /** Live preview for the form; a field that is empty or invalid counts as missing. */
-export function previewReportMetrics(values: Record<keyof ReportCounts, string>) {
-  const read = (key: keyof ReportCounts, label: string) => {
-    const parsed = parseNumberInput(values[key], { label, min: 0 });
-    return parsed.ok ? parsed.value : null;
-  };
-  return calculateReportMetrics({
-    spend: read("spend", "Spend"),
-    impressions: read("impressions", "Impressions"),
-    clicks: read("clicks", "Clicks"),
-    leads: read("leads", "Leads"),
-    booked_calls: read("booked_calls", "Booked calls"),
-  });
+export function previewReportMetrics(values: PreviewInputs) {
+  const counts = {} as ReportMetricValues;
+  for (const field of REPORT_METRIC_FIELDS) {
+    const parsed = parseNumberInput(values[field.key] ?? "", { label: field.label, min: 0 });
+    counts[field.key] = parsed.ok ? parsed.value : null;
+  }
+  return calculateReportMetrics(counts);
 }
 
 export type ReportCoverage = {

@@ -9,4 +9,7 @@ export const portfolioKeys = {
     [...portfolioKeys.all, "assignment-history", clientId] as const,
   importIdentities: () => [...portfolioKeys.all, "import-identities"] as const,
   operationOverview: () => [...portfolioKeys.all, "operation-overview"] as const,
+  /** pipeline_series: pipeline counts per day (client_daily_snapshots). */
+  pipelineSeries: (params: Readonly<Record<string, string | boolean | readonly string[] | null>>) =>
+    [...portfolioKeys.all, "pipeline-series", params] as const,
 };

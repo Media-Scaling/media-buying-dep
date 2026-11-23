@@ -46,6 +46,10 @@ const screens = {
   clientPartnerList: clientPartnerKeys.all,
   nicheList: nicheKeys.all,
   team: managementKeys.team(),
+  periodSummary: mediaBuyingKeys.performanceSummary({ p_from: "2026-11-01", p_to: "2026-11-23" }),
+  periodByClient: mediaBuyingKeys.performanceByClient({ p_from: "2026-11-01", p_to: "2026-11-23" }),
+  metricSeries: mediaBuyingKeys.performanceSeries({ p_from: "2026-11-01", p_to: "2026-11-23" }),
+  pipelineSeries: portfolioKeys.pipelineSeries({ p_from: "2026-11-01", p_to: "2026-11-23" }),
 };
 
 // An asset status change (client page or grid) must reach every screen that shows assets.
@@ -108,6 +112,24 @@ assert.ok(
 );
 assert.ok(covered("team", screens.team));
 assert.ok(!covered("team", screens.reportsRows), "team changes do not refetch reports");
+
+// Period comparison and sparklines (0008): saving a report refreshes them; a
+// client change (CP, niche, pause) changes the scope; pipeline history follows
+// client, asset (VSL) and status changes.
+for (const key of [screens.periodSummary, screens.periodByClient, screens.metricSeries]) {
+  for (const source of [
+    "performance_reports",
+    "clients",
+    "client_statuses",
+    "client_partners",
+    "niches",
+  ] as const) {
+    assert.ok(covered(source, key), `${source} -> ${key.join("/")}`);
+  }
+}
+for (const source of ["clients", "client_assets", "client_statuses"] as const) {
+  assert.ok(covered(source, screens.pipelineSeries), `${source} -> pipeline series`);
+}
 
 // Roots are de-duplicated across sources.
 const merged = keysToInvalidate(["clients", "client_assets"]);

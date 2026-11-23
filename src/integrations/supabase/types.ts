@@ -81,8 +81,7 @@ export type Database = {
           ad_set?: string | null
           angle?: string | null
           awareness_level?:
-            | Database["public"]["Enums"]["awareness_level"]
-            | null
+            Database["public"]["Enums"]["awareness_level"] | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
@@ -109,8 +108,7 @@ export type Database = {
           ad_set?: string | null
           angle?: string | null
           awareness_level?:
-            | Database["public"]["Enums"]["awareness_level"]
-            | null
+            Database["public"]["Enums"]["awareness_level"] | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
@@ -229,6 +227,66 @@ export type Database = {
           },
         ]
       }
+      client_daily_snapshots: {
+        Row: {
+          ads_live: boolean
+          captured_at: string
+          client_id: string
+          client_partner_id: string | null
+          day: string
+          in_pipeline: boolean
+          is_building: boolean
+          is_churned: boolean
+          is_deleted: boolean
+          is_paused: boolean
+          niche_id: string | null
+          phase: Database["public"]["Enums"]["client_phase"] | null
+          pipeline_column: Database["public"]["Enums"]["client_phase"] | null
+          source: string
+          status_behavior: Database["public"]["Enums"]["client_status"] | null
+          status_id: string | null
+          vsl_recorded: boolean
+        }
+        Insert: {
+          ads_live?: boolean
+          captured_at?: string
+          client_id: string
+          client_partner_id?: string | null
+          day: string
+          in_pipeline?: boolean
+          is_building?: boolean
+          is_churned?: boolean
+          is_deleted?: boolean
+          is_paused?: boolean
+          niche_id?: string | null
+          phase?: Database["public"]["Enums"]["client_phase"] | null
+          pipeline_column?: Database["public"]["Enums"]["client_phase"] | null
+          source?: string
+          status_behavior?: Database["public"]["Enums"]["client_status"] | null
+          status_id?: string | null
+          vsl_recorded?: boolean
+        }
+        Update: {
+          ads_live?: boolean
+          captured_at?: string
+          client_id?: string
+          client_partner_id?: string | null
+          day?: string
+          in_pipeline?: boolean
+          is_building?: boolean
+          is_churned?: boolean
+          is_deleted?: boolean
+          is_paused?: boolean
+          niche_id?: string | null
+          phase?: Database["public"]["Enums"]["client_phase"] | null
+          pipeline_column?: Database["public"]["Enums"]["client_phase"] | null
+          source?: string
+          status_behavior?: Database["public"]["Enums"]["client_status"] | null
+          status_id?: string | null
+          vsl_recorded?: boolean
+        }
+        Relationships: []
+      }
       client_partners: {
         Row: {
           archived_at: string | null
@@ -320,8 +378,7 @@ export type Database = {
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
-            | Database["public"]["Enums"]["onboarding_form_status"]
-            | null
+            Database["public"]["Enums"]["onboarding_form_status"] | null
           phase: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket: number | null
@@ -349,8 +406,7 @@ export type Database = {
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
-            | Database["public"]["Enums"]["onboarding_form_status"]
-            | null
+            Database["public"]["Enums"]["onboarding_form_status"] | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket?: number | null
@@ -378,8 +434,7 @@ export type Database = {
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
-            | Database["public"]["Enums"]["onboarding_form_status"]
-            | null
+            Database["public"]["Enums"]["onboarding_form_status"] | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id?: string
           ticket?: number | null
@@ -613,6 +668,12 @@ export type Database = {
           leads: number | null
           report_id: string
           spend: number | null
+          connect_rate: number | null
+          cost_per_sale: number | null
+          page_views: number | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
         }
         Insert: {
           booked_calls?: number | null
@@ -628,6 +689,12 @@ export type Database = {
           leads?: number | null
           report_id: string
           spend?: number | null
+          connect_rate?: number | null
+          cost_per_sale?: number | null
+          page_views?: number | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
         }
         Update: {
           booked_calls?: number | null
@@ -643,6 +710,12 @@ export type Database = {
           leads?: number | null
           report_id?: string
           spend?: number | null
+          connect_rate?: number | null
+          cost_per_sale?: number | null
+          page_views?: number | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
         }
         Relationships: [
           {
@@ -672,6 +745,12 @@ export type Database = {
           period_end: string
           spend: number | null
           updated_at: string
+          connect_rate: number | null
+          cost_per_sale: number | null
+          page_views: number | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
         }
         Insert: {
           booked_calls?: number | null
@@ -690,6 +769,12 @@ export type Database = {
           period_end: string
           spend?: number | null
           updated_at?: string
+          connect_rate?: number | null
+          cost_per_sale?: number | null
+          page_views?: number | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
         }
         Update: {
           booked_calls?: number | null
@@ -708,6 +793,12 @@ export type Database = {
           period_end?: string
           spend?: number | null
           updated_at?: string
+          connect_rate?: number | null
+          cost_per_sale?: number | null
+          page_views?: number | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
         }
         Relationships: [
           {
@@ -866,8 +957,7 @@ export type Database = {
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
-            | Database["public"]["Enums"]["onboarding_form_status"]
-            | null
+            Database["public"]["Enums"]["onboarding_form_status"] | null
           phase: Database["public"]["Enums"]["client_phase"] | null
           pipeline_column: Database["public"]["Enums"]["client_phase"] | null
           risk_score: number | null
@@ -883,6 +973,12 @@ export type Database = {
           updated_at: string | null
           vsl_recorded: boolean | null
           website_platform: string | null
+          mtd_page_views: number | null
+          mtd_sales: number | null
+          mtd_revenue: number | null
+          mtd_connect_rate: number | null
+          mtd_cost_per_sale: number | null
+          mtd_roas: number | null
         }
         Relationships: [
           {
@@ -940,6 +1036,20 @@ export type Database = {
           spend: number | null
           window_end: string | null
           window_start: string | null
+          page_views: number | null
+          sales: number | null
+          revenue: number | null
+          connect_rate: number | null
+          cost_per_sale: number | null
+          roas: number | null
+          previous_report_count: number | null
+          previous_clicks: number | null
+          previous_page_views: number | null
+          previous_sales: number | null
+          previous_revenue: number | null
+          previous_connect_rate: number | null
+          previous_cost_per_booked_call: number | null
+          previous_roas: number | null
         }
         Relationships: []
       }
@@ -1007,11 +1117,18 @@ export type Database = {
           spend: number | null
           window_end: string | null
           window_start: string | null
+          page_views: number | null
+          sales: number | null
+          revenue: number | null
+          connect_rate: number | null
+          cost_per_sale: number | null
+          roas: number | null
         }
         Relationships: []
       }
     }
     Functions: {
+      capture_client_daily_snapshots: { Args: never; Returns: number }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_clients: {
         Args: { batch: Json }
@@ -1043,6 +1160,177 @@ export type Database = {
         Args: { reassign_to_id?: string; target_user_id: string }
         Returns: number
       }
+      performance_by_client: {
+        Args: {
+          p_active_only?: boolean
+          p_client_ids?: string[]
+          p_client_partner_ids?: string[]
+          p_compare_from?: string
+          p_compare_to?: string
+          p_from: string
+          p_niche_ids?: string[]
+          p_to: string
+        }
+        Returns: {
+          client_id: string
+          period_days: number
+          compare_days: number | null
+          report_count: number
+          covered_days: number
+          covered_from: string | null
+          covered_to: string | null
+          spend: number | null
+          impressions: number | null
+          clicks: number | null
+          page_views: number | null
+          leads: number | null
+          booked_calls: number | null
+          sales: number | null
+          revenue: number | null
+          ctr: number | null
+          cpc: number | null
+          connect_rate: number | null
+          cpl: number | null
+          cost_per_booking: number | null
+          cost_per_sale: number | null
+          roas: number | null
+          compare_report_count: number | null
+          compare_covered_days: number | null
+          compare_covered_from: string | null
+          compare_covered_to: string | null
+          compare_spend: number | null
+          compare_impressions: number | null
+          compare_clicks: number | null
+          compare_page_views: number | null
+          compare_leads: number | null
+          compare_booked_calls: number | null
+          compare_sales: number | null
+          compare_revenue: number | null
+          compare_ctr: number | null
+          compare_cpc: number | null
+          compare_connect_rate: number | null
+          compare_cpl: number | null
+          compare_cost_per_booking: number | null
+          compare_cost_per_sale: number | null
+          compare_roas: number | null
+        }[]
+      }
+      performance_series: {
+        Args: {
+          p_active_only?: boolean
+          p_by_client?: boolean
+          p_client_ids?: string[]
+          p_client_partner_ids?: string[]
+          p_from: string
+          p_niche_ids?: string[]
+          p_to: string
+        }
+        Returns: {
+          day: string
+          client_id: string | null
+          clients_with_data: number
+          spend: number | null
+          impressions: number | null
+          clicks: number | null
+          page_views: number | null
+          leads: number | null
+          booked_calls: number | null
+          sales: number | null
+          revenue: number | null
+          ctr: number | null
+          cpc: number | null
+          connect_rate: number | null
+          cpl: number | null
+          cost_per_booking: number | null
+          cost_per_sale: number | null
+          roas: number | null
+        }[]
+      }
+      performance_summary: {
+        Args: {
+          p_active_only?: boolean
+          p_client_ids?: string[]
+          p_client_partner_ids?: string[]
+          p_compare_from?: string
+          p_compare_to?: string
+          p_from: string
+          p_niche_ids?: string[]
+          p_to: string
+        }
+        Returns: {
+          period_from: string
+          period_to: string
+          period_days: number
+          compare_from: string | null
+          compare_to: string | null
+          compare_days: number | null
+          clients_in_scope: number
+          report_count: number
+          clients_with_data: number
+          covered_days: number
+          covered_client_days: number
+          covered_from: string | null
+          covered_to: string | null
+          spend: number | null
+          impressions: number | null
+          clicks: number | null
+          page_views: number | null
+          leads: number | null
+          booked_calls: number | null
+          sales: number | null
+          revenue: number | null
+          ctr: number | null
+          cpc: number | null
+          connect_rate: number | null
+          cpl: number | null
+          cost_per_booking: number | null
+          cost_per_sale: number | null
+          roas: number | null
+          compare_report_count: number | null
+          compare_clients_with_data: number | null
+          compare_covered_days: number | null
+          compare_covered_client_days: number | null
+          compare_covered_from: string | null
+          compare_covered_to: string | null
+          compare_spend: number | null
+          compare_impressions: number | null
+          compare_clicks: number | null
+          compare_page_views: number | null
+          compare_leads: number | null
+          compare_booked_calls: number | null
+          compare_sales: number | null
+          compare_revenue: number | null
+          compare_ctr: number | null
+          compare_cpc: number | null
+          compare_connect_rate: number | null
+          compare_cpl: number | null
+          compare_cost_per_booking: number | null
+          compare_cost_per_sale: number | null
+          compare_roas: number | null
+        }[]
+      }
+      pipeline_series: {
+        Args: {
+          p_client_ids?: string[]
+          p_client_partner_ids?: string[]
+          p_from: string
+          p_niche_ids?: string[]
+          p_to: string
+        }
+        Returns: {
+          day: string
+          has_data: boolean
+          clients: number | null
+          in_pipeline: number | null
+          building: number | null
+          onboarding: number | null
+          ads_live: number | null
+          paused: number | null
+          churned: number | null
+          vsl_recorded: number | null
+          stage_counts: Json | null
+        }[]
+      }
       reactivate_team_member: {
         Args: { target_user_id: string }
         Returns: undefined
@@ -1068,11 +1356,7 @@ export type Database = {
         | "Winner"
         | "Loser"
       asset_status:
-        | "Not started"
-        | "In progress"
-        | "Sent"
-        | "Approved"
-        | "Not approved"
+        "Not started" | "In progress" | "Sent" | "Approved" | "Not approved"
       awareness_level:
         | "Unaware"
         | "Problem aware"
@@ -1090,12 +1374,7 @@ export type Database = {
         | "iclosed"
         | "ad_account"
       client_niche:
-        | "Finance"
-        | "Health"
-        | "Education"
-        | "Car Dealer"
-        | "Apparel"
-        | "Other"
+        "Finance" | "Health" | "Education" | "Car Dealer" | "Apparel" | "Other"
       client_offer: "OSS" | "VSS" | "ISS"
       client_phase:
         | "Onboarding"
@@ -1152,8 +1431,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1177,8 +1455,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1202,8 +1479,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }

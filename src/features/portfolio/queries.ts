@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { AmOperationRow } from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
@@ -10,6 +10,13 @@ import {
 } from "./client-overview";
 import { portfolioKeys } from "./query-keys";
 import { mediaBuyingKeys } from "../media-buying/query-keys";
+import { isValidRange } from "@/lib/compare-periods";
+import {
+  performanceKeyParams,
+  pipelineRpcArgs,
+  toPipelineSeriesPoint,
+  type PipelineSeriesParams,
+} from "../media-buying/performance-model";
 
 /** Every visible client from the canonical view, ordered by name. */
 export async function getClientOverview() {
@@ -138,6 +145,12 @@ export async function getPortfolioMonthToDate(): Promise<PortfolioMonthToDate> {
     cpc: number(data.cpc),
     cpl: number(data.cpl),
     cost_per_booked_call: number(data.cost_per_booked_call),
+    page_views: number(data.page_views),
+    sales: number(data.sales),
+    revenue: number(data.revenue),
+    connect_rate: number(data.connect_rate),
+    cost_per_sale: number(data.cost_per_sale),
+    roas: number(data.roas),
   };
 }
 
@@ -145,5 +158,25 @@ export function usePortfolioMonthToDate() {
   return useQuery({
     queryKey: mediaBuyingKeys.portfolioMonthToDate(),
     queryFn: getPortfolioMonthToDate,
+  });
+}
+
+/**
+ * Pipeline counts per day (In pipeline, Building, Onboarding, Ads live, Paused,
+ * churned, VSLs recorded, per-stage counts) from client_daily_snapshots.
+ * Days before the first snapshot or after today have has_data = false.
+ */
+export async function getPipelineSeries(params: PipelineSeriesParams) {
+  const { data, error } = await supabase.rpc("pipeline_series", pipelineRpcArgs(params));
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map(toPipelineSeriesPoint);
+}
+
+export function usePipelineSeries(params: PipelineSeriesParams, enabled = true) {
+  return useQuery({
+    queryKey: portfolioKeys.pipelineSeries(performanceKeyParams(pipelineRpcArgs(params))),
+    queryFn: () => getPipelineSeries(params),
+    enabled: enabled && isValidRange(params.range),
+    placeholderData: keepPreviousData,
   });
 }

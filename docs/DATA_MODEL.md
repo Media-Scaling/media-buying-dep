@@ -17,6 +17,7 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                      |
 | Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                              |
 | History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                  |
+| Pipeline state per day                       | `client_daily_snapshots`                                          | Written only by triggers (section 10)                                                                     |
 
 ## 2. Canonical rules (all in `public.client_overview`)
 
@@ -52,17 +53,21 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
 ## 3. Metrics, periods, dates
 
 - **CTR** = clicks × 100 / impressions; **CPC** = spend / clicks; **CPL** = spend / leads;
-  **cost per booked call** = spend / booked calls. Rounded to 2 decimals, `NULL` when the
-  denominator is 0. Stored as generated columns on `performance_reports`,
-  `performance_report_campaigns` and `ad_tests`; recomputed from summed totals in the
-  month-to-date views. `calculateReportMetrics` in `report-form.ts` mirrors the formula only
+  **cost per booked call** (cost per booking) = spend / booked calls. Since `0008`:
+  **connect rate** = page views × 100 / clicks (percent, like CTR); **cost per sale** =
+  spend / sales; **ROAS** = revenue / spend (ratio, 3.25 = 3.25x). Rounded to 2 decimals,
+  `NULL` when the denominator is 0 or a value is missing. Stored as generated columns on
+  `performance_reports` and `performance_report_campaigns` (`ad_tests` has the first four);
+  recomputed from summed totals in the month-to-date views and the period RPCs (section 10). `calculateReportMetrics` in `report-form.ts` mirrors the formula only
   to preview an unsaved form (pinned by `test:business-calendar`).
 - **Report period**: a report covers `period`..`period_end` (calendar dates, inclusive).
   **Month to date** = first day of the business month through business today. Each day
   counts once: on overlapping days the shortest report wins, then the one with fewer days
   outside the month, then the most recently saved; a report contributes the share of its
   totals for the days it owns. **Previous window** = the same number of days at the start
-  of the previous month.
+  of the previous month. Since `0008` this rule lives in one function,
+  `private.report_day_owners(from, to, client_ids)`, used by the month-to-date views and
+  every period RPC.
 - **Timestamps** are `timestamptz` in the database and shown in the viewer's local time
   (`formatDateTime`). Date-only values (`period`, ad-test dates) are calendar dates and are
   shown without timezone shifts (`formatDate`).
@@ -207,3 +212,84 @@ own. History records `client_partner_id` / `niche_id` with `from_label` / `to_la
 `status_id`. The CSV import resolves names to ids and rejects unknown or archived names
 (`src/lib/client-import.ts`). Drop the mirrors and the `client_niche` enum in a later
 migration once no deployed code reads them.
+
+## 10. Funnel metrics, period comparison and history (migration `0008`)
+
+**New report fields.** `performance_reports` and `performance_report_campaigns` gain
+`page_views` (bigint), `sales` (integer) and `revenue` (numeric 14,2), all nullable and
+`>= 0`, plus the generated `connect_rate`, `cost_per_sale` and `roas` (section 3). Bookings
+are still `booked_calls`. Entry is manual for now (Meta import later).
+`client_performance_month_to_date`, `client_overview` (`mtd_page_views`, `mtd_sales`,
+`mtd_revenue`, `mtd_connect_rate`, `mtd_cost_per_sale`, `mtd_roas`) and
+`portfolio_performance_month_to_date` append the same columns; nothing existing changed.
+
+**How a range is counted** (one rule for every view and RPC, `private.performance_totals`):
+
+1. Each (client, day) in the range is owned by one report (section 3).
+2. A report counts **pro-rata by day**: `(days it owns inside the range) / (its days)` of its
+   totals. A Nov 1–30 report counts 23/30 in Nov 1–23 and 7/30 in Nov 24–30; a report that
+   only partly overlaps the range is never counted whole nor dropped.
+3. Sums are `NULL` when no counted report filled that field (`NULL` = not reported, `0` =
+   reported zero). Blended ratios come from the sums, never from averaging ratios.
+4. Connect rate, cost per sale and ROAS only use reports that filled their own field: connect
+   rate = page views / clicks **of the reports that have page views**; cost per sale and
+   ROAS use the spend of the reports that have sales / revenue. A month where only half the
+   reports have page views is not diluted. CTR, CPC, CPL and cost per booking keep the
+   existing rule (all counted reports).
+5. Counts are rounded like month to date (spend and revenue 2 decimals, leads, bookings and
+   sales 1 decimal, clicks, impressions and page views whole); ratios come from the unrounded
+   sums. The portfolio view sums rounded per-client values, so its old columns can differ by
+   a cent or 0.1 from `performance_summary` over the same clients.
+
+**Daily series** (`performance_series`): a report is spread evenly over its days; each day it
+owns gets `totals / its days` (all values 2 decimals). Summing a series over a range gives
+the range totals.
+
+**RPCs** (`SECURITY INVOKER`: RLS decides the clients and reports; viewers and managers see
+everything they can read, AMs only their own clients). Filters: `p_client_ids`,
+`p_client_partner_ids`, `p_niche_ids` (NULL or empty = no filter, matched on the current CP
+and niche of each client), `p_active_only` (default `false`: clients paused or churned
+**today** are still counted, so past periods do not change when a client is paused). Ranges
+need both ends, `to >= from`, at most 731 days (error `22023` otherwise).
+
+- `performance_summary(p_from, p_to, p_compare_from, p_compare_to, filters, p_active_only)`
+  returns one row: `period_from/to/days`, `compare_from/to/days`, `clients_in_scope`, then for
+  the period `report_count`, `clients_with_data`, `covered_days` (distinct days with data),
+  `covered_client_days`, `covered_from/to`, the 8 totals and 7 ratios (`ctr`, `cpc`,
+  `connect_rate`, `cpl`, `cost_per_booking`, `cost_per_sale`, `roas`), and the same with a
+  `compare_` prefix (all `NULL` without a comparison).
+- `performance_by_client(same args)`: one row per client in scope (clients without reports
+  included), ordered by spend.
+- `performance_series(p_from, p_to, filters, p_active_only, p_by_client)`: one row per day
+  (per client and day when `p_by_client`), every day present.
+- `pipeline_series(p_from, p_to, p_client_ids, p_client_partner_ids, p_niche_ids)`: one row
+  per day with `has_data`, `clients`, `in_pipeline`, `building`, `onboarding`, `ads_live`,
+  `paused`, `churned`, `vsl_recorded` (the Overview definitions: everything except `churned`
+  counts clients in the pipeline) and `stage_counts` (jsonb, pipeline column to count).
+  CP and niche filters use the values of that day.
+
+**Partial data.** A period is partial when a client that reported has days without a report
+(`covered_client_days < clients_with_data × days`) or a day has no report at all;
+`periodCoverage` in `features/media-buying/performance-model.ts` exposes it as
+`coverage.isPartial`. Clients that never reported (for example, still building) do not make a
+period partial.
+
+**Pipeline history: `client_daily_snapshots`.** One row per client per business day on which
+its state changed: phase, status and behavior, CP, niche, the `client_overview` flags
+(`in_pipeline`, `pipeline_column`, `is_paused`, `is_churned`, `ads_live`, `is_building`,
+`vsl_recorded`) and `is_deleted`. A day without a row carries the latest earlier row forward.
+
+- Written by statement triggers (`trg_95_snapshot_*`) after insert, update or delete on
+  `clients`, update on `client_assets` (VSL) and update on `client_statuses` (behavior). They
+  upsert the row of business today from `client_overview`, so the flags keep one definition
+  and no cron is needed. A snapshot failure only raises a warning; it never blocks a save.
+- No foreign key: a deleted client keeps its history and gets a final `is_deleted` row.
+  Readable by `can_read_all()` users and by AMs for their current clients; nobody writes it
+  through the API.
+- Backfill (once, in `0008`): business days from 2026-11-20 (history is complete since `0003`,
+  applied the evening of 11/20 New York time) to yesterday are rebuilt by undoing the first
+  later `client.updated` / `asset.updated` change of each field; today comes from
+  `client_overview`. Days before 2026-11-20 have `has_data = false`. The backfill mirrors the
+  `client_overview` flag rules because past states are not in the view.
+- Optional safety net: `public.capture_client_daily_snapshots()` (service role only)
+  re-captures every client; it can be scheduled with pg_cron but is not required.

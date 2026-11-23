@@ -5,7 +5,9 @@ import {
   findOverlappingReports,
   findReportForPeriod,
   eachDay,
+  parseReportMetricInputs,
   previewReportMetrics,
+  REPORT_METRIC_FIELDS,
   reportCoverage,
   reportDayOwners,
   formatReportPeriod,
@@ -29,6 +31,12 @@ const reports = [
     cpc: null,
     cpl: null,
     cost_per_booked_call: null,
+    page_views: null,
+    sales: null,
+    revenue: null,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
     notes: null,
     created_at: "2026-09-01T00:00:00Z",
     updated_at: "2026-09-01T00:00:00Z",
@@ -60,11 +68,27 @@ assert.deepEqual(
     leads: 25,
     booked_calls: 5,
   }),
-  { ctr: 2, cpc: 2.5, cpl: 20, cost_per_booked_call: 100 },
+  {
+    ctr: 2,
+    cpc: 2.5,
+    cpl: 20,
+    cost_per_booked_call: 100,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
+  },
 );
 assert.deepEqual(
   calculateReportMetrics({ spend: 100, impressions: 0, clicks: null, leads: 0, booked_calls: 3 }),
-  { ctr: null, cpc: null, cpl: null, cost_per_booked_call: 33.33 },
+  {
+    ctr: null,
+    cpc: null,
+    cpl: null,
+    cost_per_booked_call: 33.33,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
+  },
 );
 assert.equal(
   previewReportMetrics({
@@ -75,6 +99,93 @@ assert.equal(
     booked_calls: "",
   }).cpl,
   25,
+);
+
+// Funnel metrics (0008): connect rate is a percent, ROAS a ratio
+assert.deepEqual(
+  calculateReportMetrics({
+    spend: 1000,
+    impressions: 20000,
+    clicks: 300,
+    page_views: 240,
+    leads: 40,
+    booked_calls: 8,
+    sales: 3,
+    revenue: 3250,
+  }),
+  {
+    ctr: 1.5,
+    cpc: 3.33,
+    cpl: 25,
+    cost_per_booked_call: 125,
+    connect_rate: 80,
+    cost_per_sale: 333.33,
+    roas: 3.25,
+  },
+);
+assert.deepEqual(
+  calculateReportMetrics({
+    spend: 0,
+    impressions: null,
+    clicks: 0,
+    page_views: 10,
+    leads: null,
+    booked_calls: null,
+    sales: 0,
+    revenue: 500,
+  }),
+  {
+    ctr: null,
+    cpc: null,
+    cpl: null,
+    cost_per_booked_call: null,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
+  },
+);
+const preview = previewReportMetrics({
+  spend: "500",
+  impressions: "",
+  clicks: "200",
+  leads: "",
+  booked_calls: "",
+  page_views: "150",
+  revenue: "1,500.50",
+});
+assert.equal(preview.connect_rate, 75);
+assert.equal(preview.roas, 3);
+assert.equal(preview.cost_per_sale, null);
+
+// Parsing the form into the saved values
+assert.deepEqual(
+  parseReportMetricInputs({
+    spend: "1.234,50",
+    clicks: "300",
+    page_views: "240",
+    sales: "",
+    revenue: "9000",
+  }),
+  {
+    spend: 1234.5,
+    impressions: null,
+    clicks: 300,
+    page_views: 240,
+    leads: null,
+    booked_calls: null,
+    sales: null,
+    revenue: 9000,
+  },
+);
+assert.throws(() => parseReportMetricInputs({ sales: "1.5" }), /Sales must be a whole number/);
+assert.throws(() => parseReportMetricInputs({ revenue: "-1" }), /Revenue must be at least 0/);
+assert.throws(
+  () => parseReportMetricInputs({ page_views: "abc" }, "Campaign 2"),
+  /Campaign 2 page views/,
+);
+assert.deepEqual(
+  REPORT_METRIC_FIELDS.map((field) => field.key),
+  ["spend", "impressions", "clicks", "page_views", "leads", "booked_calls", "sales", "revenue"],
 );
 
 // Overlapping reports

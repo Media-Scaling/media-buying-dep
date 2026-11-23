@@ -21,11 +21,27 @@ assert.deepEqual(
     leads: 30,
     booked_calls: 7,
   }),
-  { ctr: 1.5, cpc: 1.67, cpl: 33.33, cost_per_booked_call: 142.86 },
+  {
+    ctr: 1.5,
+    cpc: 1.67,
+    cpl: 33.33,
+    cost_per_booked_call: 142.86,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
+  },
 );
 assert.deepEqual(
   calculateReportMetrics({ spend: 100, impressions: 0, clicks: 0, leads: 0, booked_calls: 0 }),
-  { ctr: null, cpc: null, cpl: null, cost_per_booked_call: null },
+  {
+    ctr: null,
+    cpc: null,
+    cpl: null,
+    cost_per_booked_call: null,
+    connect_rate: null,
+    cost_per_sale: null,
+    roas: null,
+  },
 );
 
 console.log("business calendar and metric checks passed");
