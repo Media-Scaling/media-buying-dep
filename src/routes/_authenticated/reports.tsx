@@ -1,13 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BarChart3, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useClientsData, usePortfolioMonthToDate } from "@/features/portfolio/queries";
-import { useMonthToDatePerformance } from "@/features/media-buying/queries";
-import { formatReportPeriod } from "@/features/media-buying/report-form";
+import { useClientsData } from "@/features/portfolio/queries";
+import { usePerformanceByClient, usePerformanceSummary } from "@/features/media-buying/queries";
+import {
+  formatMetricValue,
+  formatRangeLabel,
+  metricInfo,
+} from "@/features/media-buying/period-display";
+import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
+import type { ClientPerformance, MetricKey } from "@/features/media-buying/performance-model";
 import { requireCapabilityAccess } from "@/features/management/authorization";
+import { CoverageNote } from "@/components/app/coverage-note";
+import { EmptyState } from "@/components/app/empty-state";
+import { MetricDelta } from "@/components/app/metric-delta";
+import { PageHeader } from "@/components/app/page-band";
+import { PeriodControls } from "@/components/app/period-controls";
+import { compareLabel, usePeriodState, type PeriodState } from "@/components/app/use-period-state";
+import { QueryFeedback } from "@/components/app/query-feedback";
 import { SortableTh } from "@/components/app/sortable-th";
-import { SummaryCard } from "@/components/app/summary-card";
-import type { ClientPerformanceMonthToDate } from "@/lib/am";
-import { formatCurrency, formatDecimal, formatInteger, formatPercentage } from "@/lib/format";
+import { StatCard, StatGrid } from "@/components/app/stat-card";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
@@ -16,28 +30,140 @@ export const Route = createFileRoute("/_authenticated/reports")({
       {
         name: "description",
         content:
-          "Portfolio-wide Meta Ads performance: month-to-date spend, leads, booked calls, CPL and cost per booked call per client.",
+          "Portfolio-wide Meta Ads performance for any period: spend, leads, bookings, sales, revenue and their change vs a comparison period, per client.",
       },
       { property: "og:title", content: "Reports | Media Buying Hub" },
       { property: "og:description", content: "Portfolio-wide Meta Ads performance." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("reports.portfolio"),
+  validateSearch: (search: Record<string, unknown>): PeriodSearch => parsePeriodSearch(search),
   component: ReportsPage,
 });
 
-type SortKey = "client" | "period" | "spend" | "leads" | "cpl" | "booked";
+const SUMMARY_CARDS: MetricKey[] = ["spend", "leads", "cpl", "booked_calls", "roas"];
 
-/** Functional baseline; layout and copy are for the front-end pass. */
+type SortKey = "client" | "coverage" | "spend" | "leads" | "cpl" | "booked" | "revenue" | "roas";
+
+/** Columns of the per-client table, in order. */
+const TABLE_METRICS: Array<{ key: MetricKey; sort?: SortKey; delta?: boolean }> = [
+  { key: "spend", sort: "spend", delta: true },
+  { key: "clicks" },
+  { key: "page_views" },
+  { key: "leads", sort: "leads", delta: true },
+  { key: "cpl", sort: "cpl", delta: true },
+  { key: "booked_calls", sort: "booked", delta: true },
+  { key: "cost_per_booking" },
+  { key: "sales" },
+  { key: "revenue", sort: "revenue", delta: true },
+  { key: "roas", sort: "roas", delta: true },
+];
+
+const SHORT_LABEL: Partial<Record<MetricKey, string>> = {
+  page_views: "Page views",
+  cpl: "CPL",
+  booked_calls: "Bookings",
+  cost_per_booking: "Cost/booking",
+};
+
+/**
+ * Minimal period report: the same period controls as the Overview, portfolio
+ * totals with their change, and one row per client from performance_by_client.
+ */
 function ReportsPage() {
-  const { data: allClientsData, isLoading: clientsLoading } = useClientsData();
-  // Inactive accounts (Paused, Churn) are not worked actively: no totals or rows for them.
-  const clientsData = useMemo(
-    () => (allClientsData ?? []).filter(({ overview }) => !overview.is_inactive),
-    [allClientsData],
+  const period = usePeriodState();
+  const currentLabel = formatRangeLabel(period.range, period.currentYear);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Reports"
+        description={`Meta Ads results for ${currentLabel}${
+          period.compare ? `, compared with ${compareLabel(period)}` : ""
+        }. Reports that span several days count pro rata for the days inside the period.`}
+        actions={<PeriodControls state={period} />}
+      />
+      <SummarySection period={period} />
+      <ClientTable period={period} />
+    </div>
   );
-  const inactiveCount = (allClientsData?.length ?? 0) - clientsData.length;
-  const { data: performanceData, isLoading: reportsLoading } = useMonthToDatePerformance();
+}
+
+function SummarySection({ period }: { period: PeriodState }) {
+  const summary = usePerformanceSummary({
+    range: period.range,
+    compare: period.compare,
+    ...period.filters,
+    activeOnly: false,
+  });
+
+  if (summary.isPending)
+    return (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-busy="true">
+        {SUMMARY_CARDS.map((key) => (
+          <div key={key} className="h-[128px] animate-pulse rounded-xl bg-card shadow-card" />
+        ))}
+      </div>
+    );
+  if (summary.isError || !summary.data)
+    return (
+      <QueryFeedback
+        error
+        loadingLabel=""
+        errorLabel="Couldn't load the period totals."
+        onRetry={() => void summary.refetch()}
+        retrying={summary.isFetching}
+      />
+    );
+
+  const { current, previous } = summary.data;
+  const versus = period.compare ? compareLabel(period) : null;
+  return (
+    <section aria-label="Period totals" className="space-y-2">
+      <StatGrid count={SUMMARY_CARDS.length}>
+        {SUMMARY_CARDS.map((key) => {
+          const info = metricInfo(key);
+          return (
+            <StatCard
+              key={key}
+              label={info.label}
+              value={formatMetricValue(current[key], info.format)}
+              footer={
+                versus ? (
+                  <>
+                    <MetricDelta
+                      current={current[key]}
+                      previous={previous ? previous[key] : null}
+                      format={info.format}
+                      better={info.better}
+                    />
+                    <span className="text-muted-foreground">vs {versus}</span>
+                  </>
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </StatGrid>
+      {current.coverage.isEmpty ? (
+        <p className="px-1 text-xs text-muted-foreground">No reports in this period yet.</p>
+      ) : (
+        <div className="px-1">
+          <CoverageNote totals={current} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ClientTable({ period }: { period: PeriodState }) {
+  const { data: clients } = useClientsData();
+  const query = usePerformanceByClient({
+    range: period.range,
+    compare: period.compare,
+    ...period.filters,
+    activeOnly: false,
+  });
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("spend");
@@ -51,113 +177,88 @@ function ReportsPage() {
     }
   }
 
-  const byClient = useMemo(() => {
-    const map = new Map<string, ClientPerformanceMonthToDate>();
-    for (const row of performanceData ?? []) map.set(row.client_id, row);
-    return map;
-  }, [performanceData]);
-
-  const monthWindow = performanceData?.[0] ?? null;
-
   const rows = useMemo(() => {
-    const all = clientsData.map(({ client }) => {
-      const performance = byClient.get(client.id) ?? null;
-      const current = performance && performance.report_count > 0 ? performance : null;
-      return { client, performance, current };
-    });
-    const filtered = all.filter((r) => {
-      if (onlyMissing && r.current) return false;
-      const term = search.trim().toLowerCase();
-      if (term && !`${r.client.name} ${r.client.business ?? ""}`.toLowerCase().includes(term))
+    const names = new Map(
+      (clients ?? []).map(({ client }) => [
+        client.id,
+        { name: client.name, business: client.business },
+      ]),
+    );
+    const term = search.trim().toLowerCase();
+    const all = (query.data ?? []).map((performance) => ({
+      performance,
+      client: names.get(performance.client_id) ?? { name: "Unknown client", business: null },
+    }));
+    const filtered = all.filter(({ performance, client }) => {
+      if (onlyMissing && performance.current.report_count > 0) return false;
+      if (term && !`${client.name} ${client.business ?? ""}`.toLowerCase().includes(term))
         return false;
       return true;
     });
     const dir = sortDir === "asc" ? 1 : -1;
-    const value = (row: (typeof all)[number]) => {
+    const value = (performance: ClientPerformance) => {
+      const c = performance.current;
       switch (sortKey) {
-        case "period":
-          return row.current?.covered_days ?? -1;
+        case "coverage":
+          return c.covered_days;
         case "spend":
-          return row.current?.spend ?? -1;
+          return c.spend ?? -1;
         case "leads":
-          return row.current?.leads ?? -1;
+          return c.leads ?? -1;
         case "cpl":
-          return row.current?.cpl ?? -1;
+          return c.cpl ?? -1;
         case "booked":
-          return row.current?.booked_calls ?? -1;
+          return c.booked_calls ?? -1;
+        case "revenue":
+          return c.revenue ?? -1;
+        case "roas":
+          return c.roas ?? -1;
         default:
           return 0;
       }
     };
     return [...filtered].sort((a, b) =>
       sortKey === "client"
-        ? dir * a.client.name.localeCompare(b.client.name)
-        : dir * (value(a) - value(b)),
+        ? dir *
+          (a.client.business || a.client.name).localeCompare(b.client.business || b.client.name)
+        : dir * (value(a.performance) - value(b.performance)),
     );
-  }, [clientsData, byClient, onlyMissing, search, sortKey, sortDir]);
+  }, [clients, query.data, onlyMissing, search, sortKey, sortDir]);
 
-  // Portfolio totals and blended CPL come from portfolio_performance_month_to_date,
-  // computed over the same active clients as the rows below.
-  const { data: portfolio, isLoading: portfolioLoading } = usePortfolioMonthToDate();
-  const summary = {
-    total: portfolio?.active_clients ?? clientsData.length,
-    withData: portfolio?.clients_with_data ?? 0,
-    spend: portfolio?.spend ?? 0,
-    leads: portfolio?.leads ?? 0,
-    booked: portfolio?.booked_calls ?? 0,
-    cpl: portfolio?.cpl ?? null,
-  };
-
-  const isLoading = clientsLoading || reportsLoading || portfolioLoading;
+  const columnCount = TABLE_METRICS.length + 2;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="eyebrow">Media buying</p>
-        <h1 className="mt-1.5 text-[26px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[30px]">
-          Reports
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Month to date
-          {monthWindow
-            ? ` (${formatReportPeriod(monthWindow.window_start, monthWindow.window_end)})`
-            : ""}{" "}
-          per client. Each day counts once: when reports overlap, the most specific one (shortest
-          period) wins.
-          {inactiveCount > 0 &&
-            ` ${inactiveCount} inactive client${inactiveCount === 1 ? "" : "s"} not counted.`}
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard label="Reported this month" value={`${summary.withData}/${summary.total}`} />
-        <SummaryCard label="Spend" value={formatCurrency(summary.spend, "USD")} />
-        <SummaryCard
-          label="Leads · booked calls"
-          value={`${formatDecimal(summary.leads, { maximumFractionDigits: 0 })} · ${formatDecimal(summary.booked, { maximumFractionDigits: 0 })}`}
-        />
-        <SummaryCard label="Blended CPL" value={formatCurrency(summary.cpl, "USD")} />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          placeholder="Search by client or business"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-64 rounded-md border border-input bg-background px-3 text-sm"
-        />
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={onlyMissing}
-            onChange={(e) => setOnlyMissing(e.target.checked)}
+    <section aria-labelledby="reports-clients" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id="reports-clients"
+          className="text-[19px] leading-tight font-bold tracking-[-0.015em] sm:text-[22px]"
+        >
+          By client
+        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <Input
+            type="search"
+            aria-label="Search clients"
+            placeholder="Search by client or business"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
           />
-          Only clients without a report this month
-        </label>
+          <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={onlyMissing}
+              onChange={(e) => setOnlyMissing(e.target.checked)}
+              className="size-4 accent-[var(--primary)]"
+            />
+            Only clients without a report
+          </label>
+        </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
+        <table className={cn("w-full min-w-[1080px] text-sm", query.isFetching && "opacity-70")}>
           <thead className="border-b border-border text-left">
             <tr>
               <SortableTh
@@ -169,128 +270,136 @@ function ReportsPage() {
               />
               <SortableTh
                 label="Coverage"
-                sortKey="period"
+                sortKey="coverage"
                 currentKey={sortKey}
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <SortableTh
-                label="Spend"
-                sortKey="spend"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
-              <th className="px-3 py-2 font-medium">Impr.</th>
-              <th className="px-3 py-2 font-medium">CTR</th>
-              <th className="px-3 py-2 font-medium">CPC</th>
-              <SortableTh
-                label="Leads"
-                sortKey="leads"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
-              <SortableTh
-                label="CPL"
-                sortKey="cpl"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
-              <SortableTh
-                label="Booked"
-                sortKey="booked"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
-              <th className="px-3 py-2 font-medium">Cost/booked</th>
-              <th className="px-3 py-2 font-medium" title="CPL change vs the same days last month">
-                CPL vs last month
-              </th>
+              {TABLE_METRICS.map((column) => {
+                const label = SHORT_LABEL[column.key] ?? metricInfo(column.key).label;
+                return column.sort ? (
+                  <SortableTh
+                    key={column.key}
+                    label={label}
+                    sortKey={column.sort}
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                ) : (
+                  <th key={column.key} className="px-3 py-2 text-xs font-semibold">
+                    {label}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {isLoading && (
+            {query.isPending && (
               <tr>
-                <td colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
-                  Loading...
+                <td colSpan={columnCount} className="px-4 py-6">
+                  <QueryFeedback
+                    error={false}
+                    loadingLabel="Loading clients..."
+                    errorLabel=""
+                    onRetry={() => undefined}
+                  />
                 </td>
               </tr>
             )}
-            {!isLoading && !rows.length && (
+            {query.isError && (
               <tr>
-                <td colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
-                  No clients found.
+                <td colSpan={columnCount} className="px-4 py-6">
+                  <QueryFeedback
+                    error
+                    loadingLabel=""
+                    errorLabel="Couldn't load the per-client totals."
+                    onRetry={() => void query.refetch()}
+                    retrying={query.isFetching}
+                  />
                 </td>
               </tr>
             )}
-            {rows.map(({ client, performance, current }) => {
-              const trend =
-                current?.cpl != null && performance?.previous_cpl != null
-                  ? current.cpl - performance.previous_cpl
-                  : null;
-              const cell = "px-3 py-2 text-xs tabular-nums text-muted-foreground";
+            {query.isSuccess && rows.length === 0 && (
+              <tr>
+                <td colSpan={columnCount}>
+                  {(query.data ?? []).length === 0 ? (
+                    <EmptyState
+                      compact
+                      icon={BarChart3}
+                      title="No clients in scope"
+                      description="Change the Partner or Niche filter."
+                    />
+                  ) : (
+                    <EmptyState
+                      compact
+                      icon={SearchX}
+                      title="No clients match"
+                      description="Change the search or clear the checkbox."
+                    />
+                  )}
+                </td>
+              </tr>
+            )}
+            {rows.map(({ performance, client }) => {
+              const current = performance.current;
+              const previous = performance.previous;
+              const reported = current.report_count > 0;
               return (
                 <tr
-                  key={client.id}
+                  key={performance.client_id}
                   className="border-b border-border last:border-0 hover:bg-muted/40"
                 >
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5">
                     <Link
                       to="/clients/$clientId"
-                      params={{ clientId: client.id }}
-                      className="font-medium hover:underline"
+                      params={{ clientId: performance.client_id }}
+                      search={{ section: "performance" }}
+                      className="font-semibold hover:underline"
                     >
-                      {client.name}
+                      {client.business || client.name}
                     </Link>
                     {client.business && (
-                      <span className="block text-[11px] text-muted-foreground">
-                        {client.business}
+                      <span className="block text-[11px] text-muted-foreground">{client.name}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    {reported ? (
+                      <span className={cn(current.isPartial && "font-medium text-warning")}>
+                        {current.covered_days}/{current.days} days
                       </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {current?.covered_from && current.covered_to ? (
-                      <>
-                        {formatReportPeriod(current.covered_from, current.covered_to)}
-                        <span className="block text-[11px]">
-                          {current.covered_days} day{current.covered_days === 1 ? "" : "s"} ·{" "}
-                          {current.report_count} report{current.report_count === 1 ? "" : "s"}
-                        </span>
-                      </>
                     ) : (
-                      "No report this month"
+                      "No report"
                     )}
                   </td>
-                  <td className={cell}>{formatCurrency(current?.spend, "USD")}</td>
-                  <td className={cell}>{formatInteger(current?.impressions)}</td>
-                  <td className={cell}>{formatPercentage(current?.ctr)}</td>
-                  <td className={cell}>{formatCurrency(current?.cpc, "USD")}</td>
-                  <td className={cell}>
-                    {formatDecimal(current?.leads, { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className={cell}>{formatCurrency(current?.cpl, "USD")}</td>
-                  <td className={cell}>
-                    {formatDecimal(current?.booked_calls, { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className={cell}>{formatCurrency(current?.cost_per_booked_call, "USD")}</td>
-                  <td className={cell}>
-                    {trend === null
-                      ? "—"
-                      : trend > 0
-                        ? `▲ +${formatCurrency(trend, "USD")}`
-                        : trend < 0
-                          ? `▼ ${formatCurrency(trend, "USD")}`
-                          : "—"}
-                  </td>
+                  {TABLE_METRICS.map((column) => {
+                    const info = metricInfo(column.key);
+                    return (
+                      <td
+                        key={column.key}
+                        className="px-3 py-2.5 text-xs whitespace-nowrap tabular-nums"
+                      >
+                        <span className={cn(!reported && "text-muted-foreground")}>
+                          {formatMetricValue(current[column.key], info.format)}
+                        </span>
+                        {column.delta && period.compare && reported && (
+                          <MetricDelta
+                            className="block text-[11px]"
+                            current={current[column.key]}
+                            previous={previous ? previous[column.key] : null}
+                            format={info.format}
+                            better={info.better}
+                          />
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }

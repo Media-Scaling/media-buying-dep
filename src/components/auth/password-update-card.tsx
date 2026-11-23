@@ -4,6 +4,13 @@ import { MIN_PASSWORD_LENGTH, validateNewPassword } from "@/lib/auth-password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AuthBrand,
+  authCardClass,
+  authLeadClass,
+  authPageClass,
+  authTitleClass,
+} from "@/components/auth/auth-brand";
 
 type PasswordUpdateCardProps = {
   title: string;
@@ -13,6 +20,8 @@ type PasswordUpdateCardProps = {
   onSuccess: () => void;
   onInvalidBack?: () => void;
   readLinkErrors?: boolean;
+  /** Sign-in screens show the Media Scaling mark and a centered title. */
+  brand?: boolean;
 };
 
 type SessionState = "checking" | "ready" | "invalid";
@@ -31,6 +40,7 @@ export function PasswordUpdateCard({
   onSuccess,
   onInvalidBack,
   readLinkErrors = true,
+  brand = false,
 }: PasswordUpdateCardProps) {
   const [sessionState, setSessionState] = useState<SessionState>("checking");
   const [password, setPassword] = useState("");
@@ -88,9 +98,19 @@ export function PasswordUpdateCard({
   }
 
   return (
-    <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-sm">
-      <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    <div className={brand ? authCardClass : "w-full max-w-md rounded-xl bg-card p-5 shadow-card"}>
+      {brand ? (
+        <>
+          <AuthBrand />
+          <h1 className={authTitleClass}>{title}</h1>
+          <p className={authLeadClass}>{description}</p>
+        </>
+      ) : (
+        <>
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>
+        </>
+      )}
 
       {sessionState === "checking" && (
         <p className="mt-6 text-sm text-muted-foreground">Validating your session...</p>

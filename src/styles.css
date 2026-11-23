@@ -5,22 +5,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Media Scaling design system (Media Buying Hub).
+ * Media Scaling design system (Media Buying Hub), Apple-inspired.
  *
- * Reference: the Media Buying Hub visual reference (leadership dashboard model
- * + mediascaling.com). Light and dark tokens below; the viewer picks light,
- * dark or system, applied as the `.dark` class plus `data-theme` on <html> by
- * the inline script in __root.tsx.
+ * The UI reads like macOS / iOS system UI: the system font stack (SF Pro on
+ * Apple devices, Inter elsewhere), a grey grouped background with white
+ * surfaces, hairline separators, a translucent sidebar and pill buttons.
+ * Media Scaling's identity stays in the brand blue accent and the Montserrat
+ * "MEDIA SCALING" lockup in the sidebar (the only Montserrat on screen).
  *
- * Fonts: Montserrat (UI and headings) and JetBrains Mono (labels, dates,
- * supporting numbers). Brand blue #2356D9 for primary actions; the main CTA
- * buttons use the navy gradient (Button variant="cta").
+ * Theme: follows the OS by default; the theme toggle can force light or dark.
+ * The inline script in __root.tsx sets the `.dark` class and `data-theme`.
+ *
+ * Accent: `primary` is the accent for text, icons and small marks (#2356d9
+ * light, #6b93ff dark so it stays AA on dark surfaces). Filled controls
+ * (primary buttons, the active sidebar item, checked controls) use
+ * `primary-fill` with white text (#2356d9 light, #2f62e6 dark).
  *
  * STATUS COLORS (one meaning each, used by every chip, cell and bar):
  *   success  green   approved / live
  *   info     blue    sent / in progress
  *   warning  amber   waiting / needs attention
- *   violet   violet  being built
+ *   violet   purple  being built
  *   grey     grey    not started / paused
  *   destructive red  errors and destructive actions only
  * The *-soft tokens are the tinted backgrounds for text in the matching color.
@@ -41,14 +46,22 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-elevated: var(--elevated);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
+  --color-primary-fill-foreground: var(--primary-fill-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-sunk: var(--sunk);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-separator: var(--separator);
+  --color-chevron: var(--chevron);
+  --color-segment: var(--segment);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -82,142 +95,162 @@
   --color-violet-soft: var(--violet-soft);
   --color-grey: var(--grey);
   --color-grey-soft: var(--grey-soft);
-  --color-ink: var(--ink);
-  --color-ink-foreground: var(--ink-foreground);
-  --color-ink-muted: var(--ink-muted);
-  --color-ink-line: var(--ink-line);
-  --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Montserrat", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow-card: var(--card-shadow);
+  --shadow-popover: var(--popover-shadow);
+  --shadow-control: var(--control-shadow);
+  --shadow-segment: var(--segment-shadow);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, system-ui, sans-serif;
+  /* Brand lockup only ("MEDIA SCALING" in the sidebar and on the sign-in card). */
+  --font-display: Montserrat, -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
+  /* Code-like values only (CSV column names); never UI chrome. */
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
-  /* 12px base: rounded-lg 12, rounded-xl 16 (cards), rounded-2xl 20, rounded-3xl 24. */
+  /* 12px base: rounded-lg 12 (popovers), rounded-xl 16 (cards, grouped lists). */
   --radius: 0.75rem;
   color-scheme: light;
 
-  --background: #f6f7fa;
-  --foreground: #0a0c12;
-  --foreground-2: #2a2e38;
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
+  --foreground-2: #3a3a3c;
   --card: #ffffff;
-  --card-foreground: #0a0c12;
-  --popover: #ffffff;
-  --popover-foreground: #0a0c12;
+  --card-foreground: #1d1d1f;
+  --popover: rgb(250 250 252 / 0.96);
+  --popover-foreground: #1d1d1f;
+  --elevated: rgb(250 250 252 / 0.96);
 
   --primary: #2356d9;
   --primary-foreground: #ffffff;
-  --primary-soft: #e6eefb;
+  --primary-fill: #2356d9;
+  --primary-fill-foreground: #ffffff;
+  --primary-soft: rgb(35 86 217 / 0.1);
 
-  --secondary: #eef0f4;
-  --secondary-foreground: #0a0c12;
-  --muted: #eef0f4;
-  --muted-foreground: #5b6170;
-  --sunk: #eef0f4;
-  --accent: #eef0f4;
-  --accent-foreground: #0a0c12;
+  --fill: rgb(118 118 128 / 0.12);
+  --fill-strong: rgb(118 118 128 / 0.2);
+  --separator: rgb(60 60 67 / 0.18);
+  --chevron: #c7c7cc;
+  --segment: #ffffff;
 
-  --destructive: #c0262d;
+  --secondary: rgb(118 118 128 / 0.12);
+  --secondary-foreground: #1d1d1f;
+  --muted: #e5e5ea;
+  --muted-foreground: #6e6e73;
+  --sunk: #f2f2f7;
+  --accent: #f0f0f3;
+  --accent-foreground: #1d1d1f;
+
+  --destructive: #c4271b;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fde8e8;
-  --success: #0d7a47;
-  --success-soft: #e1f3e9;
-  --warning: #9a5200;
-  --warning-soft: #fff0d9;
-  --info: #2a68d0;
-  --info-soft: #e6eefb;
-  --violet: #5a36c8;
-  --violet-soft: #eee8fd;
-  --grey: #5b6170;
-  --grey-soft: #eceef2;
+  --destructive-soft: #fdeceb;
+  --success: #1b7f3b;
+  --success-soft: #e8f6ec;
+  --warning: #8a4a00;
+  --warning-soft: #fff4e0;
+  --info: #0a6fb8;
+  --info-soft: #e6f1fa;
+  --violet: #6e3cc8;
+  --violet-soft: #f1ebfb;
+  --grey: #636366;
+  --grey-soft: #f0f0f2;
 
-  --ink: #0a1122;
-  --ink-foreground: #ffffff;
-  --ink-muted: rgb(255 255 255 / 0.62);
-  --ink-line: rgb(255 255 255 / 0.12);
-
-  --border: #dde1e8;
-  --input: #cfd5df;
-  --ring: #2356d9;
+  --border: rgb(60 60 67 / 0.18);
+  --input: rgb(60 60 67 / 0.26);
+  --ring: rgb(35 86 217 / 0.45);
 
   --chart-1: #2356d9;
-  --chart-2: #0d7a47;
-  --chart-3: #5a36c8;
-  --chart-4: #9a5200;
-  --chart-5: #8a91a0;
+  --chart-2: #1b7f3b;
+  --chart-3: #6e3cc8;
+  --chart-4: #c27400;
+  --chart-5: #8e8e93;
 
-  /* The sidebar is navy in both themes (the logo only works on dark). */
-  --sidebar: #0a1122;
-  --sidebar-foreground: #eaf0fa;
-  --sidebar-muted: #8b96ae;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  --popover-shadow: 0 14px 40px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  --control-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  --segment-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+
+  --sidebar: rgb(236 236 240 / 0.72);
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-muted: #636366;
   --sidebar-primary: #2356d9;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(255 255 255 / 0.07);
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(150 175 230 / 0.14);
-  --sidebar-ring: #6f9bff;
+  --sidebar-accent: rgb(0 0 0 / 0.05);
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgb(0 0 0 / 0.1);
+  --sidebar-ring: rgb(35 86 217 / 0.45);
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #070a12;
-  --foreground: #eaf0fa;
-  --foreground-2: #c5cde0;
-  --card: #0f1524;
-  --card-foreground: #eaf0fa;
-  --popover: #0f1524;
-  --popover-foreground: #eaf0fa;
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --foreground-2: #d1d1d6;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: #2c2c2e;
+  --popover-foreground: #f5f5f7;
+  --elevated: #2c2c2e;
 
-  --primary: #6f9bff;
-  --primary-foreground: #070a12;
-  --primary-soft: rgb(111 155 255 / 0.15);
+  --primary: #6b93ff;
+  --primary-foreground: #000000;
+  --primary-fill: #2f62e6;
+  --primary-fill-foreground: #ffffff;
+  --primary-soft: rgb(107 147 255 / 0.16);
 
-  --secondary: #151c2e;
-  --secondary-foreground: #eaf0fa;
-  --muted: #151c2e;
-  --muted-foreground: #8b96ae;
-  --sunk: #151c2e;
-  --accent: #1a2236;
-  --accent-foreground: #eaf0fa;
+  --fill: rgb(118 118 128 / 0.24);
+  --fill-strong: rgb(118 118 128 / 0.32);
+  --separator: rgb(84 84 88 / 0.6);
+  --chevron: #5a5a5e;
+  --segment: #636366;
 
-  --destructive: #f2777c;
-  --destructive-foreground: #070a12;
-  --destructive-soft: rgb(242 119 124 / 0.14);
-  --success: #4fd69d;
-  --success-soft: rgb(79 214 157 / 0.13);
-  --warning: #f2b441;
-  --warning-soft: rgb(242 180 65 / 0.14);
-  --info: #6f9bff;
-  --info-soft: rgb(111 155 255 / 0.15);
-  --violet: #a78bfa;
-  --violet-soft: rgb(167 139 250 / 0.14);
-  --grey: #8b96ae;
-  --grey-soft: rgb(140 150 175 / 0.13);
+  --secondary: rgb(118 118 128 / 0.24);
+  --secondary-foreground: #f5f5f7;
+  --muted: #3a3a3c;
+  --muted-foreground: #98989d;
+  --sunk: #242426;
+  --accent: #2c2c2e;
+  --accent-foreground: #f5f5f7;
 
-  --ink: #0d1528;
-  --ink-foreground: #ffffff;
-  --ink-muted: rgb(255 255 255 / 0.62);
-  --ink-line: rgb(150 175 230 / 0.16);
+  --destructive: #ff6961;
+  --destructive-foreground: #000000;
+  --destructive-soft: rgb(255 105 97 / 0.16);
+  --success: #30d158;
+  --success-soft: rgb(48 209 88 / 0.16);
+  --warning: #ffb340;
+  --warning-soft: rgb(255 159 10 / 0.18);
+  --info: #64d2ff;
+  --info-soft: rgb(100 210 255 / 0.14);
+  --violet: #bf9bff;
+  --violet-soft: rgb(191 155 255 / 0.16);
+  --grey: #98989d;
+  --grey-soft: rgb(118 118 128 / 0.24);
 
-  --border: rgb(150 175 230 / 0.14);
-  --input: rgb(150 175 230 / 0.22);
-  --ring: #6f9bff;
+  --border: rgb(84 84 88 / 0.6);
+  --input: rgb(84 84 88 / 0.75);
+  --ring: rgb(107 147 255 / 0.55);
 
-  --chart-1: #6f9bff;
-  --chart-2: #4fd69d;
-  --chart-3: #a78bfa;
-  --chart-4: #f2b441;
-  --chart-5: #8b96ae;
+  --chart-1: #6b93ff;
+  --chart-2: #30d158;
+  --chart-3: #bf9bff;
+  --chart-4: #ffb340;
+  --chart-5: #8e8e93;
 
-  --sidebar: #0b1120;
-  --sidebar-foreground: #eaf0fa;
-  --sidebar-muted: #8b96ae;
-  --sidebar-primary: #6f9bff;
-  --sidebar-primary-foreground: #070a12;
-  --sidebar-accent: rgb(255 255 255 / 0.06);
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(150 175 230 / 0.12);
-  --sidebar-ring: #6f9bff;
+  --card-shadow: none;
+  --popover-shadow: 0 14px 40px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(84 84 88 / 0.65);
+  --control-shadow: 0 0 0 0.5px rgb(84 84 88 / 0.65);
+  --segment-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+
+  --sidebar: rgb(28 28 30 / 0.82);
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-muted: #98989d;
+  --sidebar-primary: #2f62e6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.07);
+  --sidebar-accent-foreground: #f5f5f7;
+  --sidebar-border: rgb(84 84 88 / 0.6);
+  --sidebar-ring: rgb(107 147 255 / 0.55);
 }
 
 @layer base {
@@ -233,24 +266,26 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: 14px;
+    line-height: 1.45;
     font-weight: 400;
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1 {
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: -0.022em;
   }
 
   h2 {
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: -0.015em;
   }
 
   h3 {
-    font-weight: 700;
+    font-weight: 600;
   }
 
   /* Numbers in columns must line up. */
@@ -258,14 +293,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /*
-   * Default table look (utilities still win): 12px/600 muted header on the
-   * sunk surface, cells separated by a bottom border.
-   */
-  thead {
-    background-color: var(--color-sunk);
-  }
-
+  /* Plain list header (Finder-like): 12px/600 secondary on the surface. */
   thead th {
     font-size: 12px;
     font-weight: 600;
@@ -274,21 +302,19 @@
     color: var(--color-muted-foreground);
     white-space: nowrap;
   }
+
+  ::selection {
+    background-color: rgb(35 86 217 / 0.22);
+  }
 }
 
 @layer components {
-  /* Section label: mono 11px caps in brand blue. */
+  /* Small caps line above a large title (the date on the Overview). */
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.14em;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
-    color: var(--color-primary);
-  }
-
-  /* Main CTA: the mediascaling.com navy-to-blue gradient. */
-  .bg-cta {
-    background-image: linear-gradient(0deg, #060647 0%, #2356d9 100%);
+    color: var(--color-muted-foreground);
   }
 }

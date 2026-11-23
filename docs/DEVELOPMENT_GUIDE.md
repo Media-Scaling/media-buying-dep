@@ -74,13 +74,24 @@ the navigation.
 
 ### Design system
 
-`src/styles.css` holds the Media Scaling tokens (light and dark), Montserrat + JetBrains Mono
-and the status colors: green = approved/live, blue = sent/in progress, amber = waiting or
-attention, violet = being built, grey = not started/paused. Use the shared pieces in
-`components/app` (`PageBand`, `PageHeader`, `Segmented`, `PillSelect`, `StageBar`,
-`AssetBar`, `EmptyState`, `Legend`, `status-tone.ts`) and the `cta` button variant for main
-actions instead of per-screen colors. The theme (light, dark, system) is applied by the inline
-script from `components/app/theme-script.ts`.
+`src/styles.css` holds the Media Scaling tokens (light and dark) in an Apple-inspired system:
+the system font stack (SF Pro on Apple devices, Inter elsewhere), a grey grouped background
+with white surfaces (`bg-card shadow-card`, radius 16), hairline separators, a translucent
+sidebar and pill buttons. Montserrat is used only for the "MEDIA SCALING" lockup. The accent is
+`primary` for text and icons and `primary-fill` for filled controls. Status colors keep one
+meaning each: green = approved/live, blue = sent/in progress, amber = waiting or attention,
+violet = being built, grey = not started/paused. Use the shared pieces in `components/app`
+(`PageBand`/`PageHeader` large-title headers, `StatCard`, `GroupedList`/`GroupedListRow`,
+`SegmentedControl`, `PopUpButton`/`PillSelect` filters, `StageBar`, `AssetBar`, `EmptyState`,
+`Legend`, `status-tone.ts`) instead of per-screen colors. Period screens (Overview, Clients, Reports) share
+`PeriodControls` (range, Compare menu, Partner / Niche) and `usePeriodState`, which keep the
+period, comparison and filters in the URL search params (`period`, `compare`, `cmpFrom`,
+`cmpTo`, `partner`, `niche`; parsing in `features/media-buying/period-search.ts`). Charts are
+small inline SVG components (`Sparkline`, `FunnelChart`); deltas use `MetricDelta` /
+`MetricRow`, colored by `PERFORMANCE_METRICS.better`. Funnel step ratios (opt-in, booked,
+close) are a division of two period totals in `features/media-buying/period-display.ts`. The theme follows the OS by default
+and the theme toggle can force light or dark; it is applied by the inline script from
+`components/app/theme-script.ts`.
 
 ## 3. Supabase clients and trust boundaries
 
@@ -127,7 +138,8 @@ deprecated mirrors; see [DATA_MODEL.md](DATA_MODEL.md) section 9.
 `clients.phase` holds the 7 delivery stages (Onboarding, Build, Approval, Editing, Go live,
 Optimize, Scale) plus Paused. Paused and Churn statuses are inactive and stay out of every
 indicator. Report and ad-test metrics store spend, impressions, clicks, leads and booked
-calls; CTR, CPC, CPL and cost per booked call are generated columns.
+calls (reports also page views, sales and revenue since `0008`); CTR, CPC, CPL, cost per
+booked call, connect rate, cost per sale and ROAS are generated columns.
 
 `activity_events` deliberately keeps UUIDs without foreign keys so audit history survives
 deletion of a user or client. It is immutable to authenticated application users and is
@@ -140,6 +152,10 @@ Database views (all `security_invoker`). Every client indicator is defined once,
   paused/inactive, ads live, stalled, needs attention, risk score, month to date);
 - `portfolio_performance_month_to_date`: portfolio totals and blended metrics over active clients;
 - `client_performance_month_to_date`: month to date per client, each day counted once;
+- period RPCs (`0008`): `performance_summary`, `performance_by_client`, `performance_series`
+  and `pipeline_series` for any date range and comparison period; hooks in
+  `features/media-buying/queries.ts` and `features/portfolio/queries.ts`, shapes in
+  `features/media-buying/performance-model.ts`, presets in `lib/compare-periods.ts`;
 - `am_operation_overview`: manager-only aggregate per internal owner, with `client_partners`;
 - `operational_group_portfolio`: group-to-client mapping;
 - `client_progress`, `client_risk_overview`: deprecated projections of `client_overview`,

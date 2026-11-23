@@ -97,7 +97,7 @@ export function ClientForm({ client }: { client: Client }) {
   }
 
   return (
-    <form onSubmit={save} className="overflow-hidden rounded-xl border border-border bg-card">
+    <form onSubmit={save} className="overflow-hidden rounded-xl bg-card shadow-card">
       {/* Viewer: every field shown, none editable. */}
       <fieldset disabled={!canWrite} className="contents">
         <ClientFieldsSections

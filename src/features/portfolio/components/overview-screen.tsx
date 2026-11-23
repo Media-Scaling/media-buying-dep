@@ -1,113 +1,63 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowRight, CheckCircle2, Users } from "lucide-react";
+import { BarChart3, CheckCircle2, Users } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/app/chip";
 import { EmptyState, Legend } from "@/components/app/empty-state";
-import { PageBand, SectionTitle } from "@/components/app/page-band";
-import { AssetBar, StageBar } from "@/components/app/progress-bars";
-import { phaseTone, toneClass, toneFill } from "@/components/app/status-tone";
-import { CLIENT_PHASES, DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
-import type { ClientOverviewRow } from "../client-overview";
+import { FunnelChart } from "@/components/app/funnel-chart";
+import { GroupedList, GroupedListRow, InitialsAvatar } from "@/components/app/grouped-list";
+import { MetricRow } from "@/components/app/metric-delta";
+import { PageHeader, SectionTitle } from "@/components/app/page-band";
+import { PeriodControls } from "@/components/app/period-controls";
+import { usePeriodState, type PeriodState } from "@/components/app/use-period-state";
+import { CoverageNote } from "@/components/app/coverage-note";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { Sparkline } from "@/components/app/sparkline";
+import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
+import { toneClass } from "@/components/app/status-tone";
+import { usePerformanceSummary } from "@/features/media-buying/queries";
+import { formatDayLabel, formatRangeLabel } from "@/features/media-buying/period-display";
+import type { PipelineSeriesPoint } from "@/features/media-buying/performance-model";
+import { DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
+import { businessDate } from "@/lib/business-calendar";
 import { cn } from "@/lib/utils";
-import {
-  inPipeline,
-  isAdsLive,
-  isPausedClient,
-  needsAttention,
-  pipelineColumnFor,
-  stageDistribution,
-} from "../overview-model";
+import type { ClientOverviewRow } from "../client-overview";
+import { inPipeline, isAdsLive, isPausedClient, needsAttention } from "../overview-model";
+import { usePipelineSeries } from "../queries";
 
 function todayLabel() {
   return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-}
-
-function stageLabel(phase: (typeof CLIENT_PHASES)[number]) {
-  const index = CLIENT_PHASES.indexOf(phase);
-  return phase === "Paused" ? phase : `${index + 1} ${phase}`;
 }
 
 export type OverviewScreenProps = {
   /** Rows of client_overview: every count below reads its flags. */
   rows: ClientOverviewRow[];
   canAddClient: boolean;
+  /** Writers see "Add report" in the empty funnel. */
+  canWrite: boolean;
 };
 
+const sectionLinkClass =
+  "rounded-md text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
+
 /** The dashboard Logan asked for: every ads client's progress at a glance. */
-export function OverviewScreen({ rows, canAddClient }: OverviewScreenProps) {
-  const pipeline = useMemo(() => inPipeline(rows), [rows]);
-  const distribution = useMemo(() => stageDistribution(pipeline), [pipeline]);
+export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenProps) {
+  const period = usePeriodState();
+  const scoped = useMemo(() => rows.filter(period.matchesClient), [rows, period]);
+  const pipeline = useMemo(() => inPipeline(scoped), [scoped]);
   const attention = useMemo(() => needsAttention(pipeline), [pipeline]);
-  const progressRows = useMemo(
-    () =>
-      [...pipeline].sort(
-        (a, b) =>
-          Number(isPausedClient(a)) - Number(isPausedClient(b)) ||
-          (b.stage_number ?? 0) - (a.stage_number ?? 0) ||
-          b.assets_done - a.assets_done ||
-          a.name.localeCompare(b.name),
-      ),
-    [pipeline],
-  );
-
-  const paused = pipeline.filter(isPausedClient).length;
-  const live = pipeline.filter(isAdsLive).length;
-  const vslRecorded = pipeline.filter((row) => row.vsl_recorded).length;
-  const building = pipeline.filter((row) => row.is_building).length;
-  const maxCount = Math.max(1, ...distribution.map((d) => d.count));
-
-  const addClient = canAddClient ? (
-    <Button asChild className="bg-white text-[#0a1122] hover:bg-white/90">
-      <Link to="/clients/new">Add client</Link>
-    </Button>
-  ) : null;
+  const filtered = Boolean(period.partner || period.niche);
 
   return (
-    <div className="space-y-5">
-      <PageBand
-        eyebrow={`Media Buying · ${todayLabel()}`}
-        title="Ads client progress"
-        description="Where every ads client stands across the 7 delivery stages, and who needs a push."
-        actions={addClient}
-        stats={[
-          { label: "In pipeline", value: String(pipeline.length), hint: "churn excluded" },
-          { label: "Building", value: String(building), hint: "stages 1-4" },
-          { label: "VSLs recorded", value: String(vslRecorded), hint: "asset approved" },
-          { label: "Ads live", value: String(live), hint: "stage 5+ (Go live)" },
-          { label: "Paused", value: String(paused), hint: "on hold" },
-        ]}
-      >
-        <div className="border-t border-ink-line px-5 py-4 sm:px-7">
-          <p className="font-mono text-[11px] tracking-[0.12em] text-ink-muted uppercase">
-            Clients at each stage
-          </p>
-          <ol className="mt-2.5 grid grid-cols-4 gap-1.5 sm:grid-cols-8">
-            {distribution.map(({ phase, count }) => (
-              <li
-                key={phase}
-                className={cn(
-                  "rounded-lg border border-ink-line px-2.5 py-2",
-                  count > 0 ? "bg-white/[0.06]" : "opacity-60",
-                )}
-              >
-                <span className="block font-mono text-[10px] text-ink-muted">
-                  {phase === "Paused" ? "P" : CLIENT_PHASES.indexOf(phase) + 1}
-                </span>
-                <span className="block truncate text-[11px] font-semibold text-white/85">
-                  {phase}
-                </span>
-                <span className="mt-0.5 block text-xl leading-none font-bold tabular-nums">
-                  {count}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </PageBand>
+    <div className="space-y-7">
+      <PageHeader
+        eyebrow={todayLabel()}
+        title="Overview"
+        actions={<PeriodControls state={period} />}
+      />
 
-      {pipeline.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card">
+      {rows.length === 0 ? (
+        <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             icon={Users}
             title="No ads clients yet"
@@ -115,10 +65,10 @@ export function OverviewScreen({ rows, canAddClient }: OverviewScreenProps) {
             action={
               canAddClient && (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button asChild variant="cta">
+                  <Button asChild>
                     <Link to="/clients/new">Add client</Link>
                   </Button>
-                  <Button asChild variant="outline">
+                  <Button asChild variant="secondary">
                     <Link to="/clients/import">Import CSV</Link>
                   </Button>
                 </div>
@@ -128,177 +78,73 @@ export function OverviewScreen({ rows, canAddClient }: OverviewScreenProps) {
         </section>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-            <section className="min-w-0 rounded-xl border border-border bg-card p-[18px] sm:p-5">
-              <SectionTitle
-                eyebrow="Distribution"
-                title="Clients by stage"
-                aside={
-                  <Link
-                    to="/pipeline"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    Open pipeline <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                }
-              />
-              <ol className="mt-4 space-y-2.5">
-                {distribution.map(({ phase, count }) => (
-                  <li key={phase} className="grid grid-cols-[104px_1fr_28px] items-center gap-3">
-                    <span className="truncate text-[13px] font-medium">{stageLabel(phase)}</span>
-                    <span className="h-2.5 overflow-hidden rounded-full bg-muted">
-                      <span
-                        className={cn("block h-full rounded-full", toneFill[phaseTone[phase]])}
-                        style={{
-                          width: `${count === 0 ? 0 : Math.max(6, (count / maxCount) * 100)}%`,
-                        }}
-                      />
-                    </span>
-                    <span className="text-right font-mono text-[13px] font-medium tabular-nums">
-                      {count}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-4 border-t border-border pt-3">
-                <Legend
-                  items={[
-                    { label: "Onboarding", fill: toneFill.blue },
-                    { label: "Building", fill: toneFill.violet },
-                    { label: "Client approval", fill: toneFill.amber },
-                    { label: "Live", fill: toneFill.green },
-                    { label: "Paused", fill: toneFill.grey },
-                  ]}
-                />
-              </div>
-            </section>
+          <PipelineCards period={period} pipeline={pipeline} />
+          <FunnelSection period={period} canWrite={canWrite} />
 
-            <section className="min-w-0 rounded-xl border border-border bg-card p-[18px] sm:p-5">
+          <section aria-labelledby="overview-attention" className="min-w-0 space-y-2.5">
+            <div id="overview-attention">
               <SectionTitle
-                eyebrow="Today"
                 title="Needs attention"
                 aside={
                   attention.length > 0 && (
-                    <Chip tone={toneClass.amber}>
-                      {attention.length} client{attention.length === 1 ? "" : "s"}
-                    </Chip>
+                    <Link to="/clients" className={sectionLinkClass}>
+                      Show all clients
+                    </Link>
                   )
                 }
               />
-              {attention.length === 0 ? (
+            </div>
+            {attention.length === 0 ? (
+              <div className="rounded-xl bg-card shadow-card">
                 <EmptyState
                   compact
                   icon={CheckCircle2}
                   title="All clear"
-                  description="Nobody is waiting on the client, no asset was rejected and every client moved in the last 7 days."
+                  description={
+                    filtered
+                      ? "No client in this Partner or Niche needs attention."
+                      : "Nobody is waiting on the client, no asset was rejected and every client moved in the last 7 days."
+                  }
                 />
-              ) : (
-                <ul className="mt-3 divide-y divide-border">
-                  {attention.slice(0, 8).map(({ row, reasons }) => (
-                    <li key={row.client_id}>
-                      <Link
-                        to="/clients/$clientId"
-                        params={{ clientId: row.client_id }}
-                        className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      >
-                        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-warning-soft text-warning">
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            ) : (
+              <GroupedList aria-label="Clients that need attention">
+                {attention.slice(0, 8).map(({ row, reasons }) => {
+                  const title = row.business || row.name;
+                  const stage = row.stage_number
+                    ? `Stage ${row.stage_number} of ${DELIVERY_STAGE_COUNT}`
+                    : "Paused";
+                  return (
+                    <GroupedListRow
+                      key={row.client_id}
+                      asChild
+                      leading={<InitialsAvatar name={title} />}
+                      title={title}
+                      subtitle={`${cpDisplayName(row.client_partner)} · ${stage}`}
+                      trailing={
+                        <span className="flex max-w-[44vw] flex-wrap justify-end gap-1 sm:max-w-[260px]">
+                          {reasons.slice(0, 2).map((reason) => (
+                            <Chip key={reason.key} tone={toneClass.amber}>
+                              {reason.label}
+                            </Chip>
+                          ))}
+                          {reasons.length > 2 && (
+                            <Chip tone={toneClass.amber}>+{reasons.length - 2}</Chip>
+                          )}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-baseline gap-x-2">
-                            <span className="truncate text-sm font-bold">
-                              {row.business || row.name}
-                            </span>
-                            <span className="truncate text-xs text-muted-foreground">
-                              {row.business ? row.name : ""} · {cpDisplayName(row.client_partner)}
-                            </span>
-                          </span>
-                          <span className="mt-1 flex flex-wrap gap-1.5">
-                            {reasons.map((reason) => (
-                              <span
-                                key={reason.key}
-                                className="max-w-full truncate rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning"
-                              >
-                                {reason.label}
-                              </span>
-                            ))}
-                          </span>
-                        </span>
-                        <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground sm:block">
-                          {row.stage_number
-                            ? `${row.stage_number}/${DELIVERY_STAGE_COUNT}`
-                            : "Paused"}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {attention.length > 8 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  +{attention.length - 8} more on the Clients list.
-                </p>
-              )}
-            </section>
-          </div>
-
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="p-[18px] pb-3 sm:p-5 sm:pb-3">
-              <SectionTitle
-                eyebrow="Per client"
-                title="Progress"
-                aside={
-                  <Legend
-                    items={[
-                      { label: "Stage n/7", fill: toneFill.violet },
-                      { label: "Assets approved of 9", fill: toneFill.blue },
-                    ]}
-                  />
-                }
-              />
-            </div>
-            <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_110px_minmax(0,1.2fr)_minmax(0,1fr)] gap-4 border-y border-border bg-sunk px-5 py-2 text-xs font-semibold text-muted-foreground md:grid">
-              <span>Client</span>
-              <span>Client Partner</span>
-              <span>Stage</span>
-              <span>Progress</span>
-              <span>Assets</span>
-            </div>
-            <ul className="divide-y divide-border border-t border-border md:border-t-0">
-              {progressRows.map((row) => {
-                const column = pipelineColumnFor(row) ?? row.phase;
-                return (
-                  <li key={row.client_id}>
-                    <Link
-                      to="/clients/$clientId"
-                      params={{ clientId: row.client_id }}
-                      className="grid grid-cols-2 gap-x-4 gap-y-2 px-[18px] py-3 transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_110px_minmax(0,1.2fr)_minmax(0,1fr)] md:items-center"
+                      }
                     >
-                      <span className="col-span-2 min-w-0 md:col-span-1">
-                        <span className="block truncate text-sm font-bold">
-                          {row.business || row.name}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {row.business ? row.name : "No business set"}
-                          <span className="md:hidden"> · {cpDisplayName(row.client_partner)}</span>
-                        </span>
-                      </span>
-                      <span className="hidden truncate text-[13px] text-muted-foreground md:block">
-                        {cpDisplayName(row.client_partner)}
-                      </span>
-                      <span className="col-span-2 md:col-span-1">
-                        <Chip tone={toneClass[phaseTone[column]]}>{column}</Chip>
-                      </span>
-                      <StageBar
-                        phase={column}
-                        stage={isPausedClient(row) ? null : row.stage_number}
-                      />
-                      <AssetBar done={row.assets_done} total={row.assets_total} />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                      <Link to="/clients/$clientId" params={{ clientId: row.client_id }} />
+                    </GroupedListRow>
+                  );
+                })}
+              </GroupedList>
+            )}
+            {attention.length > 8 && (
+              <p className="px-1 text-xs text-muted-foreground">
+                +{attention.length - 8} more on the Clients list.
+              </p>
+            )}
           </section>
         </>
       )}
@@ -306,14 +152,299 @@ export function OverviewScreen({ rows, canAddClient }: OverviewScreenProps) {
   );
 }
 
+// --- Pipeline cards ---
+
+type PipelineKey = "in_pipeline" | "building" | "onboarding" | "ads_live" | "paused";
+
+const PIPELINE_CARDS: Array<{
+  key: PipelineKey;
+  label: string;
+  hint: string;
+  tone: StatTone;
+  /** Sparkline color. */
+  lineClass: string;
+  /** Color of an increase (a decrease is shown neutral). */
+  increaseClass: string;
+  count: (rows: ClientOverviewRow[]) => number;
+}> = [
+  {
+    key: "in_pipeline",
+    label: "In pipeline",
+    hint: "Churn excluded",
+    tone: "accent",
+    lineClass: "text-primary",
+    increaseClass: "text-success",
+    count: (rows) => rows.length,
+  },
+  {
+    key: "building",
+    label: "Building",
+    hint: "Stages 1 to 4",
+    tone: "violet",
+    lineClass: "text-violet",
+    increaseClass: "text-success",
+    count: (rows) => rows.filter((row) => row.is_building).length,
+  },
+  {
+    key: "onboarding",
+    label: "Onboarding",
+    hint: "Stage 1",
+    tone: "info",
+    lineClass: "text-info",
+    increaseClass: "text-success",
+    count: (rows) => rows.filter((row) => row.pipeline_column === "Onboarding").length,
+  },
+  {
+    key: "ads_live",
+    label: "Ads live",
+    hint: "Stage 5 and up",
+    tone: "success",
+    lineClass: "text-success",
+    increaseClass: "text-success",
+    count: (rows) => rows.filter(isAdsLive).length,
+  },
+  {
+    key: "paused",
+    label: "Paused",
+    hint: "On hold",
+    tone: "neutral",
+    lineClass: "text-grey",
+    increaseClass: "text-warning",
+    count: (rows) => rows.filter(isPausedClient).length,
+  },
+];
+
+function PipelineCards({
+  period,
+  pipeline,
+}: {
+  period: PeriodState;
+  pipeline: ClientOverviewRow[];
+}) {
+  const today = businessDate();
+  const endsToday = period.range.to >= today;
+  const compareDay = period.compare?.to ?? null;
+  const series = usePipelineSeries({ range: period.range, ...period.filters });
+  const compareSeries = usePipelineSeries(
+    { range: { from: compareDay ?? today, to: compareDay ?? today }, ...period.filters },
+    Boolean(compareDay),
+  );
+  const rangeLabel = formatRangeLabel(period.range, period.currentYear);
+  const points = series.data ?? [];
+  const endPoint = points.find((point) => point.day === period.range.to) ?? null;
+  const comparePoint = compareSeries.data?.[0] ?? null;
+
+  return (
+    <section aria-label="Pipeline">
+      <StatGrid count={PIPELINE_CARDS.length}>
+        {PIPELINE_CARDS.map((card) => {
+          // Today the live view is the source; a past range ends on its last day's snapshot.
+          const value = endsToday ? card.count(pipeline) : pointValue(endPoint, card.key);
+          const values = points.map((point) => pointValue(point, card.key));
+          return (
+            <StatCard
+              key={card.key}
+              label={card.label}
+              value={value === null ? "—" : String(value)}
+              hint={
+                endsToday ? card.hint : `On ${formatDayLabel(period.range.to, period.currentYear)}`
+              }
+              tone={card.tone}
+              footer={
+                compareDay ? (
+                  <PipelineDelta
+                    value={value}
+                    previous={
+                      compareSeries.isPending ? undefined : pointValue(comparePoint, card.key)
+                    }
+                    day={formatDayLabel(compareDay, period.currentYear)}
+                    increaseClass={card.increaseClass}
+                    failed={compareSeries.isError}
+                  />
+                ) : undefined
+              }
+            >
+              <div className={cn("mt-2.5", card.lineClass)}>
+                {series.isPending ? (
+                  <div className="h-8 animate-pulse rounded-md bg-fill" />
+                ) : (
+                  <Sparkline values={values} label={sparkLabel(card.label, rangeLabel, values)} />
+                )}
+              </div>
+            </StatCard>
+          );
+        })}
+      </StatGrid>
+      {series.isError && (
+        <p role="alert" className="mt-2 px-1 text-xs text-destructive">
+          Couldn't load the pipeline history.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => void series.refetch()}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function pointValue(point: PipelineSeriesPoint | null, key: PipelineKey) {
+  if (!point || !point.has_data) return null;
+  return point[key];
+}
+
+function sparkLabel(label: string, rangeLabel: string, values: Array<number | null>) {
+  const known = values.filter((value): value is number => value !== null);
+  if (known.length === 0) return `${label}, ${rangeLabel}: no history yet`;
+  return `${label}, ${rangeLabel}: from ${known[0]} to ${known[known.length - 1]}`;
+}
+
+function PipelineDelta({
+  value,
+  previous,
+  day,
+  increaseClass,
+  failed,
+}: {
+  value: number | null;
+  /** undefined while loading, null when that day has no history. */
+  previous: number | null | undefined;
+  day: string;
+  increaseClass: string;
+  failed: boolean;
+}) {
+  if (failed) return <span className="text-muted-foreground">Comparison unavailable</span>;
+  if (previous === undefined) return <span className="text-muted-foreground">Loading…</span>;
+  if (previous === null || value === null)
+    return <span className="text-muted-foreground">No history yet</span>;
+  const delta = value - previous;
+  return (
+    <>
+      <span className={cn("font-semibold", delta > 0 ? increaseClass : "text-muted-foreground")}>
+        {delta === 0 ? "No change" : delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
+      </span>
+      <span className="text-muted-foreground">vs {day}</span>
+    </>
+  );
+}
+
+// --- Funnel and costs ---
+
+const COST_METRICS = ["spend", "cpl", "cost_per_booking", "revenue", "roas"] as const;
+
+function FunnelSection({ period, canWrite }: { period: PeriodState; canWrite: boolean }) {
+  const summary = usePerformanceSummary({
+    range: period.range,
+    compare: period.compare,
+    ...period.filters,
+    activeOnly: false,
+  });
+  const currentLabel = formatRangeLabel(period.range, period.currentYear);
+  const previousLabel = period.compare
+    ? formatRangeLabel(period.compare, period.currentYear)
+    : null;
+  const data = summary.data;
+  const current = data?.current ?? null;
+  const previous = data?.previous ?? null;
+
+  return (
+    <section aria-labelledby="overview-funnel" className="space-y-2.5">
+      <div id="overview-funnel">
+        <SectionTitle
+          title="Funnel"
+          aside={
+            <Legend
+              items={[
+                { label: currentLabel, fill: "bg-primary" },
+                ...(previousLabel ? [{ label: previousLabel, fill: "bg-fill-strong" }] : []),
+              ]}
+            />
+          }
+        />
+      </div>
+
+      {summary.isPending ? (
+        <div className="flex flex-wrap gap-3.5" aria-busy="true" aria-label="Loading funnel">
+          <div className="h-[300px] min-w-0 flex-[1_1_520px] animate-pulse rounded-xl bg-card shadow-card" />
+          <div className="h-[240px] min-w-0 flex-[1_1_300px] animate-pulse rounded-xl bg-card shadow-card" />
+        </div>
+      ) : summary.isError || !current ? (
+        <QueryFeedback
+          error
+          loadingLabel=""
+          errorLabel="Couldn't load the period totals."
+          onRetry={() => void summary.refetch()}
+          retrying={summary.isFetching}
+        />
+      ) : current.coverage.isEmpty ? (
+        <div className="rounded-xl bg-card shadow-card">
+          <EmptyState
+            compact
+            icon={BarChart3}
+            title="No reports in this period yet"
+            description={
+              canWrite
+                ? `Nothing was reported for ${currentLabel}. Reports are logged per client: open a client and add a report.`
+                : `Nothing was reported for ${currentLabel}.`
+            }
+            action={
+              canWrite && (
+                <Button asChild>
+                  <Link to="/clients">Add report</Link>
+                </Button>
+              )
+            }
+          />
+        </div>
+      ) : (
+        <div className={cn("flex flex-wrap gap-3.5", summary.isFetching && "opacity-70")}>
+          <div className="min-w-0 flex-[1_1_520px] rounded-xl bg-card p-4 shadow-card sm:p-5">
+            <FunnelChart
+              current={current}
+              previous={previous}
+              currentLabel={currentLabel}
+              previousLabel={previousLabel}
+            />
+            <CoverageNote totals={current} />
+          </div>
+          <ul
+            aria-label="Costs and return"
+            className="min-w-0 flex-[1_1_300px] self-start overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator"
+          >
+            {COST_METRICS.map((metric) => (
+              <MetricRow
+                key={metric}
+                metric={metric}
+                current={current[metric]}
+                previous={previous ? previous[metric] : undefined}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Loading placeholder with the same silhouette as the Overview. */
 export function OverviewSkeleton() {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading overview">
-      <div className="h-[260px] animate-pulse rounded-[22px] bg-ink" />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="h-72 animate-pulse rounded-xl border border-border bg-card" />
-        <div className="h-72 animate-pulse rounded-xl border border-border bg-card" />
+    <div className="space-y-8" aria-busy="true" aria-label="Loading overview">
+      <div className="space-y-2">
+        <div className="h-4 w-40 animate-pulse rounded-md bg-fill" />
+        <div className="h-9 w-56 animate-pulse rounded-lg bg-fill" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="h-[150px] animate-pulse rounded-xl bg-card shadow-card" />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-3.5">
+        <div className="h-72 min-w-0 flex-[1_1_520px] animate-pulse rounded-xl bg-card shadow-card" />
+        <div className="h-60 min-w-0 flex-[1_1_300px] animate-pulse rounded-xl bg-card shadow-card" />
       </div>
     </div>
   );

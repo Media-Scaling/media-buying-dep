@@ -126,7 +126,6 @@ function ClientListsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Settings"
         title="Client Partners & niches"
         description="The lists offered on every client. Archive entries you no longer use: clients that have them keep them."
       />
@@ -267,11 +266,9 @@ function LookupListPanel({
           <div className="mt-4 flex flex-wrap justify-center gap-2">{actions}</div>
         </div>
       ) : (
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <section className="overflow-hidden rounded-xl bg-card shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-              Active · {active.length}
-            </p>
+            <p className="text-xs font-semibold text-muted-foreground">Active · {active.length}</p>
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
           <ol className="divide-y divide-border">
@@ -345,8 +342,8 @@ function LookupListPanel({
       )}
 
       {archived.length > 0 && (
-        <Collapsible className="overflow-hidden rounded-xl border border-border bg-card">
-          <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none">
+        <Collapsible className="overflow-hidden rounded-xl bg-card shadow-card">
+          <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none">
             <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />
             Archived · {archived.length}
           </CollapsibleTrigger>
@@ -705,11 +702,9 @@ function ImportDialog({
 
 function ImportCount({ label, count }: { label: string; count: number }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-extrabold tabular-nums">{count}</p>
+    <div className="rounded-lg bg-fill px-3 py-2">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xl font-bold tabular-nums">{count}</p>
     </div>
   );
 }

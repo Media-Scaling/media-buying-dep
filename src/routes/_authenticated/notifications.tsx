@@ -59,7 +59,9 @@ function NotificationsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
+          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
+            Notifications
+          </h1>
           <p className="text-sm text-muted-foreground">
             Account assignments and operational updates for your portfolio.
           </p>
@@ -98,7 +100,7 @@ function NotificationsPage() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card">
         {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading...</p>}
         {!isLoading && !error && notifications?.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">

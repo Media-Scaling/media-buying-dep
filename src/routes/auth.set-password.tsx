@@ -19,8 +19,9 @@ function SetPasswordPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <PasswordUpdateCard
+        brand
         title="Create your password"
         description="Finish setting up your Media Buying Hub account."
         submitLabel="Create password"

@@ -4,6 +4,7 @@ import { canAccess, canWrite } from "@/features/management/access-control";
 import { useClientOverview } from "@/features/portfolio/queries";
 import { OverviewScreen, OverviewSkeleton } from "@/features/portfolio/components/overview-screen";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { property: "og:description", content: "Every ads client's progress at a glance." },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): PeriodSearch => parsePeriodSearch(search),
   component: OverviewPage,
 });
 
@@ -41,6 +43,7 @@ function OverviewPage() {
     <OverviewScreen
       rows={riskQuery.data}
       canAddClient={canWrite(profile?.role) && canAccess(profile?.role, "portfolio.view")}
+      canWrite={canWrite(profile?.role)}
     />
   );
 }

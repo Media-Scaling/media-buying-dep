@@ -2,6 +2,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import {
+  AuthBrand,
+  authCardClass,
+  authPageClass,
+  authTitleClass,
+} from "@/components/auth/auth-brand";
 import { hasOAuthError, oauthErrorMessage, parseOAuthCallback } from "@/lib/auth-access";
 import { profileAccessMessage, verifyProfileAccess } from "@/lib/auth-session";
 
@@ -77,22 +83,27 @@ function AuthCallbackPage() {
   }, [callback, navigate]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-sm">
-        <h1 className="text-lg font-semibold tracking-tight">Media Buying Hub</h1>
+    <div className={authPageClass}>
+      <div className={authCardClass}>
+        <AuthBrand />
+        <h1 className={authTitleClass}>Signing in</h1>
         {error ? (
           <>
-            <p className="mt-4 text-sm text-destructive" role="alert">
+            <p className="mt-4 text-center text-sm text-destructive" role="alert">
               {error}
             </p>
-            <Button asChild className="mt-6 w-full">
+            <Button asChild size="lg" className="mt-6 w-full">
               <Link to="/auth" replace>
                 Back to sign in
               </Link>
             </Button>
           </>
         ) : (
-          <p className="mt-4 text-sm text-muted-foreground" role="status" aria-live="polite">
+          <p
+            className="mt-4 text-center text-sm text-muted-foreground"
+            role="status"
+            aria-live="polite"
+          >
             Signing you in with Google...
           </p>
         )}

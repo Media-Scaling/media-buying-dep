@@ -40,7 +40,6 @@ export function TestSlotsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Media buying"
         title="Ad tests"
         description="Idea bank and ad tests for every client, by awareness level. Add and edit them on the client's Ad tests tab."
       />
@@ -99,7 +98,7 @@ export function TestSlotsPage() {
             </select>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl bg-card shadow-card">
             <table className="w-full text-sm">
               <thead className="border-b border-border text-left">
                 <tr>

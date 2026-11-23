@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { canAccess } from "@/features/management/access-control";
 import { useCanWrite, useCurrentProfile } from "@/features/management/queries";
@@ -34,6 +34,13 @@ import { PageBand } from "@/components/app/page-band";
 import { AssetBar, StageBar } from "@/components/app/progress-bars";
 import { PillSelect } from "@/components/app/segmented";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { PeriodControls } from "@/components/app/period-controls";
+import { usePeriodState } from "@/components/app/use-period-state";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
+import { ClientInspector } from "@/features/portfolio/components/client-inspector";
+import { cn } from "@/lib/utils";
 import { SearchX, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
@@ -42,11 +49,14 @@ import {
   CLIENT_PHASES,
   clientPartnerFilterOptions,
   cpDisplayName,
-  matchesClientPartner,
-  matchesLookupFilter,
   nicheFilterOptions,
   formatDate,
 } from "@/lib/am";
+
+type ClientsSearch = PeriodSearch & {
+  /** Client shown in the inspector. */
+  client?: string | undefined;
+};
 
 export const Route = createFileRoute("/_authenticated/clients/")({
   head: () => ({
@@ -65,6 +75,13 @@ export const Route = createFileRoute("/_authenticated/clients/")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // Period, compare, Partner / Niche and the selected client live in the URL.
+  validateSearch: (search: Record<string, unknown>): ClientsSearch => {
+    const out: ClientsSearch = parsePeriodSearch(search);
+    const client = typeof search["client"] === "string" ? search["client"] : "";
+    if (/^[A-Za-z0-9-]{1,64}$/.test(client)) out.client = client;
+    return out;
+  },
   component: ClientsPage,
 });
 
@@ -123,9 +140,13 @@ function ClientsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
-  const [productFilter, setProductFilter] = useState("");
   const [phase, setPhase] = useState("");
-  const [amFilter, setAmFilter] = useState("");
+  // Partner and Niche are shared with Overview and Reports through the URL.
+  const period = usePeriodState({ allowNone: true });
+  const { client: selectedClientId } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const isDesktop = useIsDesktop();
+  const inspectorTitleId = useId();
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [selectedClientIds, setSelectedClientIds] = useState<Set<string>>(() => new Set());
@@ -184,9 +205,8 @@ function ClientsPage() {
       const clientStatus = clientStatusFor(clientStatuses, client.status_id);
       if (status && clientStatus?.id !== status) return false;
       if (priority && client.offer !== priority) return false;
-      if (!matchesLookupFilter(client.niche_id, productFilter)) return false;
+      if (!period.matchesClient(client)) return false;
       if (phase && overview.phase !== phase) return false;
-      if (!matchesClientPartner(client.client_partner_id, amFilter)) return false;
       if (
         search &&
         !`${client.name} ${client.business ?? ""} ${overview.niche_name ?? ""} ${overview.status_name}`
@@ -231,22 +251,11 @@ function ClientsPage() {
           return 0;
       }
     });
-  }, [
-    data,
-    status,
-    priority,
-    productFilter,
-    phase,
-    amFilter,
-    search,
-    sortKey,
-    sortDir,
-    clientStatuses,
-  ]);
+  }, [data, status, priority, period, phase, search, sortKey, sortDir, clientStatuses]);
 
   useEffect(() => {
     setSelectedClientIds(new Set());
-  }, [status, priority, productFilter, phase, amFilter, search]);
+  }, [status, priority, period.partner, period.niche, phase, search]);
 
   const allRowsSelected =
     rows.length > 0 && rows.every(({ client }) => selectedClientIds.has(client.id));
@@ -297,6 +306,21 @@ function ClientsPage() {
     setBulkUpdating(false);
   }
 
+  const selectedRow = selectedClientId
+    ? ((data ?? []).find(({ client }) => client.id === selectedClientId)?.overview ?? null)
+    : null;
+
+  function selectClient(clientId: string | null) {
+    void navigate({
+      search: (previous) => {
+        const next = { ...previous };
+        if (clientId) next.client = clientId;
+        else delete next.client;
+        return next;
+      },
+    });
+  }
+
   const summary = useMemo(() => {
     // The list shows every client; the indicators count active accounts only.
     const all = (data ?? []).filter(({ overview }) => !overview.is_inactive);
@@ -314,19 +338,13 @@ function ClientsPage() {
   return (
     <div className="space-y-5">
       <PageBand
-        eyebrow="Media Buying · Portfolio"
         title="Clients"
         description="Every ads client with its Client Partner, offer, stage and assets."
         actions={
           <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
-                >
+                <Button type="button" variant="secondary">
                   Columns
                 </Button>
               </DropdownMenuTrigger>
@@ -351,18 +369,8 @@ function ClientsPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             {canImport && (
-              <Button
-                asChild
-                size="sm"
-                variant="ghost"
-                className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
-              >
+              <Button asChild variant="secondary">
                 <Link to="/clients/import">Import CSV</Link>
-              </Button>
-            )}
-            {canWrite && (
-              <Button asChild size="sm" className="bg-white text-[#0a1122] hover:bg-white/90">
-                <Link to="/clients/new">Add client</Link>
               </Button>
             )}
           </>
@@ -387,17 +395,16 @@ function ClientsPage() {
         <Input
           type="search"
           aria-label="Search clients"
-          placeholder="Search name, business or niche"
+          placeholder="Filter by name, business or niche"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-full rounded-full bg-card px-4 sm:w-64"
+          className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
         />
-        <PillSelect
-          label="Client Partner"
-          value={amFilter}
-          onChange={setAmFilter}
-          allLabel="All Client Partners"
-          options={cpOptions}
+        <PeriodControls
+          state={period}
+          allowNone
+          partnerOptions={cpOptions}
+          nicheOptions={nicheOptions}
         />
         <PillSelect
           label="Stage"
@@ -426,23 +433,15 @@ function ClientsPage() {
           allLabel="All offers"
           options={CLIENT_OFFERS.map((value) => ({ value, label: value }))}
         />
-        <PillSelect
-          label="Niche"
-          value={productFilter}
-          onChange={setProductFilter}
-          allLabel="All niches"
-          options={nicheOptions}
-        />
-        {(status || priority || productFilter || phase || amFilter || search) && (
+        {(status || priority || period.partner || period.niche || phase || search) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setStatus("");
               setPriority("");
-              setProductFilter("");
               setPhase("");
-              setAmFilter("");
+              period.update({ partner: "", niche: "" });
               setSearch("");
             }}
           >
@@ -489,244 +488,296 @@ function ClientsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[880px] text-sm">
-          <thead className="border-b border-border text-left">
-            <tr>
-              {canWrite && (
-                <th className="w-10 px-3 py-2">
-                  <Checkbox
-                    aria-label="Select all visible clients"
-                    checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}
-                    onCheckedChange={(checked) => toggleAllRows(checked === true)}
-                  />
-                </th>
-              )}
-              <SortableTh
-                label="Client"
-                sortKey="name"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
-              {visibleColumnSet.has("am") && (
-                <SortableTh
-                  label="CP"
-                  sortKey="am"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("priority") && (
-                <SortableTh
-                  label="Offer"
-                  sortKey="priority"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("product") && (
-                <SortableTh
-                  label="Niche"
-                  sortKey="product"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("status") && (
-                <SortableTh
-                  label="Status"
-                  sortKey="status"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("phase") && (
-                <SortableTh
-                  label="Stage"
-                  sortKey="phase"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("checklist") && (
-                <SortableTh
-                  label="Assets"
-                  sortKey="checklist"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-              {visibleColumnSet.has("updated") && (
-                <SortableTh
-                  label="Last update"
-                  sortKey="updated"
-                  currentKey={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
+      <div
+        className={cn(
+          selectedRow && isDesktop && "grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5",
+        )}
+      >
+        <div className="min-w-0 overflow-x-auto rounded-xl bg-card shadow-card">
+          <table className="w-full min-w-[880px] text-sm">
+            <thead className="border-b border-border text-left">
               <tr>
-                <td colSpan={tableColumnCount} className="px-4 py-6">
-                  <QueryFeedback
-                    error={false}
-                    loadingLabel="Loading clients..."
-                    errorLabel=""
-                    onRetry={() => undefined}
-                  />
-                </td>
-              </tr>
-            )}
-            {error && (
-              <tr>
-                <td colSpan={tableColumnCount} className="px-4 py-6">
-                  <QueryFeedback
-                    error
-                    loadingLabel=""
-                    errorLabel="Couldn't load clients."
-                    onRetry={() =>
-                      void queryClient.invalidateQueries({ queryKey: portfolioKeys.overview() })
-                    }
-                  />
-                </td>
-              </tr>
-            )}
-            {!isLoading && !error && !rows.length && (
-              <tr>
-                <td colSpan={tableColumnCount}>
-                  {(data ?? []).length === 0 ? (
-                    <EmptyState
-                      icon={Users}
-                      title="No clients yet"
-                      description={
-                        canWrite
-                          ? "Add the first ads client, or import the Client Management sheet as CSV."
-                          : "Clients appear here once the Media Buying team adds them."
-                      }
-                      action={
-                        canWrite ? (
-                          <div className="flex flex-wrap justify-center gap-2">
-                            <Button asChild variant="cta">
-                              <Link to="/clients/new">Add client</Link>
-                            </Button>
-                            {canImport && (
-                              <Button asChild variant="outline">
-                                <Link to="/clients/import">Import CSV</Link>
-                              </Button>
-                            )}
-                          </div>
-                        ) : undefined
-                      }
+                {canWrite && (
+                  <th className="w-10 px-3 py-2">
+                    <Checkbox
+                      aria-label="Select all visible clients"
+                      checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}
+                      onCheckedChange={(checked) => toggleAllRows(checked === true)}
                     />
-                  ) : (
-                    <EmptyState
-                      compact
-                      icon={SearchX}
-                      title="No clients match"
-                      description="Change the search or clear the filters."
-                    />
-                  )}
-                </td>
+                  </th>
+                )}
+                <SortableTh
+                  label="Client"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  dir={sortDir}
+                  onSort={toggleSort}
+                />
+                {visibleColumnSet.has("am") && (
+                  <SortableTh
+                    label="CP"
+                    sortKey="am"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("priority") && (
+                  <SortableTh
+                    label="Offer"
+                    sortKey="priority"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("product") && (
+                  <SortableTh
+                    label="Niche"
+                    sortKey="product"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("status") && (
+                  <SortableTh
+                    label="Status"
+                    sortKey="status"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("phase") && (
+                  <SortableTh
+                    label="Stage"
+                    sortKey="phase"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("checklist") && (
+                  <SortableTh
+                    label="Assets"
+                    sortKey="checklist"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
+                {visibleColumnSet.has("updated") && (
+                  <SortableTh
+                    label="Last update"
+                    sortKey="updated"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onSort={toggleSort}
+                  />
+                )}
               </tr>
-            )}
-            {rows.map(({ client, overview }) => {
-              const total = overview.assets_total;
-              const clientStatus = clientStatusFor(clientStatuses, client.status_id);
-              return (
-                <tr
-                  key={client.id}
-                  className="border-b border-border transition-colors last:border-0 hover:bg-muted/60"
-                >
-                  {canWrite && (
-                    <td className="px-3 py-3">
-                      <Checkbox
-                        aria-label={`Select ${client.name}`}
-                        checked={selectedClientIds.has(client.id)}
-                        onCheckedChange={(checked) => toggleClient(client.id, checked === true)}
-                      />
-                    </td>
-                  )}
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-[11px] font-bold text-primary">
-                        {clientInitials(client.name)}
-                      </span>
-                      <span className="min-w-0">
-                        <Link
-                          to="/clients/$clientId"
-                          params={{ clientId: client.id }}
-                          className="block truncate font-bold hover:underline"
-                        >
-                          {client.business || client.name}
-                        </Link>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {client.business ? client.name : "No business set"}
-                        </span>
-                      </span>
-                    </div>
+            </thead>
+            <tbody>
+              {isLoading && (
+                <tr>
+                  <td colSpan={tableColumnCount} className="px-4 py-6">
+                    <QueryFeedback
+                      error={false}
+                      loadingLabel="Loading clients..."
+                      errorLabel=""
+                      onRetry={() => undefined}
+                    />
                   </td>
-                  {visibleColumnSet.has("am") && (
-                    <td className="px-3 py-3 text-muted-foreground">
-                      {cpDisplayName(client.client_partner)}
-                    </td>
-                  )}
-                  {visibleColumnSet.has("priority") && (
-                    <td className="px-3 py-3">
-                      {client.offer ? (
-                        <Chip tone="bg-info-soft text-info">{client.offer}</Chip>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  )}
-                  {visibleColumnSet.has("product") && (
-                    <td className="px-3 py-3 text-muted-foreground">
-                      {overview.niche_name ?? "—"}
-                    </td>
-                  )}
-                  {visibleColumnSet.has("status") && (
-                    <td className="px-3 py-3">
-                      <Chip tone={clientStatusTone(clientStatus?.color)}>
-                        {clientStatus?.name ?? overview.status_name}
-                      </Chip>
-                    </td>
-                  )}
-                  {visibleColumnSet.has("phase") && (
-                    <td className="px-3 py-3">
-                      <span className="block text-[13px] font-medium">{overview.phase}</span>
-                      <StageBar
-                        phase={overview.phase}
-                        stage={overview.stage_number}
-                        className="mt-1 w-32"
-                      />
-                    </td>
-                  )}
-                  {visibleColumnSet.has("checklist") && (
-                    <td className="px-3 py-3">
-                      <AssetBar done={overview.assets_done} total={total} className="w-32" />
-                    </td>
-                  )}
-                  {visibleColumnSet.has("updated") && (
-                    <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                      {formatDate(client.last_update)}
-                    </td>
-                  )}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              )}
+              {error && (
+                <tr>
+                  <td colSpan={tableColumnCount} className="px-4 py-6">
+                    <QueryFeedback
+                      error
+                      loadingLabel=""
+                      errorLabel="Couldn't load clients."
+                      onRetry={() =>
+                        void queryClient.invalidateQueries({ queryKey: portfolioKeys.overview() })
+                      }
+                    />
+                  </td>
+                </tr>
+              )}
+              {!isLoading && !error && !rows.length && (
+                <tr>
+                  <td colSpan={tableColumnCount}>
+                    {(data ?? []).length === 0 ? (
+                      <EmptyState
+                        icon={Users}
+                        title="No clients yet"
+                        description={
+                          canWrite
+                            ? "Add the first ads client, or import the Client Management sheet as CSV."
+                            : "Clients appear here once the Media Buying team adds them."
+                        }
+                        action={
+                          canWrite ? (
+                            <div className="flex flex-wrap justify-center gap-2">
+                              <Button asChild variant="cta">
+                                <Link to="/clients/new">Add client</Link>
+                              </Button>
+                              {canImport && (
+                                <Button asChild variant="outline">
+                                  <Link to="/clients/import">Import CSV</Link>
+                                </Button>
+                              )}
+                            </div>
+                          ) : undefined
+                        }
+                      />
+                    ) : (
+                      <EmptyState
+                        compact
+                        icon={SearchX}
+                        title="No clients match"
+                        description="Change the search or clear the filters."
+                      />
+                    )}
+                  </td>
+                </tr>
+              )}
+              {rows.map(({ client, overview }) => {
+                const total = overview.assets_total;
+                const clientStatus = clientStatusFor(clientStatuses, client.status_id);
+                return (
+                  <tr
+                    key={client.id}
+                    onClick={(event) => {
+                      // Checkbox, links and buttons keep their own action.
+                      if (
+                        (event.target as HTMLElement).closest("a, button, input, [role=checkbox]")
+                      )
+                        return;
+                      selectClient(client.id);
+                    }}
+                    className={cn(
+                      "cursor-pointer border-b border-border transition-colors last:border-0",
+                      client.id === selectedClientId ? "bg-primary-soft" : "hover:bg-muted/60",
+                    )}
+                  >
+                    {canWrite && (
+                      <td className="px-3 py-3">
+                        <Checkbox
+                          aria-label={`Select ${client.name}`}
+                          checked={selectedClientIds.has(client.id)}
+                          onCheckedChange={(checked) => toggleClient(client.id, checked === true)}
+                        />
+                      </td>
+                    )}
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-[11px] font-bold text-primary">
+                          {clientInitials(client.name)}
+                        </span>
+                        <span className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => selectClient(client.id)}
+                            aria-pressed={client.id === selectedClientId}
+                            aria-label={`Show details of ${client.business || client.name}`}
+                            className="block max-w-full truncate rounded-sm text-left font-bold hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                          >
+                            {client.business || client.name}
+                          </button>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {client.business ? client.name : "No business set"}
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                    {visibleColumnSet.has("am") && (
+                      <td className="px-3 py-3 text-muted-foreground">
+                        {cpDisplayName(client.client_partner)}
+                      </td>
+                    )}
+                    {visibleColumnSet.has("priority") && (
+                      <td className="px-3 py-3">
+                        {client.offer ? (
+                          <Chip tone="bg-info-soft text-info">{client.offer}</Chip>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    )}
+                    {visibleColumnSet.has("product") && (
+                      <td className="px-3 py-3 text-muted-foreground">
+                        {overview.niche_name ?? "—"}
+                      </td>
+                    )}
+                    {visibleColumnSet.has("status") && (
+                      <td className="px-3 py-3">
+                        <Chip tone={clientStatusTone(clientStatus?.color)}>
+                          {clientStatus?.name ?? overview.status_name}
+                        </Chip>
+                      </td>
+                    )}
+                    {visibleColumnSet.has("phase") && (
+                      <td className="px-3 py-3">
+                        <span className="block text-[13px] font-medium">{overview.phase}</span>
+                        <StageBar
+                          phase={overview.phase}
+                          stage={overview.stage_number}
+                          className="mt-1 w-32"
+                        />
+                      </td>
+                    )}
+                    {visibleColumnSet.has("checklist") && (
+                      <td className="px-3 py-3">
+                        <AssetBar done={overview.assets_done} total={total} className="w-32" />
+                      </td>
+                    )}
+                    {visibleColumnSet.has("updated") && (
+                      <td className="px-3 py-3 text-xs text-muted-foreground tabular-nums">
+                        {formatDate(client.last_update)}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {selectedRow && isDesktop && (
+          <aside
+            aria-labelledby={inspectorTitleId}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") selectClient(null);
+            }}
+            className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl bg-card p-5 shadow-card"
+          >
+            <ClientInspector
+              row={selectedRow}
+              period={period}
+              canWrite={canWrite}
+              onClose={() => selectClient(null)}
+              titleId={inspectorTitleId}
+            />
+          </aside>
+        )}
       </div>
+
+      {isDesktop === false && (
+        <Sheet
+          open={Boolean(selectedRow)}
+          onOpenChange={(open) => {
+            if (!open) selectClient(null);
+          }}
+        >
+          <SheetContent side="right" className="w-full overflow-y-auto pt-12 sm:max-w-md">
+            <SheetTitle className="sr-only">Client details</SheetTitle>
+            {selectedRow && (
+              <ClientInspector row={selectedRow} period={period} canWrite={canWrite} />
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
     </div>
   );
 }

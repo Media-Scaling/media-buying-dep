@@ -5,6 +5,13 @@ import { authRedirectUrl } from "@/lib/app-url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AuthBrand,
+  authCardClass,
+  authLeadClass,
+  authPageClass,
+  authTitleClass,
+} from "@/components/auth/auth-brand";
 
 export const Route = createFileRoute("/auth/forgot-password")({
   ssr: false,
@@ -47,10 +54,11 @@ function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-sm">
-        <h1 className="text-lg font-semibold tracking-tight">Reset your password</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <div className={authPageClass}>
+      <div className={authCardClass}>
+        <AuthBrand />
+        <h1 className={authTitleClass}>Reset your password</h1>
+        <p className={authLeadClass}>
           Enter your work email and we will send password reset instructions.
         </p>
 
@@ -62,7 +70,7 @@ function ForgotPasswordPage() {
             <p className="text-xs text-muted-foreground">
               Check your inbox and spam folder. The link can only be used for a limited time.
             </p>
-            <Button asChild variant="outline" className="w-full">
+            <Button asChild variant="secondary" size="lg" className="w-full">
               <Link to="/auth">Back to sign in</Link>
             </Button>
           </div>
@@ -80,10 +88,10 @@ function ForgotPasswordPage() {
               />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? "Sending..." : "Send reset link"}
             </Button>
-            <Button asChild type="button" variant="ghost" className="w-full">
+            <Button asChild type="button" variant="ghost" size="lg" className="w-full">
               <Link to="/auth">Back to sign in</Link>
             </Button>
           </form>

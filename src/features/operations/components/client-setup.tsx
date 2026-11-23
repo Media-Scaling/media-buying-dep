@@ -43,13 +43,13 @@ export function ClientSetup({ clientId }: { clientId: string }) {
   const issueCount = overview?.assets_not_approved ?? 0;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
+    <section className="overflow-hidden rounded-xl bg-card shadow-card">
       <div className="space-y-3 p-[18px] sm:p-5">
         <SectionTitle
           eyebrow="Checklist"
           title="Assets"
           aside={
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {okCount}/{SETUP_STEPS.length} approved
               {issueCount > 0 && <span className="text-warning"> · {issueCount} not approved</span>}
             </span>
@@ -82,7 +82,7 @@ export function ClientSetup({ clientId }: { clientId: string }) {
       )}
       {!setupQuery.isError && checks.length > 0 && (
         <>
-          <div className="hidden grid-cols-[180px_150px_minmax(0,1fr)_minmax(0,0.8fr)] gap-4 border-y border-border bg-sunk px-5 py-2 text-xs font-semibold text-muted-foreground lg:grid">
+          <div className="hidden grid-cols-[180px_150px_minmax(0,1fr)_minmax(0,0.8fr)] gap-4 border-y border-border px-5 py-2 text-xs font-semibold text-muted-foreground lg:grid">
             <span>Asset</span>
             <span>Status</span>
             <span>Link</span>
@@ -236,7 +236,7 @@ function InlineText({
         {state !== "idle" && (
           <span
             role="status"
-            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[10px] text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] text-muted-foreground"
           >
             {state === "saving" ? "Saving" : "Saved"}
           </span>

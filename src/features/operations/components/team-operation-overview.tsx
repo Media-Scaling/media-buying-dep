@@ -89,9 +89,7 @@ export function TeamOperationOverview({
   return (
     <>
       <div className="pt-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Team overview
-        </h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">Team overview</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <SummaryCard
@@ -127,9 +125,9 @@ export function TeamOperationOverview({
         />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left text-xs text-muted-foreground">
             <tr>
               <SortableTh
                 label="CP"

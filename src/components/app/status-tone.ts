@@ -13,7 +13,7 @@ export const toneClass: Record<Tone, string> = {
   blue: "bg-info-soft text-info",
   amber: "bg-warning-soft text-warning",
   violet: "bg-violet-soft text-violet",
-  grey: "bg-grey-soft text-muted-foreground",
+  grey: "bg-grey-soft text-grey",
   red: "bg-destructive-soft text-destructive",
 };
 
@@ -23,7 +23,7 @@ export const toneFill: Record<Tone, string> = {
   blue: "bg-info",
   amber: "bg-warning",
   violet: "bg-violet",
-  grey: "bg-grey/45",
+  grey: "bg-grey/50",
   red: "bg-destructive",
 };
 

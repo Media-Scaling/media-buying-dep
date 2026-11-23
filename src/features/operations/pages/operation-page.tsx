@@ -31,7 +31,7 @@ export function OperationPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
           {isManager ? "Company operations" : "My accounts"}
         </h1>
         <p className="text-sm text-muted-foreground">

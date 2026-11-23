@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { mediaBuyingKeys } from "@/features/media-buying/query-keys";
@@ -8,11 +8,16 @@ import {
   findOverlappingReports,
   findReportForPeriod,
   formatReportPeriod,
+  parseReportMetricInputs,
   previewReportMetrics,
+  REPORT_METRIC_FIELDS,
   reportCoverage,
   reportPeriodMode,
   todayDateInput,
   validateReportPeriod,
+  type ReportMetricInputs,
+  type ReportMetricKey,
+  type ReportMetricValues,
   type ReportPeriodMode,
 } from "@/features/media-buying/report-form";
 import { invalidateAfterWrite } from "@/features/data-sync";
@@ -28,32 +33,55 @@ import {
   ReportHistoryTable,
 } from "@/components/client/performance-overview";
 import type { PerformanceReport, ReportCampaign } from "@/lib/am";
-import { parseNumberInput, type NumberInputOptions } from "@/lib/numeric-input";
-import { formatCurrency, formatPercentage } from "@/lib/format";
+import { formatCurrency, formatPercentage, formatRoasValue } from "@/lib/format";
 
 type CampaignDraft = {
   id: string | null;
   campaign_name: string;
-  spend: string;
-  impressions: string;
-  clicks: string;
-  leads: string;
-  booked_calls: string;
+  metrics: ReportMetricInputs;
 };
 
 function emptyCampaignDraft(): CampaignDraft {
+  return { id: null, campaign_name: "", metrics: {} };
+}
+
+const METRIC_PLACEHOLDERS: Record<ReportMetricKey, string> = {
+  spend: "e.g. 1,250.00",
+  impressions: "e.g. 85,000",
+  clicks: "e.g. 1,200",
+  page_views: "e.g. 850",
+  leads: "e.g. 60",
+  booked_calls: "e.g. 12",
+  sales: "e.g. 3",
+  revenue: "e.g. 9,000.00",
+};
+
+function fieldLabel(field: (typeof REPORT_METRIC_FIELDS)[number]) {
+  return field.money ? `${field.label} (USD)` : field.label;
+}
+
+/** The form strings as the preview helper expects them (missing = empty). */
+function previewInputs(metrics: ReportMetricInputs) {
   return {
-    id: null,
-    campaign_name: "",
-    spend: "",
-    impressions: "",
-    clicks: "",
-    leads: "",
-    booked_calls: "",
+    spend: metrics.spend ?? "",
+    impressions: metrics.impressions ?? "",
+    clicks: metrics.clicks ?? "",
+    leads: metrics.leads ?? "",
+    booked_calls: metrics.booked_calls ?? "",
+    page_views: metrics.page_views ?? "",
+    sales: metrics.sales ?? "",
+    revenue: metrics.revenue ?? "",
   };
 }
 
-export function ClientPerformance({ clientId }: { clientId: string }) {
+export function ClientPerformance({
+  clientId,
+  openOnLoad = false,
+}: {
+  clientId: string;
+  /** Open the new-report form once the reports load (inspector "Add report"). */
+  openOnLoad?: boolean;
+}) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useClientReports(clientId);
   const reports = data ?? [];
@@ -63,11 +91,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   const [reportDate, setReportDate] = useState(todayDateInput);
   const [periodStart, setPeriodStart] = useState(todayDateInput);
   const [periodEnd, setPeriodEnd] = useState(todayDateInput);
-  const [spend, setSpend] = useState("");
-  const [impressions, setImpressions] = useState("");
-  const [clicks, setClicks] = useState("");
-  const [leads, setLeads] = useState("");
-  const [bookedCalls, setBookedCalls] = useState("");
+  const [metrics, setMetrics] = useState<ReportMetricInputs>({});
   const [notes, setNotes] = useState("");
   const [campaigns, setCampaigns] = useState<CampaignDraft[]>([]);
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
@@ -78,13 +102,8 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const loadRequest = useRef(0);
   const coverage = useMemo(() => reportCoverage(data ?? []), [data]);
-  const calculated = previewReportMetrics({
-    spend,
-    impressions,
-    clicks,
-    leads,
-    booked_calls: bookedCalls,
-  });
+  const calculated = previewReportMetrics(previewInputs(metrics));
+  const openedOnLoad = useRef(false);
   const selectedStart = periodMode === "daily" ? reportDate : periodStart;
   const selectedEnd = periodMode === "daily" ? reportDate : periodEnd;
   const overlapping = showForm
@@ -93,18 +112,26 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       )
     : [];
 
-  function updateCampaign(i: number, key: keyof CampaignDraft, value: string) {
-    setCampaigns((c) => c.map((row, idx) => (idx === i ? { ...row, [key]: value } : row)));
+  function setMetric(key: ReportMetricKey, value: string) {
+    setMetrics((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateCampaignName(i: number, value: string) {
+    setCampaigns((c) => c.map((row, idx) => (idx === i ? { ...row, campaign_name: value } : row)));
+  }
+
+  function updateCampaignMetric(i: number, key: ReportMetricKey, value: string) {
+    setCampaigns((c) =>
+      c.map((row, idx) =>
+        idx === i ? { ...row, metrics: { ...row.metrics, [key]: value } } : row,
+      ),
+    );
   }
 
   function clearReportValues() {
     loadRequest.current += 1;
     setLoadingExisting(false);
-    setSpend("");
-    setImpressions("");
-    setClicks("");
-    setLeads("");
-    setBookedCalls("");
+    setMetrics({});
     setNotes("");
     setCampaigns([]);
     setEditingReportId(null);
@@ -132,11 +159,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     setReportDate(report.period);
     setPeriodStart(report.period);
     setPeriodEnd(report.period_end);
-    setSpend(numberToInput(report.spend));
-    setImpressions(numberToInput(report.impressions));
-    setClicks(numberToInput(report.clicks));
-    setLeads(numberToInput(report.leads));
-    setBookedCalls(numberToInput(report.booked_calls));
+    setMetrics(metricsToInputs(report));
     setNotes(report.notes ?? "");
 
     try {
@@ -164,6 +187,15 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     resetForm();
     setShowForm(true);
   }
+
+  // "Add report" from the Clients inspector lands here with the form open.
+  useEffect(() => {
+    if (!openOnLoad || openedOnLoad.current || isLoading || !canWrite) return;
+    openedOnLoad.current = true;
+    openReportForm();
+    // openReportForm reads the loaded reports; run once when they arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openOnLoad, isLoading, canWrite]);
 
   function selectPeriod(mode: ReportPeriodMode, start: string, end: string) {
     setPeriodMode(mode);
@@ -201,25 +233,15 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       setError((periodError as Error).message);
       return;
     }
-    let reportValues: ParsedCampaignValues;
-    let campaignValues: Array<CampaignDraft & Record<"parsed", ParsedCampaignValues>>;
+    let reportValues: ReportMetricValues;
+    let campaignValues: Array<CampaignDraft & Record<"parsed", ReportMetricValues>>;
     try {
-      reportValues = {
-        spend: optionalMetric(spend, { label: "Spend", min: 0 }),
-        impressions: optionalMetric(impressions, { label: "Impressions", integer: true, min: 0 }),
-        clicks: optionalMetric(clicks, { label: "Clicks", integer: true, min: 0 }),
-        leads: optionalMetric(leads, { label: "Leads", integer: true, min: 0 }),
-        booked_calls: optionalMetric(bookedCalls, {
-          label: "Booked calls",
-          integer: true,
-          min: 0,
-        }),
-      };
+      reportValues = parseReportMetricInputs(metrics);
       campaignValues = campaigns
         .filter((campaign) => campaign.campaign_name.trim())
         .map((campaign, index) => ({
           ...campaign,
-          parsed: parseCampaignValues(campaign, index),
+          parsed: parseReportMetricInputs(campaign.metrics, `Campaign ${index + 1}`),
         }));
     } catch (validationError) {
       setError((validationError as Error).message);
@@ -301,7 +323,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-extrabold tracking-[-0.015em]">Performance</h2>
+        <h2 className="text-[19px] font-bold tracking-[-0.015em]">Performance</h2>
         {canWrite && (
           <Button
             type="button"
@@ -322,7 +344,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       </div>
 
       {canWrite && showForm && (
-        <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
+        <form onSubmit={submit} className="space-y-4 rounded-xl bg-card shadow-card p-4">
           <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">Reporting period</span>
@@ -395,39 +417,43 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
             )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-5">
-            <MetricInput
-              label="Spend (USD)"
-              value={spend}
-              placeholder="e.g. 1,250.00"
-              onChange={setSpend}
-            />
-            <MetricInput
-              label="Impressions"
-              value={impressions}
-              placeholder="e.g. 85,000"
-              onChange={setImpressions}
-            />
-            <MetricInput
-              label="Clicks"
-              value={clicks}
-              placeholder="e.g. 1,200"
-              onChange={setClicks}
-            />
-            <MetricInput label="Leads" value={leads} placeholder="e.g. 60" onChange={setLeads} />
-            <MetricInput
-              label="Booked calls"
-              value={bookedCalls}
-              placeholder="e.g. 12"
-              onChange={setBookedCalls}
-            />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {REPORT_METRIC_FIELDS.map((field) => (
+              <MetricInput
+                key={field.key}
+                label={fieldLabel(field)}
+                value={metrics[field.key] ?? ""}
+                placeholder={METRIC_PLACEHOLDERS[field.key]}
+                onChange={(value) => setMetric(field.key, value)}
+              />
+            ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Calculated: CTR {formatPercentage(calculated.ctr)} · CPC{" "}
-            {formatCurrency(calculated.cpc)} · CPL {formatCurrency(calculated.cpl)} · Cost per
-            booked call {formatCurrency(calculated.cost_per_booked_call)}. Number formats accepted:
-            1,234.56 or 1.234,56.
-          </p>
+          <div
+            aria-live="polite"
+            className="rounded-lg bg-sunk px-3 py-2.5 text-xs text-muted-foreground dark:bg-fill"
+          >
+            <p className="font-semibold text-foreground">Calculated</p>
+            <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              {[
+                ["CTR", formatPercentage(calculated.ctr)],
+                ["CPC", formatCurrency(calculated.cpc)],
+                ["Connect rate", formatPercentage(calculated.connect_rate)],
+                ["CPL", formatCurrency(calculated.cpl)],
+                ["Cost per booking", formatCurrency(calculated.cost_per_booked_call)],
+                ["Cost per sale", formatCurrency(calculated.cost_per_sale)],
+                ["ROAS", formatRoasValue(calculated.roas)],
+              ].map(([label, value]) => (
+                <div key={label} className="flex gap-1">
+                  <dt>{label}</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-1.5">
+              All fields are optional: leave a field empty when it was not tracked (it is not the
+              same as 0). Number formats accepted: 1,234.56 or 1.234,56.
+            </p>
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="report-notes">Notes</Label>
@@ -458,62 +484,50 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
                 + Add campaign
               </Button>
             </div>
-            {campaigns.map((c, i) => (
-              <div
-                key={i}
-                className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-8"
-              >
-                <Input
-                  placeholder="Campaign name"
-                  value={c.campaign_name}
-                  onChange={(e) => updateCampaign(i, "campaign_name", e.target.value)}
-                  className="sm:col-span-2"
-                />
-                <Input
-                  placeholder="Spend"
-                  value={c.spend}
-                  onChange={(e) => updateCampaign(i, "spend", e.target.value)}
-                />
-                <Input
-                  placeholder="Impressions"
-                  value={c.impressions}
-                  onChange={(e) => updateCampaign(i, "impressions", e.target.value)}
-                />
-                <Input
-                  placeholder="Clicks"
-                  value={c.clicks}
-                  onChange={(e) => updateCampaign(i, "clicks", e.target.value)}
-                />
-                <Input
-                  placeholder="Leads"
-                  value={c.leads}
-                  onChange={(e) => updateCampaign(i, "leads", e.target.value)}
-                />
-                <Input
-                  placeholder="Booked calls"
-                  value={c.booked_calls}
-                  onChange={(e) => updateCampaign(i, "booked_calls", e.target.value)}
-                />
-                <div className="flex items-center gap-1">
-                  <span
-                    className="flex h-9 min-w-0 flex-1 items-center rounded-md border border-input bg-muted/40 px-2 text-xs tabular-nums text-muted-foreground"
-                    title="CPL (calculated): Spend ÷ Leads"
-                  >
-                    {(() => {
-                      const value = previewReportMetrics(c).cpl;
-                      return value === null ? "CPL —" : formatCurrency(value);
-                    })()}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCampaigns((rows) => rows.filter((_, idx) => idx !== i))}
-                    className="shrink-0 text-xs text-muted-foreground hover:text-destructive"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            ))}
+            {campaigns.map((c, i) => {
+              const preview = previewReportMetrics(previewInputs(c.metrics));
+              return (
+                <fieldset key={i} className="space-y-2 rounded-lg border border-border p-2.5">
+                  <legend className="sr-only">Campaign {i + 1}</legend>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      aria-label={`Campaign ${i + 1} name`}
+                      placeholder="Campaign name"
+                      value={c.campaign_name}
+                      onChange={(e) => updateCampaignName(i, e.target.value)}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove campaign ${i + 1}`}
+                      onClick={() => setCampaigns((rows) => rows.filter((_, idx) => idx !== i))}
+                      className="shrink-0 text-muted-foreground hover:text-destructive"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                    {REPORT_METRIC_FIELDS.map((field) => (
+                      <Input
+                        key={field.key}
+                        inputMode="decimal"
+                        aria-label={`Campaign ${i + 1} ${field.label.toLowerCase()}`}
+                        placeholder={field.label}
+                        value={c.metrics[field.key] ?? ""}
+                        onChange={(e) => updateCampaignMetric(i, field.key, e.target.value)}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    CPL {formatCurrency(preview.cpl)} · Connect rate{" "}
+                    {formatPercentage(preview.connect_rate)} · Cost per sale{" "}
+                    {formatCurrency(preview.cost_per_sale)} · ROAS {formatRoasValue(preview.roas)}
+                  </p>
+                </fieldset>
+              );
+            })}
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -532,12 +546,12 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
       <PerformanceMonthCard clientId={clientId} reports={reports} />
 
       {isLoading && (
-        <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl bg-card shadow-card px-4 py-3 text-sm text-muted-foreground">
           Loading...
         </p>
       )}
       {!isLoading && reports.length === 0 && (
-        <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl bg-card shadow-card px-4 py-3 text-sm text-muted-foreground">
           No performance reports logged yet.
         </p>
       )}
@@ -556,52 +570,22 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   );
 }
 
-type ParsedCampaignValues = {
-  spend: number | null;
-  impressions: number | null;
-  clicks: number | null;
-  leads: number | null;
-  booked_calls: number | null;
-};
+function numberToInput(value: number | null | undefined) {
+  return value === null || value === undefined ? "" : String(value);
+}
 
-function numberToInput(value: number | null) {
-  return value === null ? "" : String(value);
+/** Saved values back into form strings (empty = not reported). */
+function metricsToInputs(row: Partial<Record<ReportMetricKey, number | null>>): ReportMetricInputs {
+  const inputs: ReportMetricInputs = {};
+  for (const field of REPORT_METRIC_FIELDS) inputs[field.key] = numberToInput(row[field.key]);
+  return inputs;
 }
 
 function campaignToDraft(campaign: ReportCampaign): CampaignDraft {
   return {
     id: campaign.id,
     campaign_name: campaign.campaign_name,
-    spend: numberToInput(campaign.spend),
-    impressions: numberToInput(campaign.impressions),
-    clicks: numberToInput(campaign.clicks),
-    leads: numberToInput(campaign.leads),
-    booked_calls: numberToInput(campaign.booked_calls),
-  };
-}
-
-function optionalMetric(raw: string, options: Omit<NumberInputOptions, "required">) {
-  const result = parseNumberInput(raw, options);
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
-}
-
-function parseCampaignValues(campaign: CampaignDraft, index: number): ParsedCampaignValues {
-  const prefix = `Campaign ${index + 1}`;
-  return {
-    spend: optionalMetric(campaign.spend, { label: `${prefix} spend`, min: 0 }),
-    impressions: optionalMetric(campaign.impressions, {
-      label: `${prefix} impressions`,
-      integer: true,
-      min: 0,
-    }),
-    clicks: optionalMetric(campaign.clicks, { label: `${prefix} clicks`, integer: true, min: 0 }),
-    leads: optionalMetric(campaign.leads, { label: `${prefix} leads`, integer: true, min: 0 }),
-    booked_calls: optionalMetric(campaign.booked_calls, {
-      label: `${prefix} booked calls`,
-      integer: true,
-      min: 0,
-    }),
+    metrics: metricsToInputs(campaign),
   };
 }
 

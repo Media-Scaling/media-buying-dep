@@ -55,9 +55,9 @@ export function ThemeToggle() {
           type="button"
           aria-label="Theme"
           title="Theme"
-          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="inline-flex size-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-fill"
         >
-          <Icon className="h-4 w-4" />
+          <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-36">

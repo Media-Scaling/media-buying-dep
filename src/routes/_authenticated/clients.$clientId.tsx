@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ellipsis, Trash2, UserX } from "lucide-react";
+import { ChevronLeft, Ellipsis, Trash2, UserX } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
@@ -43,6 +43,8 @@ const SECTIONS: Array<[ClientSection, string]> = [
   ["activity", "Activity"],
 ];
 
+type ClientPageSearch = { section?: ClientSection; addReport?: 1 };
+
 export const Route = createFileRoute("/_authenticated/clients/$clientId")({
   head: () => ({
     meta: [
@@ -56,18 +58,31 @@ export const Route = createFileRoute("/_authenticated/clients/$clientId")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // ?section=performance&addReport=1 opens a tab (and the new-report form) directly.
+  validateSearch: (search: Record<string, unknown>): ClientPageSearch => {
+    const out: ClientPageSearch = {};
+    const section = SECTIONS.find(([value]) => value === search["section"]);
+    if (section) out.section = section[0];
+    if (search["addReport"] === 1 || search["addReport"] === "1" || search["addReport"] === true) {
+      out.addReport = 1;
+    }
+    return out;
+  },
   component: ClientDetailPage,
 });
 
 function ClientDetailPage() {
   const { clientId } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const canWrite = useCanWrite();
   const { data: clientStatuses } = useClientStatuses();
-  const [activeSection, setActiveSection] = useState<ClientSection>("summary");
+  const [activeSection, setActiveSection] = useState<ClientSection>(
+    search.section ?? (search.addReport ? "performance" : "summary"),
+  );
 
   const clientQuery = useClient(clientId);
   // Same cache entry as useClient: the client's canonical indicators.
@@ -76,13 +91,18 @@ function ClientDetailPage() {
   if (clientQuery.isPending)
     return (
       <div className="space-y-5" aria-busy="true" aria-label="Loading client">
-        <div className="h-56 animate-pulse rounded-[22px] bg-ink" />
-        <div className="h-96 animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-9 w-64 animate-pulse rounded-lg bg-fill" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="h-[112px] animate-pulse rounded-xl bg-card shadow-card" />
+          ))}
+        </div>
+        <div className="h-96 animate-pulse rounded-xl bg-card shadow-card" />
       </div>
     );
   if (clientQuery.error || !clientQuery.data)
     return (
-      <section className="rounded-xl border border-border bg-card">
+      <section className="rounded-xl bg-card shadow-card">
         <EmptyState
           icon={UserX}
           title="Client not found"
@@ -122,17 +142,17 @@ function ClientDetailPage() {
     <div className="space-y-5">
       <Link
         to="/clients"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Clients
+        <ChevronLeft className="h-4 w-4" strokeWidth={2.25} /> Clients
       </Link>
 
       <PageBand
-        eyebrow={`Client · CP ${cpName}`}
+        eyebrow={`Client Partner · ${cpName}`}
         title={client.business || client.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            {client.business && <span className="text-white/80">{client.name}</span>}
+            {client.business && <span>{client.name}</span>}
             <Chip tone={clientStatusTone(clientStatus?.color)}>
               {clientStatus?.name ?? overview?.status_name}
             </Chip>
@@ -145,13 +165,9 @@ function ClientDetailPage() {
           profile?.is_manager && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Client actions"
-                  className="rounded-lg border border-white/20 p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  <Ellipsis className="h-4 w-4" />
-                </button>
+                <Button type="button" variant="secondary" size="icon" aria-label="Client actions">
+                  <Ellipsis />
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem
@@ -179,15 +195,16 @@ function ClientDetailPage() {
           { label: "Last update", value: formatDate(client.last_update), hint: cpName },
         ]}
       >
-        <div className="border-t border-ink-line px-5 py-4 sm:px-7 [&_.bg-muted]:bg-white/12 [&_.text-muted-foreground]:text-ink-muted">
-          <StageBar phase={client.phase} stage={stage} />
+        <div>
+          <p className="mb-2 text-xs font-semibold">
+            {stage ? `Stage ${stage} of ${DELIVERY_STAGE_COUNT} · ${client.phase}` : "Paused"}
+          </p>
+          <StageBar phase={client.phase} stage={stage} showLabel={false} />
           {client.next_step?.trim() && (
-            <p className="mt-2.5 text-sm text-white/85">
-              <span className="font-mono text-[11px] tracking-[0.12em] text-ink-muted uppercase">
-                Next step ·{" "}
-              </span>
-              {client.next_step}
-            </p>
+            <div className="mt-3.5 rounded-lg bg-background px-3.5 py-3">
+              <p className="text-xs font-semibold text-muted-foreground">Next step</p>
+              <p className="mt-0.5 text-[13px]">{client.next_step}</p>
+            </div>
           )}
         </div>
       </PageBand>
@@ -217,7 +234,7 @@ function ClientDetailPage() {
           <ClientTestSlots clientId={clientId} />
         </TabsContent>
         <TabsContent value="performance" className="mt-0">
-          <ClientPerformance clientId={clientId} />
+          <ClientPerformance clientId={clientId} openOnLoad={Boolean(search.addReport)} />
         </TabsContent>
         <TabsContent value="activity" className="mt-0">
           <ClientAssignmentHistory clientId={clientId} accountManagers={accountManagers ?? []} />

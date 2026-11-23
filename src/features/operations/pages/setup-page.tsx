@@ -90,7 +90,6 @@ export function SetupPage() {
   return (
     <div className="space-y-5">
       <PageBand
-        eyebrow="Media Buying · Delivery"
         title="Assets"
         description="Every client against the 9 assets. Click a cell to change its status."
         stats={[
@@ -116,7 +115,7 @@ export function SetupPage() {
           placeholder="Search client or business"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-9 w-full rounded-full bg-card px-4 sm:w-60"
+          className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-60 dark:bg-fill"
         />
         <PillSelect
           label="Client Partner"
@@ -151,12 +150,12 @@ export function SetupPage() {
         />
       ) : isLoading ? (
         <div
-          className="h-80 animate-pulse rounded-xl border border-border bg-card"
+          className="h-80 animate-pulse rounded-xl bg-card shadow-card"
           aria-busy="true"
           aria-label="Loading assets"
         />
       ) : allRows.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card">
+        <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             icon={LayoutGrid}
             title="No assets to track yet"
@@ -171,7 +170,7 @@ export function SetupPage() {
           />
         </section>
       ) : rows.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card">
+        <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             compact
             icon={SearchX}

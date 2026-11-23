@@ -137,7 +137,6 @@ function ClientStatusesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Settings"
         title="Client statuses"
         description="Control the names, order and colors of client statuses across the hub."
         actions={
@@ -167,11 +166,9 @@ function ClientStatusesPage() {
         </div>
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
-          <aside className="overflow-hidden rounded-xl border border-border bg-card">
+          <aside className="overflow-hidden rounded-xl bg-card shadow-card">
             <div className="border-b border-border px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                Status catalog
-              </p>
+              <p className="text-xs font-semibold text-muted-foreground">Status catalog</p>
             </div>
             <div className="divide-y divide-border">
               {statuses.map((status) => (
@@ -295,7 +292,7 @@ function StatusEditor({
   }
 
   return (
-    <form onSubmit={save} className="space-y-5 rounded-xl border border-border bg-card p-5">
+    <form onSubmit={save} className="space-y-5 rounded-xl bg-card shadow-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">

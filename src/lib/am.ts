@@ -184,6 +184,23 @@ export type ClientPerformanceMonthToDate = {
   previous_leads: number | null;
   previous_booked_calls: number | null;
   previous_cpl: number | null;
+  // 0008 funnel metrics (NULL when no counted report filled the field)
+  page_views: number | null;
+  sales: number | null;
+  revenue: number | null;
+  /** page_views / clicks x 100 (percent). */
+  connect_rate: number | null;
+  cost_per_sale: number | null;
+  /** revenue / spend (ratio). */
+  roas: number | null;
+  previous_report_count: number;
+  previous_clicks: number | null;
+  previous_page_views: number | null;
+  previous_sales: number | null;
+  previous_revenue: number | null;
+  previous_connect_rate: number | null;
+  previous_cost_per_booked_call: number | null;
+  previous_roas: number | null;
 };
 
 // --- Manager aggregate per internal owner (view am_operation_overview) ---

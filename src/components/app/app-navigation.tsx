@@ -55,22 +55,19 @@ function NavigationLink({
       aria-current={active ? "page" : undefined}
       title={collapsed ? label : undefined}
       className={cn(
-        "group relative flex h-9 items-center rounded-lg text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
-        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
+        "flex items-center rounded-[7px] text-[13px] transition-colors focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none",
+        collapsed ? "mx-auto size-9 justify-center" : "h-[30px] gap-2.5 px-2.5",
         active
-          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-          : "font-medium text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
+          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground"
+          : "text-sidebar-foreground hover:bg-sidebar-accent",
       )}
     >
-      {active && !collapsed && (
-        <span
-          aria-hidden="true"
-          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-[#6f9bff]"
-        />
-      )}
       <ItemIcon
-        className={cn("h-4 w-4 shrink-0", active && "text-[#8fb0ff]")}
-        strokeWidth={active ? 2.25 : 1.8}
+        className={cn(
+          "h-4 w-4 shrink-0",
+          active ? "text-sidebar-primary-foreground" : "text-primary",
+        )}
+        strokeWidth={1.6}
         aria-hidden="true"
       />
       {!collapsed && <span className="truncate">{label}</span>}
@@ -78,8 +75,7 @@ function NavigationLink({
   );
 }
 
-const groupLabelClass =
-  "px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-sidebar-muted";
+const groupLabelClass = "px-2.5 text-[11px] font-semibold text-sidebar-muted";
 
 export function AppNavigation({
   pathname,
@@ -112,7 +108,7 @@ export function AppNavigation({
 
   return (
     <nav aria-label="Main navigation" className="flex min-h-full flex-col">
-      <div className={cn("flex flex-col", collapsed ? "gap-2" : "gap-[18px]")}>
+      <div className={cn("flex flex-col", collapsed ? "gap-2" : "gap-3.5")}>
         {groups.map((group, index) => {
           const containsActive = group.items.some((item) =>
             isNavigationItemActive(pathname, item.to),
@@ -126,7 +122,7 @@ export function AppNavigation({
           return (
             <section key={group.id}>
               {collapsed ? (
-                index > 0 && <div className="mx-auto mb-2 h-px w-7 bg-sidebar-border" />
+                index > 0 && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />
               ) : group.collapsible ? (
                 <button
                   type="button"
@@ -136,20 +132,20 @@ export function AppNavigation({
                   disabled={containsActive}
                   className={cn(
                     groupLabelClass,
-                    "mb-1.5 flex h-6 w-full items-center justify-between rounded-md transition-colors hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-sidebar-muted",
+                    "mb-1 flex h-5 w-full items-center justify-between rounded-md transition-colors hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:cursor-default disabled:hover:text-sidebar-muted",
                   )}
                 >
                   <span>{group.label}</span>
                   <ChevronDown
-                    className={cn("h-3.5 w-3.5 transition-transform", isOpen && "rotate-180")}
+                    className={cn("h-3 w-3 transition-transform", !isOpen && "-rotate-90")}
                     aria-hidden="true"
                   />
                 </button>
               ) : (
-                <p className={cn(groupLabelClass, "mb-1.5")}>{group.label}</p>
+                <p className={cn(groupLabelClass, "mb-1")}>{group.label}</p>
               )}
               {isOpen && (
-                <div id={listId} className="space-y-0.5">
+                <div id={listId} className={cn("flex flex-col", collapsed ? "gap-1" : "gap-px")}>
                   {group.items.map((item) => (
                     <NavigationLink
                       key={item.to}

@@ -46,23 +46,23 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
             <li
               key={phase}
               aria-label={`${columnTitle(phase)}: ${cards.length} clients`}
-              className="flex w-[264px] shrink-0 flex-col rounded-xl border border-border bg-sunk/70"
+              className="flex w-[264px] shrink-0 flex-col rounded-xl bg-fill/70"
             >
               <div className="flex items-center gap-2 px-3 pt-3 pb-2">
                 <span
                   aria-hidden="true"
                   className={cn("size-2.5 rounded-[3px]", toneFill[phaseTone[phase]])}
                 />
-                <h2 className="flex-1 truncate text-[13px] font-bold tracking-normal">
+                <h2 className="flex-1 truncate text-[13px] font-semibold tracking-normal">
                   {columnTitle(phase)}
                 </h2>
-                <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                <span className="rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums dark:bg-elevated">
                   {cards.length}
                 </span>
               </div>
               <div className="flex min-h-[132px] flex-1 flex-col gap-2 px-2 pb-2">
                 {cards.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-separator px-3 py-6 text-center text-xs text-muted-foreground">
                     <Inbox className="mb-1.5 h-4 w-4 opacity-60" aria-hidden="true" />
                     No clients here
                   </div>
@@ -91,13 +91,13 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
       to="/clients/$clientId"
       params={{ clientId: row.client_id }}
       className={cn(
-        "block rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgb(10_17_34/0.04)] transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        flagged ? "border-warning/40" : "border-border",
+        "block rounded-xl bg-card p-3 shadow-card transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-elevated",
+        flagged && "shadow-[0_0_0_1px_var(--warning)] hover:shadow-[0_0_0_1px_var(--warning)]",
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13.5px] leading-snug font-bold">
+          <p className="truncate text-[13.5px] leading-snug font-semibold">
             {row.business || row.name}
           </p>
           <p className="truncate text-xs text-muted-foreground">
@@ -106,7 +106,7 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
         </div>
         {row.offer && <Chip tone={offerTone[row.offer]}>{row.offer}</Chip>}
       </div>
-      <p className="mt-2 truncate font-mono text-[11px] text-muted-foreground">CP · {cpName}</p>
+      <p className="mt-2 truncate text-xs text-muted-foreground">CP · {cpName}</p>
       <AssetBar done={row.assets_done} total={row.assets_total} className="mt-2" />
       <p
         className={cn(
@@ -127,7 +127,7 @@ export function PipelineSkeleton() {
       {Array.from({ length: 4 }, (_, index) => (
         <div
           key={index}
-          className="h-64 w-[264px] shrink-0 animate-pulse rounded-xl border border-border bg-card"
+          className="h-64 w-[264px] shrink-0 animate-pulse rounded-xl bg-card shadow-card"
         />
       ))}
     </div>

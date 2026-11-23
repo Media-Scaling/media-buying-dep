@@ -66,7 +66,6 @@ function PipelinePage() {
   return (
     <div className="space-y-5">
       <PageBand
-        eyebrow="Media Buying · Delivery"
         title="Pipeline"
         description="One column per delivery stage. Open a card to update the client."
         stats={[
@@ -84,7 +83,7 @@ function PipelinePage() {
           placeholder="Search client or business"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-9 w-full rounded-full bg-card px-4 sm:w-64"
+          className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
         />
         <PillSelect
           label="Client Partner"
@@ -128,7 +127,7 @@ function PipelinePage() {
           retrying={riskQuery.isFetching}
         />
       ) : pipeline.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card">
+        <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             icon={Columns3}
             title="The board is empty"

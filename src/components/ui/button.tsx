@@ -4,26 +4,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * Apple-style buttons. Primary actions are accent-filled pills; secondary
+ * actions are pills on the neutral fill. `cta` is kept as an alias of the
+ * primary pill so existing screens keep their API.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] font-semibold tracking-[-0.006em] cursor-pointer transition-[background-color,color,box-shadow,opacity] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-        /** Main call to action: the mediascaling.com navy gradient, white text in both themes. */
-        cta: "bg-cta text-white font-bold shadow-sm hover:brightness-110 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        outline:
-          "border border-input bg-card shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        default:
+          "bg-primary-fill text-primary-fill-foreground hover:bg-primary-fill/90 active:bg-primary-fill/80",
+        cta: "bg-primary-fill text-primary-fill-foreground hover:bg-primary-fill/90 active:bg-primary-fill/80",
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
+        outline: "bg-card text-foreground shadow-control hover:bg-accent active:bg-fill",
+        secondary: "bg-fill text-foreground hover:bg-fill-strong active:bg-fill-strong",
+        ghost: "text-foreground hover:bg-fill active:bg-fill-strong",
+        link: "rounded-md text-primary hover:underline underline-offset-4",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-10 rounded-lg px-8",
-        icon: "h-9 w-9",
+        default: "h-8 px-4",
+        sm: "h-7 px-3 text-xs",
+        lg: "h-10 px-6 text-[15px]",
+        icon: "size-8",
       },
     },
     defaultVariants: {

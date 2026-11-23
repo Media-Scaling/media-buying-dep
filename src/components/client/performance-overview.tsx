@@ -12,7 +12,13 @@ import {
   type ReportCoverage,
 } from "@/features/media-buying/report-form";
 import type { PerformanceReport, ReportCampaign } from "@/lib/am";
-import { formatCurrency, formatDecimal, formatInteger, formatPercentage } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDecimal,
+  formatInteger,
+  formatPercentage,
+  formatRoasValue,
+} from "@/lib/format";
 
 /** One color per report that owns days in the month strip. */
 const OWNER_COLORS = [
@@ -96,10 +102,10 @@ export function PerformanceMonthCard({
     month?.cpl != null && month.previous_cpl != null ? month.cpl - month.previous_cpl : null;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="rounded-xl bg-card shadow-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             {monthLabel(monthStart)} · month to date
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -214,9 +220,7 @@ function Figure({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd
         className={`mt-0.5 truncate text-base font-semibold tabular-nums ${tone === "critical" ? "text-destructive" : ""}`}
       >
@@ -245,7 +249,7 @@ export function ReportHistoryTable({
   const byId = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
+    <section className="overflow-hidden rounded-xl bg-card shadow-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="text-sm font-semibold">Logged reports</h3>
         <p className="max-w-2xl text-xs text-muted-foreground">{OVERLAP_RULE_TEXT}</p>
@@ -260,10 +264,14 @@ export function ReportHistoryTable({
               <th className="px-3 py-2 text-right font-medium">Impr.</th>
               <th className="px-3 py-2 text-right font-medium">Clicks</th>
               <th className="px-3 py-2 text-right font-medium">CTR</th>
+              <th className="px-3 py-2 text-right font-medium">Page views</th>
               <th className="px-3 py-2 text-right font-medium">Leads</th>
               <th className="px-3 py-2 text-right font-medium">CPL</th>
               <th className="px-3 py-2 text-right font-medium">Booked</th>
               <th className="px-3 py-2 text-right font-medium">Cost/booked</th>
+              <th className="px-3 py-2 text-right font-medium">Sales</th>
+              <th className="px-3 py-2 text-right font-medium">Revenue</th>
+              <th className="px-3 py-2 text-right font-medium">ROAS</th>
               <th className="px-3 py-2" aria-label="Actions" />
             </tr>
           </thead>
@@ -304,10 +312,14 @@ export function ReportHistoryTable({
                     <Num>{formatInteger(report.impressions)}</Num>
                     <Num>{formatInteger(report.clicks)}</Num>
                     <Num>{formatPercentage(report.ctr)}</Num>
+                    <Num>{formatInteger(report.page_views)}</Num>
                     <Num>{formatInteger(report.leads)}</Num>
                     <Num>{formatCurrency(report.cpl, "USD")}</Num>
                     <Num>{formatInteger(report.booked_calls)}</Num>
                     <Num>{formatCurrency(report.cost_per_booked_call, "USD")}</Num>
+                    <Num>{formatInteger(report.sales)}</Num>
+                    <Num>{formatCurrency(report.revenue, "USD")}</Num>
+                    <Num>{formatRoasValue(report.roas)}</Num>
                     <td className="px-3 py-2.5 text-right">
                       {onEdit && (
                         <Button
@@ -326,7 +338,7 @@ export function ReportHistoryTable({
                   </tr>
                   {isOpen && (
                     <tr className="border-b border-border bg-muted/20 last:border-0">
-                      <td colSpan={11} className="px-4 py-3">
+                      <td colSpan={15} className="px-4 py-3">
                         <ReportDetails
                           report={report}
                           replacedBy={(reportCoverage?.replacedBy ?? [])
@@ -381,7 +393,7 @@ function ReportDetails({
         <p className="text-muted-foreground">No campaign-level breakdown for this report.</p>
       )}
       {!!(campaigns ?? []).length && (
-        <div className="overflow-x-auto rounded-md border border-border bg-card">
+        <div className="overflow-x-auto rounded-xl bg-card shadow-card">
           <table className="w-full">
             <thead className="text-left">
               <tr>
@@ -390,9 +402,13 @@ function ReportDetails({
                 <th className="px-3 py-1.5 text-right">Impr.</th>
                 <th className="px-3 py-1.5 text-right">Clicks</th>
                 <th className="px-3 py-1.5 text-right">CTR</th>
+                <th className="px-3 py-1.5 text-right">Page views</th>
                 <th className="px-3 py-1.5 text-right">Leads</th>
                 <th className="px-3 py-1.5 text-right">CPL</th>
                 <th className="px-3 py-1.5 text-right">Booked</th>
+                <th className="px-3 py-1.5 text-right">Sales</th>
+                <th className="px-3 py-1.5 text-right">Revenue</th>
+                <th className="px-3 py-1.5 text-right">ROAS</th>
               </tr>
             </thead>
             <tbody>
@@ -412,6 +428,9 @@ function ReportDetails({
                     {formatPercentage(campaign.ctr)}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
+                    {formatInteger(campaign.page_views)}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
                     {formatInteger(campaign.leads)}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
@@ -419,6 +438,15 @@ function ReportDetails({
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {formatInteger(campaign.booked_calls)}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {formatInteger(campaign.sales)}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {formatCurrency(campaign.revenue, "USD")}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {formatRoasValue(campaign.roas)}
                   </td>
                 </tr>
               ))}

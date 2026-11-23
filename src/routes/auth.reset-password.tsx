@@ -19,8 +19,9 @@ function ResetPasswordPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <PasswordUpdateCard
+        brand
         title="Choose a new password"
         description="Enter a new password for your account."
         submitLabel="Update password"

@@ -24,6 +24,10 @@
     "test:report-form": "node --experimental-strip-types src/features/media-buying/report-form.test.ts",
     "test:account-operations": "node --experimental-strip-types src/lib/account-operations.test.ts",
     "test:business-calendar": "node --experimental-strip-types src/lib/business-calendar.test.ts",
+    "test:compare-periods": "node --experimental-strip-types src/lib/compare-periods.test.ts",
+    "test:performance-model": "node --experimental-strip-types src/features/media-buying/performance-model.test.ts",
+    "test:period-display": "node --experimental-strip-types src/features/media-buying/period-display.test.ts",
+    "test:period-search": "node --experimental-strip-types src/features/media-buying/period-search.test.ts",
     "lint": "eslint .",
     "lint:files": "eslint",
     "format": "prettier --write ."

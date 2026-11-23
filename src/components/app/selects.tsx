@@ -1,7 +1,8 @@
 import { Label } from "@/components/ui/label";
 import { AccountManager, amDisplayName } from "@/lib/am";
 
-const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+const selectClass =
+  "h-9 w-full cursor-pointer rounded-lg bg-card px-2.5 text-[13px] shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-fill";
 
 /**
  * Toolbar filter: an unlabeled select whose empty option reads "<placeholder>: all".
@@ -21,7 +22,7 @@ export function FilterSelect({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+      className="h-8 cursor-pointer rounded-lg bg-card px-2.5 text-[13px] font-medium shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-elevated"
     >
       <option value="">{placeholder}: all</option>
       {options.map((o) => (

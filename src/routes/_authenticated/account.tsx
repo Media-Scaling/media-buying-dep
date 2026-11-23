@@ -22,7 +22,9 @@ function AccountSecurityPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Account security</h1>
+        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
+          Account security
+        </h1>
         <p className="text-sm text-muted-foreground">Update the password used to sign in.</p>
       </div>
       <PasswordUpdateCard

@@ -49,13 +49,13 @@ export function AssetsGrid({
       <Legend
         items={SETUP_STATUS.map((status) => ({ label: status, fill: setupStatusFill[status] }))}
       />
-      <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0}>
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card" tabIndex={0}>
         <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-border bg-sunk px-3 py-2.5 text-left sm:w-[240px] sm:max-w-[240px] sm:px-4"
+                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2.5 text-left sm:w-[240px] sm:max-w-[240px] sm:px-4"
               >
                 Client
               </th>
@@ -102,7 +102,7 @@ export function AssetsGrid({
                   <td className="border-b border-border px-2 py-2 text-center group-last:border-b-0">
                     <span
                       className={cn(
-                        "font-mono text-[13px] font-medium tabular-nums",
+                        "text-[13px] font-medium tabular-nums",
                         done === client.assets_total ? "text-success" : "text-muted-foreground",
                       )}
                     >

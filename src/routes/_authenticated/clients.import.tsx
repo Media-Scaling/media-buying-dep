@@ -200,8 +200,7 @@ function ClientImportPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">Settings</p>
-          <h1 className="mt-1.5 text-[26px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[30px]">
+          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
             Import clients
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -213,7 +212,7 @@ function ClientImportPage() {
         </Button>
       </div>
 
-      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+      <section className="space-y-4 rounded-xl bg-card shadow-card p-5">
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -353,7 +352,7 @@ function Preview({
         </Alert>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full min-w-[850px] text-sm">
           <thead className="border-b border-border text-left">
             <tr>
@@ -414,7 +413,7 @@ function Preview({
 
       {results && <ImportReport results={results} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card shadow-card p-4">
         <p className="text-sm text-muted-foreground">
           {results
             ? "This file has been processed. Select it again to start a new import."
@@ -449,7 +448,7 @@ function ImportReport({ results }: { results: ImportResult[] }) {
         </AlertDescription>
       </Alert>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full min-w-[650px] text-sm">
           <thead className="border-b border-border text-left">
             <tr>

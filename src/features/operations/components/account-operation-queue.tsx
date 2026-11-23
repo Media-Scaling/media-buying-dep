@@ -107,7 +107,7 @@ export function AccountOperationQueue({
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-sm font-semibold text-muted-foreground">
           {isManager ? "Account operations" : "My action queue"}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -130,9 +130,9 @@ export function AccountOperationQueue({
         ))}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-3">
+      <div className="rounded-xl bg-card shadow-card p-3">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Pipeline · where each account is
           </p>
           <p className="text-[11px] tabular-nums text-muted-foreground">
@@ -209,9 +209,9 @@ export function AccountOperationQueue({
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className={cn("w-full text-sm", isManager ? "min-w-[1120px]" : "min-w-[980px]")}>
-          <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Client</th>
               <th className="px-3 py-2 font-medium">Stage</th>
@@ -286,15 +286,13 @@ function QueueFilterCard({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40",
-        active && "border-primary bg-primary-soft ring-1 ring-primary/15",
-        !active && tone === "critical" && "border-destructive/25",
-        !active && tone === "attention" && "border-warning/30",
+        "rounded-xl bg-card p-3 text-left shadow-card transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
+        active && "bg-primary-soft shadow-[0_0_0_1px_var(--primary)] hover:bg-primary-soft",
       )}
     >
       <p
         className={cn(
-          "text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
+          "text-xs font-semibold text-muted-foreground",
           tone === "critical" && "text-destructive",
           tone === "attention" && "text-warning",
         )}
@@ -303,7 +301,7 @@ function QueueFilterCard({
       </p>
       <p
         className={cn(
-          "mt-2 text-2xl font-extrabold leading-none tabular-nums",
+          "mt-2 text-2xl font-bold leading-none tabular-nums",
           tone === "critical" && "text-destructive",
           tone === "attention" && "text-warning",
         )}

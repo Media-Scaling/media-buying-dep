@@ -21,12 +21,9 @@ export function QueryFeedback({
     );
 
   return (
-    <div
-      role="alert"
-      className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
-    >
-      <p className="text-sm text-destructive">{errorLabel}</p>
-      <Button type="button" size="sm" variant="outline" disabled={retrying} onClick={onRetry}>
+    <div role="alert" className="space-y-3 rounded-xl bg-destructive-soft p-4">
+      <p className="text-sm font-medium text-destructive">{errorLabel}</p>
+      <Button type="button" size="sm" variant="secondary" disabled={retrying} onClick={onRetry}>
         {retrying ? "Retrying..." : "Try again"}
       </Button>
     </div>

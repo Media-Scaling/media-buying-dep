@@ -1,7 +1,7 @@
 /**
- * Cabeçalho de coluna ordenável. Genérico sobre a união de chaves da própria
- * página, então cada tela mantém seu `type SortKey = "name" | "status" | ...`
- * e ainda recebe props checadas.
+ * Sortable column header. Generic over the page's own key union, so each
+ * screen keeps its `type SortKey = "name" | "status" | ...` and still gets
+ * checked props.
  */
 export function SortableTh<K extends string>({
   label,
@@ -20,12 +20,15 @@ export function SortableTh<K extends string>({
 }) {
   const active = sortKey === currentKey;
   return (
-    <th className={`px-4 pb-3 pt-0 font-semibold ${align === "right" ? "text-right" : "text-left"}`}>
+    <th
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
+      className={`px-4 pt-0 pb-3 font-semibold ${align === "right" ? "text-right" : "text-left"}`}
+    >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        aria-label={`Ordenar por ${label}`}
-        className={`inline-flex items-center gap-1 rounded transition-colors hover:text-foreground ${
+        aria-label={`Sort by ${label}`}
+        className={`inline-flex items-center gap-1 rounded-md transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none ${
           active ? "text-foreground" : ""
         } ${align === "right" ? "flex-row-reverse" : ""}`}
       >

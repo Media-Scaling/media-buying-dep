@@ -44,22 +44,19 @@ function Field({
 }
 
 function Section({
-  eyebrow,
   title,
   children,
   columns = "sm:grid-cols-2 xl:grid-cols-3",
 }: {
-  eyebrow: string;
+  /** Section number; no longer shown (the title alone labels the section). */
+  eyebrow?: string;
   title: string;
   children: ReactNode;
   columns?: string;
 }) {
   return (
     <section className="grid gap-4 border-t border-border px-[18px] py-5 first:border-t-0 sm:px-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
-      <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h3 className="mt-1 text-[15px] font-bold">{title}</h3>
-      </div>
+      <h3 className="text-[15px] font-semibold">{title}</h3>
       <div className={cn("grid grid-cols-1 gap-4", columns)}>{children}</div>
     </section>
   );

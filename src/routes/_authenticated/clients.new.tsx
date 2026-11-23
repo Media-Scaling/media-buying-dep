@@ -126,12 +126,11 @@ function NewClientPage() {
         <ArrowLeft className="h-3.5 w-3.5" /> Clients
       </Link>
       <PageHeader
-        eyebrow="New client"
         title="Add client"
         description="Only the name and status are required. The 9 assets, from intro deck to ad account, are created automatically."
       />
 
-      <form onSubmit={onSubmit} className="overflow-hidden rounded-xl border border-border bg-card">
+      <form onSubmit={onSubmit} className="overflow-hidden rounded-xl bg-card shadow-card">
         <ClientFieldsSections
           values={values}
           onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}

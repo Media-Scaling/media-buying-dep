@@ -81,9 +81,7 @@ export function AssetStatusMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44">
-        <DropdownMenuLabel className="font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
-          Set status
-        </DropdownMenuLabel>
+        <DropdownMenuLabel>Set status</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {SETUP_STATUS.map((option) => (
           <DropdownMenuItem key={option} onSelect={() => void choose(option)} className="gap-2">

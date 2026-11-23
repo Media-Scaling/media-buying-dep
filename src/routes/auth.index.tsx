@@ -5,6 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  AuthBrand,
+  authCardClass,
+  authLeadClass,
+  authPageClass,
+  authTitleClass,
+} from "@/components/auth/auth-brand";
+import {
   authExitMessage,
   parseAuthExitReason,
   signInErrorMessage,
@@ -98,13 +105,15 @@ function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-sm">
-        <h1 className="text-lg font-semibold tracking-tight">Media Buying Hub</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Internal portfolio management tool.</p>
+    <div className={authPageClass}>
+      <div className={authCardClass}>
+        <AuthBrand />
+        <h1 className={authTitleClass}>Sign in</h1>
+        <p className={authLeadClass}>Internal portfolio management tool.</p>
         <Button
           type="button"
           variant="outline"
+          size="lg"
           className="mt-6 w-full gap-2"
           onClick={() => void onGoogle()}
           disabled={googleLoading || loading}
@@ -135,7 +144,10 @@ function AuthPage() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="password">Password</Label>
-              <Link to="/auth/forgot-password" className="text-xs text-primary hover:underline">
+              <Link
+                to="/auth/forgot-password"
+                className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -154,11 +166,11 @@ function AuthPage() {
               {error ?? (reason ? authExitMessage[reason] : null)}
             </p>
           )}
-          <Button type="submit" className="w-full" disabled={loading || googleLoading}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading || googleLoading}>
             {loading ? "Please wait..." : "Sign in"}
           </Button>
         </form>
-        <p className="mt-4 text-xs text-muted-foreground">
+        <p className="mt-5 text-center text-xs text-muted-foreground">
           Media Scaling accounts start with read-only access. A manager can change your role from
           the Team area.
         </p>

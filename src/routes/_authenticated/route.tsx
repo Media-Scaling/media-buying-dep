@@ -8,15 +8,23 @@ import {
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
 import { useRealtimeSync } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL, amDisplayName } from "@/lib/am";
 import { AppNavigation } from "@/components/app/app-navigation";
-import { getActiveNavigation, navigationLabel } from "@/components/app/app-navigation-config";
-import { canAccess } from "@/features/management/access-control";
+import { canAccess, canWrite } from "@/features/management/access-control";
+import { GlobalSearch } from "@/components/app/global-search";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import type { AuthExitReason } from "@/lib/auth-access";
@@ -74,9 +82,12 @@ function AuthedLayout() {
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(readCollapsedNavigation);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeNavigation = getActiveNavigation(pathname);
   const profileName = amDisplayName(profile);
-  const profileInitial = profileName === "Unassigned" ? "A" : profileName.charAt(0).toUpperCase();
+  const profileInitials = initialsOf(profileName === "Unassigned" ? "Account" : profileName);
+  const profileRole = profile?.role ? ROLE_LABEL[profile.role] : "Account";
+  const canViewPortfolio = canAccess(profile?.role, "portfolio.view");
+  // Same rule as the Overview: writers who can see the portfolio may add clients.
+  const canAddClient = canWrite(profile?.role) && canViewPortfolio;
 
   useEffect(() => {
     if (profile?.is_active !== false) return;
@@ -149,132 +160,105 @@ function AuthedLayout() {
   return (
     <div className="flex min-h-screen bg-background">
       <aside
+        aria-label="Sidebar"
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r-[0.5px] border-sidebar-border bg-sidebar backdrop-blur-[30px] backdrop-saturate-150 transition-[width] duration-200 lg:flex",
           navCollapsed ? "w-[68px]" : "w-[244px]",
         )}
       >
-        <div
-          className={cn(
-            "flex h-16 items-center border-b border-sidebar-border",
-            navCollapsed ? "justify-center px-2" : "px-4",
-          )}
-        >
-          <Link
-            to="/dashboard"
-            aria-label="Media Scaling, Media Buying Hub"
-            className={cn("flex min-w-0 items-center", navCollapsed ? "justify-center" : "gap-3")}
-          >
-            <BrandMark />
-            {!navCollapsed && <BrandWordmark />}
-          </Link>
+        <div className={cn("pt-3.5 pb-2", navCollapsed ? "px-2" : "px-3")}>
+          <HomeButton collapsed={navCollapsed} />
         </div>
 
         <div
-          className={cn("min-h-0 flex-1 overflow-y-auto", navCollapsed ? "px-2 py-4" : "px-3 py-5")}
+          className={cn("min-h-0 flex-1 overflow-y-auto pt-3 pb-4", navCollapsed ? "px-2" : "px-3")}
         >
           <AppNavigation pathname={pathname} role={profile?.role} collapsed={navCollapsed} />
         </div>
 
-        <div className="border-t border-sidebar-border p-2.5">
-          <div className={cn("flex items-center", navCollapsed ? "flex-col gap-2" : "gap-2.5")}>
-            <div className="grid size-8 shrink-0 place-items-center rounded-full bg-[#2356d9] text-xs font-bold text-white">
-              {profileInitial}
-            </div>
-            {!navCollapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-sidebar-foreground">
-                  {profileName}
-                </p>
-                <p className="truncate font-mono text-[10px] text-sidebar-muted">
-                  {profile?.role ? ROLE_LABEL[profile.role] : "Account"}
-                </p>
-              </div>
+        <div className={cn("flex p-2", navCollapsed ? "justify-center" : "justify-end")}>
+          <button
+            type="button"
+            onClick={toggleDesktopNavigation}
+            aria-label={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="grid size-8 place-items-center rounded-[7px] text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          >
+            {navCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
             )}
-            <button
-              type="button"
-              onClick={toggleDesktopNavigation}
-              aria-label={navCollapsed ? "Expand navigation" : "Collapse navigation"}
-              title={navCollapsed ? "Expand navigation" : "Collapse navigation"}
-              className="rounded-md p-1.5 text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            >
-              {navCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </button>
-          </div>
+          </button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-[env(safe-area-inset-top,0px)] z-20 border-b border-border bg-card/95 backdrop-blur">
-          <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+        <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 bg-background/80 backdrop-blur-xl backdrop-saturate-150">
+          <div className="mx-auto flex h-[60px] w-full max-w-[1440px] items-center gap-2 px-4 sm:gap-3 sm:px-8 lg:px-10">
             <button
               type="button"
-              onClick={() => setNavOpen((open) => !open)}
-              aria-label={navOpen ? "Close navigation" : "Open navigation"}
+              onClick={() => setNavOpen(true)}
+              aria-label="Open navigation"
               aria-expanded={navOpen}
               aria-controls="mobile-navigation"
-              className="-ml-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden"
+              className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none lg:hidden"
             >
-              {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              <Menu className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
 
-            <Link
-              to="/dashboard"
-              className="flex min-w-0 items-center gap-2 text-sm font-extrabold tracking-[-0.02em] lg:hidden"
-            >
-              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-cta text-[9px] font-black text-white">
-                MS
-              </span>
-              <span className="truncate">Media Buying Hub</span>
-            </Link>
+            <GlobalSearch enabled={canViewPortfolio} className="flex-1 sm:max-w-[440px]" />
 
-            {activeNavigation && (
-              <div className="hidden min-w-0 items-center gap-2 font-mono text-[11px] tracking-[0.08em] uppercase lg:flex">
-                <span className="text-muted-foreground">{activeNavigation.group.label}</span>
-                <span className="text-muted-foreground/50">/</span>
-                <span className="truncate font-medium text-foreground">
-                  {navigationLabel(activeNavigation.item, canAccess(profile?.role, "team.manage"))}
-                </span>
-              </div>
-            )}
-
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {canAddClient && (
+                <Button asChild className="max-sm:size-8 max-sm:px-0">
+                  <Link to="/clients/new" aria-label="Add client">
+                    <Plus className="sm:hidden" strokeWidth={2.25} aria-hidden="true" />
+                    <span className="hidden sm:inline">Add client</span>
+                  </Link>
+                </Button>
+              )}
               <ThemeToggle />
               <NotificationBell />
-              <Link
-                to="/account"
-                aria-label="Account security"
-                title="Account security"
-                className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <KeyRound className="h-4 w-4" />
-              </Link>
-              <Button variant="ghost" size="sm" onClick={signOut} className="gap-2 px-2 sm:px-3">
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign out</span>
-              </Button>
+              <AccountMenu
+                name={profileName}
+                role={profileRole}
+                initials={profileInitials}
+                onSignOut={() => void signOut()}
+              />
             </div>
           </div>
         </header>
 
         {navOpen && (
-          <div id="mobile-navigation" className="fixed inset-0 top-14 z-30 lg:hidden">
+          <div
+            id="mobile-navigation"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="fixed inset-0 z-40 lg:hidden"
+          >
             <button
               type="button"
               aria-label="Close navigation"
+              tabIndex={-1}
               onClick={() => setNavOpen(false)}
-              className="absolute inset-0 bg-[#070a12]/50 backdrop-blur-[1px]"
+              className="absolute inset-0 bg-black/25 backdrop-blur-[2px] dark:bg-black/50"
             />
-            <aside className="relative flex h-full w-[min(300px,88vw)] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
-              <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-                <BrandMark />
-                <BrandWordmark />
+            <aside className="relative flex h-full w-[min(288px,86vw)] flex-col bg-background/90 shadow-popover backdrop-blur-[30px] backdrop-saturate-150">
+              <div className="flex items-center justify-between gap-2 px-3 pt-3.5 pb-2">
+                <HomeButton collapsed={false} onNavigate={() => setNavOpen(false)} />
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setNavOpen(false)}
+                  aria-label="Close navigation"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-fill text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="h-4 w-4" strokeWidth={2} />
+                </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-6">
                 <AppNavigation
                   pathname={pathname}
                   role={profile?.role}
@@ -285,7 +269,7 @@ function AuthedLayout() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-7 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 pt-3 pb-12 sm:px-8 sm:pt-4 lg:px-10">
           <Outlet />
         </main>
       </div>
@@ -293,25 +277,86 @@ function AuthedLayout() {
   );
 }
 
-/** Text mark on the navy sidebar: the brand gradient tile with "MS". */
-function BrandMark() {
+function initialsOf(name: string) {
+  const words = name.split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "A") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+/**
+ * Home button: the Media Scaling mark plus the "MEDIA SCALING" lockup
+ * (Montserrat 800, the only Montserrat in the UI) over "Media Buying Hub".
+ * Collapsed, only the mark shows. Links to the Overview.
+ */
+function HomeButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-cta text-[11px] font-black tracking-[-0.02em] text-white shadow-sm ring-1 ring-white/10">
-      MS
-    </span>
+    <Link
+      to="/dashboard"
+      onClick={onNavigate}
+      aria-label="Media Scaling, Media Buying Hub: Overview"
+      title={collapsed ? "Overview" : undefined}
+      className={cn(
+        "flex min-w-0 items-center rounded-lg text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none",
+        collapsed ? "mx-auto size-11 justify-center" : "gap-2.5 px-2 py-1.5",
+      )}
+    >
+      <img
+        src="/brand/media-scaling-mark.png"
+        alt=""
+        width={28}
+        height={28}
+        className="size-7 shrink-0 object-contain"
+      />
+      {!collapsed && (
+        <span className="flex min-w-0 flex-col leading-[1.15]">
+          <span className="truncate font-display text-[13px] font-extrabold tracking-[0.02em]">
+            MEDIA SCALING
+          </span>
+          <span className="truncate text-[11px] text-sidebar-muted">Media Buying Hub</span>
+        </span>
+      )}
+    </Link>
   );
 }
 
-/** "Media Scaling" / "Media Buying Hub" wordmark (always on the navy sidebar). */
-function BrandWordmark() {
+/** Avatar button that opens the account menu: account security and sign out. */
+function AccountMenu({
+  name,
+  role,
+  initials,
+  onSignOut,
+}: {
+  name: string;
+  role: string;
+  initials: string;
+  onSignOut: () => void;
+}) {
   return (
-    <span className="min-w-0 leading-tight">
-      <span className="block truncate text-sm font-extrabold tracking-[-0.02em] text-white">
-        Media Scaling
-      </span>
-      <span className="block truncate font-mono text-[10px] tracking-[0.12em] text-[#8fb0ff] uppercase">
-        Media Buying Hub
-      </span>
-    </span>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Account: ${name}`}
+          title={name}
+          className="ml-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#8e8e93] to-[#636366] text-[11px] font-semibold text-white transition-shadow focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none data-[state=open]:ring-[3px] data-[state=open]:ring-ring dark:to-[#48484a]"
+        >
+          {initials}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="py-1.5 font-normal">
+          <span className="block truncate text-[13px] font-semibold text-foreground">{name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{role}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/account">
+            <KeyRound /> Account security
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSignOut}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

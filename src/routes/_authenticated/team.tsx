@@ -170,7 +170,6 @@ function TeamPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Settings"
         title="Team & access"
         description="The Media Buying team and Client Partners: roles, portfolio size and who can sign in."
         actions={
@@ -235,7 +234,7 @@ function TeamPage() {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full text-sm">
           <thead className="border-b border-border text-left">
             <tr>
@@ -451,7 +450,7 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <form onSubmit={submit} className="space-y-3 rounded-xl bg-card shadow-card p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="invite-name">Full name</Label>
@@ -534,23 +533,17 @@ function OffboardForm({
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Access
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">Access</p>
           <p className="mt-1 text-sm font-medium">Blocked immediately</p>
         </div>
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Portfolio
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">Portfolio</p>
           <p className="mt-1 text-sm font-medium">
             {clientCount} client{clientCount === 1 ? "" : "s"} transferred
           </p>
         </div>
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Groups
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">Groups</p>
           <p className="mt-1 text-sm font-medium">
             {groupImpactUnavailable
               ? "Memberships will be removed"
@@ -558,9 +551,7 @@ function OffboardForm({
           </p>
         </div>
         <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Future restore
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">Future restore</p>
           <p className="mt-1 text-sm font-medium">Returns as Client Partner</p>
         </div>
       </div>

@@ -107,7 +107,9 @@ function TeamPerformancePage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Team performance</h1>
+          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
+            Team performance
+          </h1>
           <p className="text-sm text-muted-foreground">
             Current portfolio snapshot. Spend, leads and booked calls are month to date.
           </p>
@@ -182,9 +184,9 @@ function TeamPerformancePage() {
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl bg-card shadow-card">
             <table className="w-full text-sm">
-              <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="border-b border-border text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="w-8 px-3 py-2" />
                   <th className="px-3 py-2 font-medium">Client Partner</th>
@@ -312,9 +314,9 @@ function ClientBreakdown({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div className="overflow-x-auto rounded-xl bg-card shadow-card">
       <table className="w-full text-xs">
-        <thead className="border-b border-border text-left uppercase tracking-wide text-muted-foreground">
+        <thead className="border-b border-border text-left text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">Client</th>
             <th className="px-3 py-2 font-medium">Stage</th>
