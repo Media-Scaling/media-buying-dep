@@ -12,6 +12,8 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
+import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useNiches } from "@/features/portfolio/niches";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,12 +38,13 @@ import { SearchX, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import {
-  CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
   clientPartnerFilterOptions,
   cpDisplayName,
   matchesClientPartner,
+  matchesLookupFilter,
+  nicheFilterOptions,
   formatDate,
 } from "@/lib/am";
 
@@ -111,6 +114,8 @@ function ClientsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useClientsData();
   const { data: clientStatuses } = useClientStatuses();
+  const { data: clientPartners } = useClientPartners();
+  const { data: niches } = useNiches();
   const { data: profile } = useCurrentProfile();
   // Viewer: no selection column, bulk status, Add client or Import.
   const canWrite = useCanWrite();
@@ -150,8 +155,20 @@ function ClientsPage() {
   }
 
   const cpOptions = useMemo(
-    () => clientPartnerFilterOptions((data ?? []).map(({ client }) => client.client_partner)),
-    [data],
+    () =>
+      clientPartnerFilterOptions(
+        clientPartners,
+        (data ?? []).map(({ client }) => client.client_partner_id),
+      ),
+    [clientPartners, data],
+  );
+  const nicheOptions = useMemo(
+    () =>
+      nicheFilterOptions(
+        niches,
+        (data ?? []).map(({ client }) => client.niche_id),
+      ),
+    [niches, data],
   );
 
   function toggleSort(key: SortKey) {
@@ -167,12 +184,12 @@ function ClientsPage() {
       const clientStatus = clientStatusFor(clientStatuses, client.status_id);
       if (status && clientStatus?.id !== status) return false;
       if (priority && client.offer !== priority) return false;
-      if (productFilter && client.niche !== productFilter) return false;
+      if (!matchesLookupFilter(client.niche_id, productFilter)) return false;
       if (phase && overview.phase !== phase) return false;
-      if (!matchesClientPartner(client.client_partner, amFilter)) return false;
+      if (!matchesClientPartner(client.client_partner_id, amFilter)) return false;
       if (
         search &&
-        !`${client.name} ${client.business ?? ""} ${client.niche ?? ""} ${overview.status_name}`
+        !`${client.name} ${client.business ?? ""} ${overview.niche_name ?? ""} ${overview.status_name}`
           .toLowerCase()
           .includes(search.toLowerCase())
       )
@@ -194,7 +211,7 @@ function ClientsPage() {
         case "priority":
           return dir * (a.client.offer ?? "").localeCompare(b.client.offer ?? "");
         case "product":
-          return dir * (a.client.niche ?? "").localeCompare(b.client.niche ?? "");
+          return dir * (a.overview.niche_name ?? "").localeCompare(b.overview.niche_name ?? "");
         case "status":
           return (
             dir *
@@ -414,7 +431,7 @@ function ClientsPage() {
           value={productFilter}
           onChange={setProductFilter}
           allLabel="All niches"
-          options={CLIENT_NICHES.map((value) => ({ value, label: value }))}
+          options={nicheOptions}
         />
         {(status || priority || productFilter || phase || amFilter || search) && (
           <Button
@@ -673,7 +690,9 @@ function ClientsPage() {
                     </td>
                   )}
                   {visibleColumnSet.has("product") && (
-                    <td className="px-3 py-3 text-muted-foreground">{client.niche ?? "—"}</td>
+                    <td className="px-3 py-3 text-muted-foreground">
+                      {overview.niche_name ?? "—"}
+                    </td>
                   )}
                   {visibleColumnSet.has("status") && (
                     <td className="px-3 py-3">

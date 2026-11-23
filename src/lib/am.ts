@@ -66,38 +66,63 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   viewer: "Viewer",
 };
 
-/** Display name of a Client Partner (free text on the client; CPs are not app users). */
+/** Display name of a Client Partner (the name from the client_partners list; CPs are not app users). */
 export function cpDisplayName(clientPartner: string | null | undefined) {
   return clientPartner?.trim() || "Unassigned";
 }
 
-/** Distinct Client Partner names, trimmed, case-insensitively unique and sorted. */
-export function distinctClientPartners(values: Iterable<string | null | undefined>) {
-  const byKey = new Map<string, string>();
-  for (const value of values) {
-    const name = value?.trim();
-    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
-  }
-  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
-}
+/** An entry of an admin-managed list (client_partners, niches). */
+type LookupListEntry = { id: string; name: string; archived_at: string | null };
 
-/** Value of the "Unassigned" option in Client Partner filters. */
+/** Value of the "Unassigned" / "No niche" option in list filters. */
 export const CP_FILTER_NONE = "__none__";
 
-/** Client Partner filter: "" = all, CP_FILTER_NONE = blank CP, otherwise a name (case-insensitive). */
-export function matchesClientPartner(clientPartner: string | null | undefined, filter: string) {
+/** List filter: "" = all, CP_FILTER_NONE = no entry, otherwise an entry id. */
+export function matchesLookupFilter(id: string | null | undefined, filter: string) {
   if (!filter) return true;
-  const name = clientPartner?.trim().toLowerCase() ?? "";
-  if (filter === CP_FILTER_NONE) return name === "";
-  return name === filter.trim().toLowerCase();
+  if (filter === CP_FILTER_NONE) return !id;
+  return id === filter;
 }
 
-/** Options for a Client Partner PillSelect, built from the values in the data. */
-export function clientPartnerFilterOptions(values: Iterable<string | null | undefined>) {
+/** Client Partner filter by client_partner_id (see matchesLookupFilter). */
+export const matchesClientPartner = matchesLookupFilter;
+
+/**
+ * Options for a list filter: every active entry in list order, archived entries
+ * only while a client still uses them, then the "none" option.
+ */
+export function lookupFilterOptions(
+  entries: readonly LookupListEntry[] | undefined,
+  usedIds: Iterable<string | null | undefined>,
+  noneLabel: string,
+) {
+  const used = new Set<string>();
+  for (const id of usedIds) if (id) used.add(id);
   return [
-    ...distinctClientPartners(values).map((name) => ({ value: name, label: name })),
-    { value: CP_FILTER_NONE, label: "Unassigned" },
+    ...(entries ?? [])
+      .filter((entry) => entry.archived_at === null || used.has(entry.id))
+      .map((entry) => ({
+        value: entry.id,
+        label: entry.archived_at === null ? entry.name : `${entry.name} (archived)`,
+      })),
+    { value: CP_FILTER_NONE, label: noneLabel },
   ];
+}
+
+/** Options for a Client Partner PillSelect, from the client_partners list. */
+export function clientPartnerFilterOptions(
+  partners: readonly LookupListEntry[] | undefined,
+  usedIds: Iterable<string | null | undefined>,
+) {
+  return lookupFilterOptions(partners, usedIds, "Unassigned");
+}
+
+/** Options for a niche PillSelect, from the niches list. */
+export function nicheFilterOptions(
+  niches: readonly LookupListEntry[] | undefined,
+  usedIds: Iterable<string | null | undefined>,
+) {
+  return lookupFilterOptions(niches, usedIds, "No niche");
 }
 
 /** Display name of an app user (internal owner of a client). */

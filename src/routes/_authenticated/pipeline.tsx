@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useCanWrite } from "@/features/management/queries";
 import { useClientOverview } from "@/features/portfolio/queries";
+import { useClientPartners } from "@/features/portfolio/client-partners";
 import { inPipeline, isAdsLive, isPausedClient } from "@/features/portfolio/overview-model";
 import { PipelineBoard, PipelineSkeleton } from "@/features/portfolio/components/pipeline-board";
 import { Button } from "@/components/ui/button";
@@ -33,19 +34,24 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 function PipelinePage() {
   const riskQuery = useClientOverview();
   const canWrite = useCanWrite();
+  const { data: clientPartners } = useClientPartners();
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
   const [offer, setOffer] = useState("");
 
   const pipeline = useMemo(() => inPipeline(riskQuery.data ?? []), [riskQuery.data]);
   const cpOptions = useMemo(
-    () => clientPartnerFilterOptions(pipeline.map((row) => row.client_partner)),
-    [pipeline],
+    () =>
+      clientPartnerFilterOptions(
+        clientPartners,
+        pipeline.map((row) => row.client_partner_id),
+      ),
+    [clientPartners, pipeline],
   );
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return pipeline.filter((row) => {
-      if (!matchesClientPartner(row.client_partner, cpFilter)) return false;
+      if (!matchesClientPartner(row.client_partner_id, cpFilter)) return false;
       if (offer && row.offer !== offer) return false;
       if (term && !`${row.name} ${row.business ?? ""}`.toLowerCase().includes(term)) return false;
       return true;

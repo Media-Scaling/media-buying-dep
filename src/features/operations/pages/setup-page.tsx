@@ -8,6 +8,7 @@ import { PageBand } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { PillSelect, Segmented } from "@/components/app/segmented";
 import { useClientOverview } from "@/features/portfolio/queries";
+import { useClientPartners } from "@/features/portfolio/client-partners";
 import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
 import { useCanWrite } from "@/features/management/queries";
 import { useUpdateAsset } from "../api/asset-mutations";
@@ -21,6 +22,7 @@ export function SetupPage() {
   const clientsQuery = useClientOverview();
   const summaryQuery = useSetupSummary();
   const updateAsset = useUpdateAsset();
+  const { data: clientPartners } = useClientPartners();
   const canWrite = useCanWrite();
 
   const [search, setSearch] = useState("");
@@ -38,8 +40,12 @@ export function SetupPage() {
   );
 
   const cpOptions = useMemo(
-    () => clientPartnerFilterOptions(clients.map((client) => client.client_partner)),
-    [clients],
+    () =>
+      clientPartnerFilterOptions(
+        clientPartners,
+        clients.map((client) => client.client_partner_id),
+      ),
+    [clientPartners, clients],
   );
 
   const allRows = useMemo(
@@ -65,7 +71,7 @@ export function SetupPage() {
         ({ client }) =>
           !term || `${client.name} ${client.business ?? ""}`.toLowerCase().includes(term),
       )
-      .filter(({ client }) => matchesClientPartner(client.client_partner, cpFilter))
+      .filter(({ client }) => matchesClientPartner(client.client_partner_id, cpFilter))
       .filter(({ client }) => {
         if (view === "attention") return client.assets_not_approved > 0;
         if (view === "waiting") return client.assets_sent > 0;

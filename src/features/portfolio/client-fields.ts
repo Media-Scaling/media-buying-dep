@@ -1,6 +1,5 @@
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import {
-  CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
   CLOSE_MODELS,
@@ -12,7 +11,6 @@ import {
 export const CLIENT_TEXT_FIELDS = [
   ["name", "Client name"],
   ["business", "Business"],
-  ["client_partner", "Client Partner"],
   ["crm", "CRM"],
   ["website_platform", "Website platform"],
   ["ad_account_id", "Ad account ID"],
@@ -21,10 +19,43 @@ export const CLIENT_TEXT_FIELDS = [
 /** Optional enum fields (empty = not set). */
 export const CLIENT_ENUM_FIELDS = [
   ["offer", "Offer", CLIENT_OFFERS],
-  ["niche", "Niche", CLIENT_NICHES],
   ["onboarding_form", "Onboarding form", ONBOARDING_FORM_STATUS],
   ["close_model", "Close model", CLOSE_MODELS],
 ] as const;
+
+/**
+ * Fields that point at an admin-managed list by id (migration 0007). Empty = not set.
+ * The deprecated mirrors (client_partner text, niche enum) are never written from here.
+ */
+export const CLIENT_LOOKUP_FIELDS = [
+  ["client_partner_id", "Client Partner"],
+  ["niche_id", "Niche"],
+] as const;
+
+/** One option of a list picker (Client Partner or niche). */
+export type LookupOption = { id: string; label: string };
+
+/**
+ * Picker options for a list field: active entries in list order. The client's
+ * current entry stays selectable even when archived (labelled so), and an id the
+ * list doesn't contain yet (still loading) keeps a placeholder so it isn't lost.
+ */
+export function lookupSelectOptions(
+  entries: readonly { id: string; name: string; archived_at: string | null }[] | undefined,
+  currentId: string | null | undefined,
+  currentName?: string | null,
+): LookupOption[] {
+  const options: LookupOption[] = (entries ?? [])
+    .filter((entry) => entry.archived_at === null || entry.id === currentId)
+    .map((entry) => ({
+      id: entry.id,
+      label: entry.archived_at === null ? entry.name : `${entry.name} (archived)`,
+    }));
+  if (currentId && !options.some((option) => option.id === currentId)) {
+    options.unshift({ id: currentId, label: currentName?.trim() || "Current value" });
+  }
+  return options;
+}
 
 export const CLIENT_AMOUNT_FIELDS = [
   ["ticket", "Ticket (USD)"],
@@ -47,6 +78,7 @@ export function clientToFormValues(client: Client | null, statusId: string): Cli
   values["assigned_am_id"] = client?.assigned_am_id ?? "";
   for (const [key] of CLIENT_TEXT_FIELDS) values[key] = client?.[key] ?? "";
   for (const [key] of CLIENT_ENUM_FIELDS) values[key] = client?.[key] ?? "";
+  for (const [key] of CLIENT_LOOKUP_FIELDS) values[key] = client?.[key] ?? "";
   for (const [key] of CLIENT_AMOUNT_FIELDS)
     values[key] = client?.[key] == null ? "" : String(client[key]);
   for (const [key] of CLIENT_LONG_TEXT_FIELDS) values[key] = client?.[key] ?? "";
@@ -67,7 +99,8 @@ export function clientPayloadFromForm(values: ClientFormValues) {
   }
   for (const [key] of CLIENT_LONG_TEXT_FIELDS) payload[key] = values[key]?.trim() || null;
   payload.offer = (values["offer"] || null) as Client["offer"];
-  payload.niche = (values["niche"] || null) as Client["niche"];
+  payload.client_partner_id = values["client_partner_id"] || null;
+  payload.niche_id = values["niche_id"] || null;
   payload.onboarding_form = (values["onboarding_form"] || null) as Client["onboarding_form"];
   payload.close_model = (values["close_model"] || null) as Client["close_model"];
   for (const [key] of CLIENT_AMOUNT_FIELDS) {

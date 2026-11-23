@@ -1,12 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { useClientsData } from "@/features/portfolio/queries";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
 import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
@@ -14,7 +13,8 @@ import { operationsKeys } from "@/features/operations";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-band";
 import { ClientFieldsSections } from "@/components/client/client-fields-sections";
-import { amDisplayName, distinctClientPartners } from "@/lib/am";
+import { useClientLookupOptions } from "@/components/client/use-client-lookup-options";
+import { amDisplayName } from "@/lib/am";
 import {
   DUPLICATE_CLIENT_MESSAGE,
   clientIdentityError,
@@ -43,11 +43,7 @@ function NewClientPage() {
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
-  const { data: clientsData } = useClientsData();
-  const clientPartnerSuggestions = useMemo(
-    () => distinctClientPartners((clientsData ?? []).map(({ client }) => client.client_partner)),
-    [clientsData],
-  );
+  const lookupFields = useClientLookupOptions();
   const [values, setValues] = useState<Record<string, string>>({ phase: "Onboarding" });
   const [defaultedCp, setDefaultedCp] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +137,8 @@ function NewClientPage() {
           onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
           statusOptions={activeClientStatuses(clientStatuses)}
           accountManagers={accountManagers ?? []}
-          clientPartnerSuggestions={clientPartnerSuggestions}
+          clientPartnerField={lookupFields.clientPartner}
+          nicheField={lookupFields.niche}
           canAssignOwner={Boolean(profile?.is_manager)}
           ownerLockedName={amDisplayName(profile)}
           ownerLockedHint="New clients you create are owned by you."

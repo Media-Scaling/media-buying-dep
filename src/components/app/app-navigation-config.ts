@@ -4,6 +4,7 @@ import {
   FlaskConical,
   LayoutDashboard,
   LayoutGrid,
+  ListOrdered,
   Tags,
   Upload,
   UserCog,
@@ -22,7 +23,8 @@ export type NavTarget =
   | "/test-slots"
   | "/reports"
   | "/team"
-  | "/client-statuses";
+  | "/client-statuses"
+  | "/client-lists";
 
 export type NavigationItem = {
   label: string;
@@ -91,6 +93,12 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         label: "Client statuses",
         to: "/client-statuses",
         icon: Tags,
+        capability: "process.manage",
+      },
+      {
+        label: "Partners & niches",
+        to: "/client-lists",
+        icon: ListOrdered,
         capability: "process.manage",
       },
       { label: "Import", to: "/clients/import", icon: Upload, capability: "portfolio.import" },

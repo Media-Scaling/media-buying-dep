@@ -39,6 +39,14 @@ assert.equal(getActiveNavigation("/test-slots")?.group.id, "media-buying");
 assert.equal(getActiveNavigation("/reports")?.group.id, "media-buying");
 assert.equal(getActiveNavigation("/team")?.item.label, "Team & access");
 assert.equal(getActiveNavigation("/client-statuses")?.item.label, "Client statuses");
+assert.equal(getActiveNavigation("/client-lists")?.item.label, "Partners & niches");
+assert.equal(getActiveNavigation("/client-lists")?.group.id, "settings");
+assert.equal(
+  NAVIGATION_GROUPS.flatMap((group) => group.items).find((item) => item.to === "/client-lists")
+    ?.capability,
+  "process.manage",
+  "Only admins and managers manage the Client Partner and niche lists",
+);
 assert.equal(getActiveNavigation("/operation"), null);
 assert.equal(getActiveNavigation("/not-a-route"), null);
 

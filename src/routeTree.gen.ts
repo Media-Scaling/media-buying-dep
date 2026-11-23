@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedClientListsRouteImport } from './routes/_authenticated/client-lists'
 import { Route as AuthenticatedClientStatusesRouteImport } from './routes/_authenticated/client-statuses'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
@@ -52,6 +53,12 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedClientListsRoute =
+  AuthenticatedClientListsRouteImport.update({
+    id: '/client-lists',
+    path: '/client-lists',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedClientStatusesRoute =
   AuthenticatedClientStatusesRouteImport.update({
     id: '/client-statuses',
@@ -158,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
+  '/client-lists': typeof AuthenticatedClientListsRoute
   '/client-statuses': typeof AuthenticatedClientStatusesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
@@ -181,6 +189,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/client-lists': typeof AuthenticatedClientListsRoute
   '/client-statuses': typeof AuthenticatedClientStatusesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
@@ -207,6 +216,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/client-lists': typeof AuthenticatedClientListsRoute
   '/_authenticated/client-statuses': typeof AuthenticatedClientStatusesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/account'
+    | '/client-lists'
     | '/client-statuses'
     | '/dashboard'
     | '/notifications'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/client-lists'
     | '/client-statuses'
     | '/dashboard'
     | '/notifications'
@@ -281,6 +293,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/account'
+    | '/_authenticated/client-lists'
     | '/_authenticated/client-statuses'
     | '/_authenticated/dashboard'
     | '/_authenticated/notifications'
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/client-lists': {
+      id: '/_authenticated/client-lists'
+      path: '/client-lists'
+      fullPath: '/client-lists'
+      preLoaderRoute: typeof AuthenticatedClientListsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/client-statuses': {
@@ -476,6 +496,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedClientListsRoute: typeof AuthenticatedClientListsRoute
   AuthenticatedClientStatusesRoute: typeof AuthenticatedClientStatusesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
@@ -494,6 +515,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedClientListsRoute: AuthenticatedClientListsRoute,
   AuthenticatedClientStatusesRoute: AuthenticatedClientStatusesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,

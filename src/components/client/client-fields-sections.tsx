@@ -3,8 +3,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ClientStatusDefinition } from "@/features/portfolio/client-statuses";
+import type { LookupFieldState } from "@/components/client/use-client-lookup-options";
 import {
-  CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
   CLOSE_MODELS,
@@ -74,7 +74,8 @@ export function ClientFieldsSections({
   onChange,
   statusOptions,
   accountManagers,
-  clientPartnerSuggestions,
+  clientPartnerField,
+  nicheField,
   canAssignOwner,
   ownerLockedName,
   ownerLockedHint,
@@ -83,8 +84,10 @@ export function ClientFieldsSections({
   onChange: (key: string, value: string) => void;
   statusOptions: ClientStatusDefinition[];
   accountManagers: AccountManager[];
-  /** Existing Client Partner names, offered as suggestions in the free-text field. */
-  clientPartnerSuggestions: readonly string[];
+  /** Client Partner picker: active CPs from the list (plus the client's own, if archived). */
+  clientPartnerField: LookupFieldState;
+  /** Niche picker: active niches from the list (plus the client's own, if archived). */
+  nicheField: LookupFieldState;
   /** Managers pick the internal owner (an app user); everyone else sees it read-only. */
   canAssignOwner: boolean;
   ownerLockedName: string;
@@ -146,6 +149,26 @@ export function ClientFieldsSections({
     </Field>
   );
 
+  /** A list field (Client Partner, Niche): stores the entry id, empty = none. */
+  const lookup = (key: string, label: string, field: LookupFieldState, hint?: string) => (
+    <Field id={`client-${key}`} label={label} hint={field.problem ?? hint}>
+      <select
+        id={`client-${key}`}
+        value={values[key] ?? ""}
+        onChange={(event) => onChange(key, event.target.value)}
+        aria-busy={field.loading || undefined}
+        className={controlClass}
+      >
+        <option value="">{field.loading ? "Loading..." : "None"}</option>
+        {field.options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+
   const long = (key: string, label: string, placeholder: string, className?: string) => (
     <Field id={`client-${key}`} label={label} className={className}>
       <Textarea
@@ -164,25 +187,12 @@ export function ClientFieldsSections({
       <Section eyebrow="01" title="Client">
         {text("name", "Client name", { required: true })}
         {text("business", "Business")}
-        <Field
-          id="client-client_partner"
-          label="Client Partner"
-          hint="The CP who talks to the client. Pick a suggestion or type a new name."
-        >
-          <Input
-            id="client-client_partner"
-            list="client-partner-suggestions"
-            autoComplete="off"
-            value={values["client_partner"] ?? ""}
-            onChange={(event) => onChange("client_partner", event.target.value)}
-            className="rounded-lg bg-card"
-          />
-          <datalist id="client-partner-suggestions">
-            {clientPartnerSuggestions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </Field>
+        {lookup(
+          "client_partner_id",
+          "Client Partner",
+          clientPartnerField,
+          "The CP who talks to the client.",
+        )}
         {canAssignOwner ? (
           <Field
             id="client-assigned_am_id"
@@ -232,7 +242,7 @@ export function ClientFieldsSections({
             ))}
           </select>
         </Field>
-        {select("niche", "Niche", CLIENT_NICHES)}
+        {lookup("niche_id", "Niche", nicheField)}
         {select("onboarding_form", "Onboarding form", ONBOARDING_FORM_STATUS)}
       </Section>
 
