@@ -1,6 +1,5 @@
 import type { TablesInsert } from "@/integrations/supabase/types";
 import {
-  CLIENT_NICHES,
   CLIENT_OFFERS,
   CLIENT_PHASES,
   CLIENT_STATUS,
@@ -39,14 +38,17 @@ type ClientInsert = TablesInsert<"clients">;
 
 // `status` is not a clients column (0004): import_clients maps this behavior to its
 // default catalog status (status_id).
+// Client Partner and niche are sent as ids from their lists (0007); client_partner
+// carries the canonical CP name only for display. The deprecated `niche` enum is not sent.
 export type ClientImportPayload = { status: ClientStatus } & Pick<
   ClientInsert,
   | "name"
   | "business"
   | "assigned_am_id"
+  | "client_partner_id"
   | "client_partner"
+  | "niche_id"
   | "offer"
-  | "niche"
   | "onboarding_form"
   | "ticket"
   | "close_model"
@@ -87,9 +89,16 @@ export type ClientImportPreview = {
 
 type ImportAccountManager = Pick<AccountManager, "id" | "email" | "is_active" | "is_manager">;
 
+/** An entry of the Client Partner or niche list (client_partners / niches). */
+export type ClientImportLookupEntry = { id: string; name: string; archived_at: string | null };
+
 export type ClientImportContext = {
   actor: ImportAccountManager;
   accountManagers: readonly ImportAccountManager[];
+  /** The Client Partner list (useClientPartners). Unknown or archived names are rejected. */
+  clientPartners: readonly ClientImportLookupEntry[];
+  /** The niche list (useNiches). Unknown or archived names are rejected. */
+  niches: readonly ClientImportLookupEntry[];
   defaultAssignedAmId?: string | null;
   /** Identity keys (clientIdentityKey) of clients already visible to the user. */
   existingIdentityKeys?: Iterable<string>;
@@ -246,14 +255,24 @@ function validateRow(
   const business = nullableText(raw.business);
   const alreadyExists = Boolean(name && knownKeys.has(clientIdentityKey(name, business)));
   const assignedAmId = resolveOwner(raw.owner_email, record.line, context, issues);
+  const clientPartner = resolveLookup(
+    raw.client_partner,
+    context.clientPartners,
+    "client_partner",
+    "Client Partner",
+    record.line,
+    issues,
+  );
+  const niche = resolveLookup(raw.niche, context.niches, "niche", "niche", record.line, issues);
 
   const payload: ClientImportPayload = {
     name,
     business,
     assigned_am_id: assignedAmId,
-    client_partner: nullableText(raw.client_partner),
+    client_partner_id: clientPartner?.id ?? null,
+    client_partner: clientPartner?.name ?? null,
+    niche_id: niche?.id ?? null,
     offer: parseOptionalEnum(raw.offer, CLIENT_OFFERS, "offer", record.line, issues),
-    niche: parseOptionalEnum(raw.niche, CLIENT_NICHES, "niche", record.line, issues),
     status: parseEnum(raw.status, CLIENT_STATUS, "Onboarding", "status", record.line, issues),
     onboarding_form: parseOptionalEnum(
       raw.onboarding_form,
@@ -292,7 +311,7 @@ function validateRow(
 
 /**
  * Internal owner (an app user, used for access). Not the Client Partner, which
- * is free text. A non-manager always owns what they import; a manager may set
+ * comes from the client_partners list. A non-manager always owns what they import; a manager may set
  * owner_email per row, rely on the default owner, or leave the client unowned.
  */
 function resolveOwner(
@@ -343,6 +362,47 @@ function resolveOwner(
     return null;
   }
   return defaultManager.id;
+}
+
+/**
+ * Matches a CSV value to an entry of an admin-managed list (case-insensitive,
+ * whitespace-normalized). Empty means none. An unknown or archived name is an
+ * error listing the valid options; it is never created from the import.
+ */
+function resolveLookup(
+  value: string,
+  entries: readonly ClientImportLookupEntry[],
+  field: ClientImportHeader,
+  label: string,
+  rowNumber: number,
+  issues: ClientImportIssue[],
+): ClientImportLookupEntry | null {
+  const wanted = normalizeName(value);
+  if (!wanted) return null;
+  const active = entries.filter((entry) => entry.archived_at === null);
+  const match = active.find((entry) => normalizeName(entry.name) === wanted);
+  if (match) return match;
+  const archived = entries.some(
+    (entry) => entry.archived_at !== null && normalizeName(entry.name) === wanted,
+  );
+  const options = active.map((entry) => entry.name).join(", ") || "none";
+  addRowIssue(
+    issues,
+    rowNumber,
+    field,
+    archived
+      ? `${capitalize(label)} "${value.trim()}" is archived. Use one of: ${options}.`
+      : `Unknown ${label} "${value.trim()}". Use one of: ${options}.`,
+  );
+  return null;
+}
+
+function normalizeName(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function capitalize(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function parseEnum<const T extends readonly string[]>(

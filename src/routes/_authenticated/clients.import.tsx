@@ -7,6 +7,8 @@ import { useAccountManagers, useCurrentProfile } from "@/features/management/que
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { useClientImportIdentities } from "@/features/portfolio/queries";
+import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useNiches } from "@/features/portfolio/niches";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { operationsKeys } from "@/features/operations";
 import { amDisplayName } from "@/lib/am";
@@ -60,6 +62,12 @@ function ClientImportPage() {
     isLoading: identitiesLoading,
     error: identitiesError,
   } = useClientImportIdentities();
+  const {
+    data: clientPartners,
+    isLoading: clientPartnersLoading,
+    error: clientPartnersError,
+  } = useClientPartners();
+  const { data: niches, isLoading: nichesLoading, error: nichesError } = useNiches();
   const [defaultAssignedAmId, setDefaultAssignedAmId] = useState("");
   const [fileName, setFileName] = useState("");
   const [csv, setCsv] = useState("");
@@ -74,21 +82,39 @@ function ClientImportPage() {
   );
 
   const preview = useMemo<ClientImportPreview | null>(() => {
-    if (!csv || !profile || !accountManagers) return null;
+    if (!csv || !profile || !accountManagers || !clientPartners || !niches) return null;
     return validateClientImportCsv(csv, {
       actor: profile,
       accountManagers,
+      clientPartners,
+      niches,
       defaultAssignedAmId: profile.is_manager ? defaultAssignedAmId : profile.id,
       existingIdentityKeys,
     });
-  }, [accountManagers, csv, defaultAssignedAmId, existingIdentityKeys, profile]);
+  }, [
+    accountManagers,
+    clientPartners,
+    csv,
+    defaultAssignedAmId,
+    existingIdentityKeys,
+    niches,
+    profile,
+  ]);
 
-  const loadingContext = profileLoading || managersLoading || identitiesLoading;
+  const loadingContext =
+    profileLoading ||
+    managersLoading ||
+    identitiesLoading ||
+    clientPartnersLoading ||
+    nichesLoading;
   const contextUnavailable = Boolean(
     profileError ||
     managersError ||
     identitiesError ||
-    (!loadingContext && (!profile || !accountManagers || !identities)),
+    clientPartnersError ||
+    nichesError ||
+    (!loadingContext &&
+      (!profile || !accountManagers || !identities || !clientPartners || !niches)),
   );
   const amNames = useMemo(
     () => new Map((accountManagers ?? []).map((am) => [am.id, amDisplayName(am)])),
@@ -191,8 +217,9 @@ function ClientImportPage() {
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            The client_partner column fills the Client Partner (free text). owner_email is optional
-            and sets the internal owner, the app user who can access the client.
+            The client_partner and niche columns must match names in Settings → Partners & niches.
+            owner_email is optional and sets the internal owner, the app user who can access the
+            client.
           </p>
         </div>
 

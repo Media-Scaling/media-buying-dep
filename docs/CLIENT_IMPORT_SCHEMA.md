@@ -1,7 +1,8 @@
 # Client CSV import schema
 
-This contract reflects `drizzle/migrations/0000_baseline.sql` and
-`drizzle/migrations/0001_client_partner_text.sql`. The importer writes only to
+This contract reflects `drizzle/migrations/0000_baseline.sql`,
+`drizzle/migrations/0001_client_partner_text.sql` and
+`drizzle/migrations/0007_client_partner_niche_lists.sql`. The importer writes only to
 `public.clients`; a database trigger creates the 9 asset rows (`client_assets`) for each
 client it inserts.
 
@@ -11,10 +12,10 @@ client it inserts.
 | --------------------- | ------------------------------ | -------- | --------------------- |
 | `name`                | `clients.name` (client person) | Yes      | —                     |
 | `business`            | `clients.business`             | No       | `null`                |
-| `client_partner`      | `clients.client_partner`       | No       | `null`; free text     |
+| `client_partner`      | `clients.client_partner_id`    | No       | `null`; from the list |
 | `owner_email`         | resolved to `assigned_am_id`   | No       | default owner or none |
 | `offer`               | `clients.offer`                | No       | `null`                |
-| `niche`               | `clients.niche`                | No       | `null`                |
+| `niche`               | `clients.niche_id`             | No       | `null`; from the list |
 | `status`              | `clients.status`               | No       | `Onboarding`          |
 | `onboarding_form`     | `clients.onboarding_form`      | No       | `null`                |
 | `ticket`              | `clients.ticket`               | No       | `null`; e.g. `5000`   |
@@ -32,7 +33,9 @@ client it inserts.
 Accepted values (matched case-insensitively, stored in canonical form):
 
 - `offer`: `OSS`, `VSS`, `ISS`;
-- `niche`: `Finance`, `Health`, `Education`, `Car Dealer`, `Apparel`, `Other`;
+- `client_partner`: a name in the Client Partner list (Settings), active entries only;
+- `niche`: a name in the niche list (Settings), active entries only. The list starts with
+  `Finance`, `Health`, `Education`, `Car Dealer`, `Apparel`, `Other`;
 - `status`: `Active`, `Onboarding`, `Paused`, `Churn`;
 - `onboarding_form`: `Filled`, `Sent`, `Missing Info`;
 - `close_model`: `1 Call`, `2 Calls`;
@@ -43,8 +46,11 @@ Accepted values (matched case-insensitively, stored in canonical form):
 - A client is identified by `name` + `business`, ignoring case and outer spaces (unique index
   `clients_identity_unique`). Repeats inside the file are rejected; clients already visible
   to the user are marked as existing and skipped.
-- `client_partner` is the Client Partner's name as free text. CPs are not app users, so it
-  is never resolved to a profile.
+- `client_partner` and `niche` are matched by name (case-insensitive, extra spaces ignored)
+  against the admin-managed lists `client_partners` and `niches` and sent as
+  `client_partner_id` / `niche_id`. An unknown or archived name rejects the row with the
+  list of valid options; the import never creates list entries. CPs are not app users, so a
+  CP is never resolved to a profile.
 - `owner_email` sets the internal owner (`assigned_am_id`), the app user whose portfolio
   holds the client for access control. It is not the Client Partner.
 - A non-manager (role `account_manager`) imports only into their own portfolio: the owner is

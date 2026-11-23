@@ -13,7 +13,9 @@ export type ClientOverviewRow = {
   client_id: string;
   name: string;
   business: string | null;
+  /** CP name from client_partners (0007). */
   client_partner: string | null;
+  client_partner_id: string | null;
   assigned_am_id: string | null;
   status_id: string;
   status_key: string;
@@ -21,7 +23,11 @@ export type ClientOverviewRow = {
   status_color: string;
   status_behavior: Enums["client_status"];
   offer: Enums["client_offer"] | null;
+  /** Deprecated enum mirror; use niche_id / niche_name. */
   niche: Enums["client_niche"] | null;
+  niche_id: string | null;
+  /** Niche name from niches (0007). */
+  niche_name: string | null;
   onboarding_form: Enums["onboarding_form_status"] | null;
   ticket: number | null;
   close_model: Enums["close_model"] | null;
@@ -188,10 +194,12 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     name: row.name,
     business: row.business,
     client_partner: row.client_partner,
+    client_partner_id: row.client_partner_id,
     assigned_am_id: row.assigned_am_id,
     status_id: row.status_id,
     offer: row.offer,
     niche: row.niche,
+    niche_id: row.niche_id,
     onboarding_form: row.onboarding_form,
     ticket: row.ticket,
     close_model: row.close_model,

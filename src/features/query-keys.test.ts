@@ -3,7 +3,9 @@ import { managementKeys } from "./management/query-keys.ts";
 import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
+import { clientPartnerKeys } from "./portfolio/client-partner-keys.ts";
 import { clientStatusKeys } from "./portfolio/client-status-keys.ts";
+import { nicheKeys } from "./portfolio/niche-keys.ts";
 import { portfolioKeys } from "./portfolio/query-keys.ts";
 import { INVALIDATION_MAP, keysToInvalidate, queryKeys, type DataSource } from "./query-keys.ts";
 
@@ -41,6 +43,8 @@ const screens = {
   reportsTotals: mediaBuyingKeys.portfolioMonthToDate(),
   clientPerformance: mediaBuyingKeys.reports("c1"),
   statusCatalog: clientStatusKeys.all,
+  clientPartnerList: clientPartnerKeys.all,
+  nicheList: nicheKeys.all,
   team: managementKeys.team(),
 };
 
@@ -82,12 +86,32 @@ for (const key of [
 ]) {
   assert.ok(covered("client_statuses", key));
 }
+// Client Partner and niche list edits (rename, archive, import) refresh the list
+// itself and every screen that shows a client's CP or niche.
+for (const [source, list] of [
+  ["client_partners", screens.clientPartnerList],
+  ["niches", screens.nicheList],
+] as const) {
+  for (const key of [
+    list,
+    screens.overviewPipelineListAndGrid,
+    screens.clientPage,
+    screens.assetsGridCells,
+    screens.reportsRows,
+  ]) {
+    assert.ok(covered(source, key), `${source} -> ${key.join("/")}`);
+  }
+}
+assert.ok(
+  !covered("clients", screens.clientPartnerList),
+  "client edits do not refetch the CP list",
+);
 assert.ok(covered("team", screens.team));
 assert.ok(!covered("team", screens.reportsRows), "team changes do not refetch reports");
 
 // Roots are de-duplicated across sources.
 const merged = keysToInvalidate(["clients", "client_assets"]);
 assert.equal(new Set(merged.map((key) => key.join("/"))).size, merged.length);
-assert.ok(Object.keys(INVALIDATION_MAP).length >= 6);
+assert.ok(Object.keys(INVALIDATION_MAP).length >= 8);
 
 console.log("domain query-key checks passed");

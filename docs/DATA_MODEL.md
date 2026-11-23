@@ -10,7 +10,8 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | -------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                              |
 | Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`. |
-| Client Partner                               | `clients.client_partner` (free text)                              | `assigned_am_id` is the internal owner for access control, never shown as CP                              |
+| Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
+| Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                            |
 | Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                           |
 | Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                 |
 | Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                      |
@@ -94,13 +95,15 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
   `portfolio/client/:id` (client page); `useClientsData`, `useClientOverview`, `useClient`
   and `useClientOverviewRow` share those entries.
 - **One invalidation map**: `INVALIDATION_MAP` lists, per data source (`clients`,
-  `client_assets`, `ad_tests`, `performance_reports`, `client_statuses`, `team`), every cache
+  `client_assets`, `ad_tests`, `performance_reports`, `client_statuses`, `client_partners`,
+  `niches`, `team`), every cache
   root that shows that data. Every write calls `invalidateAfterWrite(queryClient, source)`
   from `src/features/data-sync.ts`. `test:query-keys` checks that an asset change reaches the
   Overview/Pipeline/list/grid, the client page, its Activity and Assets tabs.
 - **Realtime**: `useRealtimeSync()` (mounted in the authenticated layout) subscribes to
   Supabase `postgres_changes` on `clients`, `client_assets`, `ad_tests`,
-  `performance_reports` and `client_statuses` (all in the `supabase_realtime` publication)
+  `performance_reports`, `client_statuses`, `client_partners` and `niches` (all in the
+  `supabase_realtime` publication)
   and applies the same invalidation map, batched over 250 ms. RLS decides which rows each
   subscriber receives, so other tabs and other users refresh without a reload.
 
@@ -167,3 +170,40 @@ make someone a viewer while they own clients; `reactivate_team_member` restores 
 **For the app.** Read `profiles.role` for the signed-in user (`role = 'viewer'` → hide every
 edit control). `canAccess(role, capability)` in `src/features/management/access-control.ts`
 has a `viewer` entry; the database blocks writes regardless of what the UI shows.
+
+## 9. Client Partner and niche lists (migration `0007`)
+
+**Canonical columns.** `clients.client_partner_id` → `public.client_partners` and
+`clients.niche_id` → `public.niches`. Both lists have `name` (unique case-insensitively among
+non-archived rows; stored trimmed with single spaces), `sort_order`, `archived_at`,
+`created_at`, `updated_at`. `niches.legacy_value` maps a niche to the old `client_niche` enum
+(internal; not editable).
+
+**Who can change them.** Every active user (viewers too) reads; only admins and managers
+(`private.is_manager()`, the same rule as `client_statuses` and the `process.manage`
+capability) insert, rename, reorder and archive. Nothing is deleted: an archived entry stays on
+the clients that already have it but cannot be newly assigned. RPCs (managers only):
+`import_client_partners(names text[])` / `import_niches(names text[])` upsert a pasted list
+by case-insensitive name and restore archived matches (outcome `created`, `restored`,
+`existing`); `reorder_client_partners(ids uuid[])` / `reorder_niches(ids uuid[])` set
+`sort_order` 10, 20, 30... in the given order.
+
+**Reads.** `client_overview.client_partner` and `operational_group_portfolio.client_partner`
+now come from `client_partners.name`; `client_overview` adds `client_partner_id`, `niche_id`
+and `niche_name`; `am_operation_overview` adds `client_partner_ids`. `client_overview.niche`
+keeps its enum type and is the deprecated mirror; new code shows `niche_name`.
+
+**Deprecated mirrors.** `clients.client_partner` (text) and `clients.niche` (enum) stay only
+for the published app and are kept in sync by `trg_01_sync_client_lookups`:
+
+- writing an id sets the mirror (`client_partner` = CP name; `niche` = `legacy_value`, `NULL`
+  for a niche created after `0007`);
+- writing only a mirror (published client form, old import payload) resolves it to the id;
+  an unknown or archived name is rejected with the list of valid options;
+- renaming a CP rewrites `clients.client_partner`; renaming a niche needs no rewrite.
+
+The mirrors are bookkeeping fields: they never move `last_update` or write history on their
+own. History records `client_partner_id` / `niche_id` with `from_label` / `to_label`, like
+`status_id`. The CSV import resolves names to ids and rejects unknown or archived names
+(`src/lib/client-import.ts`). Drop the mirrors and the `client_niche` enum in a later
+migration once no deployed code reads them.

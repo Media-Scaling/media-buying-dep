@@ -229,6 +229,33 @@ export type Database = {
           },
         ]
       }
+      client_partners: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       client_statuses: {
         Row: {
           behavior: Database["public"]["Enums"]["client_status"]
@@ -277,6 +304,7 @@ export type Database = {
           assigned_am_id: string | null
           business: string | null
           client_partner: string | null
+          client_partner_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           created_at: string
           crm: string | null
@@ -288,6 +316,7 @@ export type Database = {
           name: string
           next_step: string | null
           niche: Database["public"]["Enums"]["client_niche"] | null
+          niche_id: string | null
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
@@ -304,6 +333,7 @@ export type Database = {
           assigned_am_id?: string | null
           business?: string | null
           client_partner?: string | null
+          client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
           crm?: string | null
@@ -315,6 +345,7 @@ export type Database = {
           name: string
           next_step?: string | null
           niche?: Database["public"]["Enums"]["client_niche"] | null
+          niche_id?: string | null
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
@@ -331,6 +362,7 @@ export type Database = {
           assigned_am_id?: string | null
           business?: string | null
           client_partner?: string | null
+          client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
           crm?: string | null
@@ -342,6 +374,7 @@ export type Database = {
           name?: string
           next_step?: string | null
           niche?: Database["public"]["Enums"]["client_niche"] | null
+          niche_id?: string | null
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
@@ -362,6 +395,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "clients_client_partner_id_fkey"
+            columns: ["client_partner_id"]
+            isOneToOne: false
+            referencedRelation: "client_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_niche_id_fkey"
+            columns: ["niche_id"]
+            isOneToOne: false
+            referencedRelation: "niches"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "clients_status_id_fkey"
             columns: ["status_id"]
             isOneToOne: false
@@ -369,6 +416,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      niches: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          legacy_value: Database["public"]["Enums"]["client_niche"] | null
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          legacy_value?: Database["public"]["Enums"]["client_niche"] | null
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          legacy_value?: Database["public"]["Enums"]["client_niche"] | null
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {
@@ -707,6 +784,7 @@ export type Database = {
           assets_not_approved: number | null
           assets_total: number | null
           booked_calls: number | null
+          client_partner_ids: string[] | null
           client_partners: string[] | null
           clients: number | null
           clients_active: number | null
@@ -750,6 +828,7 @@ export type Database = {
           business: string | null
           client_id: string | null
           client_partner: string | null
+          client_partner_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           created_at: string | null
           crm: string | null
@@ -782,6 +861,8 @@ export type Database = {
           needs_attention: boolean | null
           next_step: string | null
           niche: Database["public"]["Enums"]["client_niche"] | null
+          niche_id: string | null
+          niche_name: string | null
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
@@ -809,6 +890,20 @@ export type Database = {
             columns: ["assigned_am_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_client_partner_id_fkey"
+            columns: ["client_partner_id"]
+            isOneToOne: false
+            referencedRelation: "client_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_niche_id_fkey"
+            columns: ["niche_id"]
+            isOneToOne: false
+            referencedRelation: "niches"
             referencedColumns: ["id"]
           },
           {
@@ -852,6 +947,7 @@ export type Database = {
         Row: {
           client_id: string | null
           client_partner: string | null
+          client_partner_id: string | null
           group_id: string | null
           group_name: string | null
           leader_id: string | null
@@ -859,6 +955,13 @@ export type Database = {
           parent_group_id: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "clients_client_partner_id_fkey"
+            columns: ["client_partner_id"]
+            isOneToOne: false
+            referencedRelation: "client_partners"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "operational_group_memberships_profile_id_fkey"
             columns: ["member_id"]
@@ -920,6 +1023,22 @@ export type Database = {
           source_row: number
         }[]
       }
+      import_client_partners: {
+        Args: { names: string[] }
+        Returns: {
+          id: string
+          name: string
+          outcome: string
+        }[]
+      }
+      import_niches: {
+        Args: { names: string[] }
+        Returns: {
+          id: string
+          name: string
+          outcome: string
+        }[]
+      }
       offboard_team_member: {
         Args: { reassign_to_id?: string; target_user_id: string }
         Returns: number
@@ -928,6 +1047,8 @@ export type Database = {
         Args: { target_user_id: string }
         Returns: undefined
       }
+      reorder_client_partners: { Args: { ids: string[] }; Returns: undefined }
+      reorder_niches: { Args: { ids: string[] }; Returns: undefined }
       set_user_role: {
         Args: {
           requested_role: Database["public"]["Enums"]["user_role"]

@@ -113,13 +113,16 @@ profiles (role: admin | manager | account_manager | tech)
        ├─ ad_tests                 idea bank and tests by awareness level
        └─ performance_reports ─ performance_report_campaigns
 client_statuses (catalog; behavior Active | Onboarding | Paused | Churn)
+client_partners, niches (catalogs; clients.client_partner_id, clients.niche_id)
 operational_groups ─ operational_group_memberships
 activity_events ─ notifications
 ```
 
-`clients.client_partner` is the Client Partner (CP) as free text. CPs are not app users and
-never sign in; every screen that shows or filters by "Client Partner" uses this field, never
-`assigned_am_id`.
+`clients.client_partner_id` points at the Client Partner (CP) in the admin-managed list
+`client_partners` (migration `0007`). CPs are not app users and never sign in; every screen
+that shows or filters by "Client Partner" uses this field (name: `client_overview.client_partner`),
+never `assigned_am_id`. `clients.client_partner` (text) and `clients.niche` (enum) are
+deprecated mirrors; see [DATA_MODEL.md](DATA_MODEL.md) section 9.
 
 `clients.phase` holds the 7 delivery stages (Onboarding, Build, Approval, Editing, Go live,
 Optimize, Scale) plus Paused. Paused and Churn statuses are inactive and stay out of every
