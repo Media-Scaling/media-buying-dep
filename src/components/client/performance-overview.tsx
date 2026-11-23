@@ -239,7 +239,8 @@ export function ReportHistoryTable({
   coverage: Map<string, ReportCoverage>;
   expanded: string | null;
   onToggle: (reportId: string) => void;
-  onEdit: (report: PerformanceReport) => void;
+  /** Omitted for read-only users: no Edit button. */
+  onEdit?: ((report: PerformanceReport) => void) | undefined;
 }) {
   const byId = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
 
@@ -308,17 +309,19 @@ export function ReportHistoryTable({
                     <Num>{formatInteger(report.booked_calls)}</Num>
                     <Num>{formatCurrency(report.cost_per_booked_call, "USD")}</Num>
                     <td className="px-3 py-2.5 text-right">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onEdit(report);
-                        }}
-                      >
-                        Edit
-                      </Button>
+                      {onEdit && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEdit(report);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
                     </td>
                   </tr>
                   {isOpen && (

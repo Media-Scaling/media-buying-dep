@@ -4,7 +4,7 @@ import { ArrowLeft, Ellipsis, Trash2, UserX } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
-import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
+import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClient, useClientOverviewRow } from "@/features/portfolio/queries";
 import { invalidateAfterWrite } from "@/features/data-sync";
@@ -65,6 +65,7 @@ function ClientDetailPage() {
   const queryClient = useQueryClient();
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
+  const canWrite = useCanWrite();
   const { data: clientStatuses } = useClientStatuses();
   const [activeSection, setActiveSection] = useState<ClientSection>("summary");
 
@@ -140,6 +141,7 @@ function ClientDetailPage() {
           </span>
         }
         actions={
+          canWrite &&
           profile?.is_manager && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

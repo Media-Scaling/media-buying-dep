@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
-import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
+import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import { useClientsData } from "@/features/portfolio/queries";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import {
@@ -34,6 +34,7 @@ export function ClientForm({ client }: { client: Client }) {
   const queryClient = useQueryClient();
   const { data: accountManagers } = useAccountManagers();
   const { data: profile } = useCurrentProfile();
+  const canWrite = useCanWrite();
   const { data: clientStatuses } = useClientStatuses();
   const { data: clientsData } = useClientsData();
   const clientPartnerSuggestions = useMemo(
@@ -62,7 +63,7 @@ export function ClientForm({ client }: { client: Client }) {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!dirty) return;
+    if (!dirty || !canWrite) return;
     setSaving(true);
 
     const name = form["name"]?.trim() || client.name;
@@ -97,45 +98,54 @@ export function ClientForm({ client }: { client: Client }) {
 
   return (
     <form onSubmit={save} className="overflow-hidden rounded-xl border border-border bg-card">
-      <ClientFieldsSections
-        values={form}
-        onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
-        statusOptions={statusOptions}
-        accountManagers={accountManagers ?? []}
-        clientPartnerSuggestions={clientPartnerSuggestions}
-        canAssignOwner={Boolean(profile?.is_manager)}
-        ownerLockedName={amDisplayName(
-          (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null,
-        )}
-        ownerLockedHint="Only a manager can change the owner."
-      />
-
-      <div
-        className={cn(
-          "sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border px-[18px] py-3 backdrop-blur sm:px-5",
-          dirty ? "bg-primary-soft/90" : "bg-sunk/90",
-        )}
-      >
-        <p className="mr-auto text-xs text-muted-foreground" role="status">
-          {dirty ? (
-            <span className="font-semibold text-primary">Unsaved changes</span>
-          ) : (
-            <>Last update {formatDateTime(client.last_update)}</>
+      {/* Viewer: every field shown, none editable. */}
+      <fieldset disabled={!canWrite} className="contents">
+        <ClientFieldsSections
+          values={form}
+          onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
+          statusOptions={statusOptions}
+          accountManagers={accountManagers ?? []}
+          clientPartnerSuggestions={clientPartnerSuggestions}
+          canAssignOwner={Boolean(profile?.is_manager)}
+          ownerLockedName={amDisplayName(
+            (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null,
           )}
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!dirty || saving}
-          onClick={() => setForm(initial)}
+          ownerLockedHint="Only a manager can change the owner."
+        />
+      </fieldset>
+
+      {canWrite ? (
+        <div
+          className={cn(
+            "sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border px-[18px] py-3 backdrop-blur sm:px-5",
+            dirty ? "bg-primary-soft/90" : "bg-sunk/90",
+          )}
         >
-          Discard
-        </Button>
-        <Button type="submit" variant="cta" size="sm" disabled={!dirty || saving}>
-          {saving ? "Saving..." : "Save changes"}
-        </Button>
-      </div>
+          <p className="mr-auto text-xs text-muted-foreground" role="status">
+            {dirty ? (
+              <span className="font-semibold text-primary">Unsaved changes</span>
+            ) : (
+              <>Last update {formatDateTime(client.last_update)}</>
+            )}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!dirty || saving}
+            onClick={() => setForm(initial)}
+          >
+            Discard
+          </Button>
+          <Button type="submit" variant="cta" size="sm" disabled={!dirty || saving}>
+            {saving ? "Saving..." : "Save changes"}
+          </Button>
+        </div>
+      ) : (
+        <p className="border-t border-border bg-sunk/90 px-[18px] py-3 text-xs text-muted-foreground sm:px-5">
+          Read-only access · Last update {formatDateTime(client.last_update)}
+        </p>
+      )}
     </form>
   );
 }

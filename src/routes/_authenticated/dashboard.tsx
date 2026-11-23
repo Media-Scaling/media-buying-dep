@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCurrentProfile } from "@/features/management/queries";
-import { canAccess } from "@/features/management/access-control";
+import { canAccess, canWrite } from "@/features/management/access-control";
 import { useClientOverview } from "@/features/portfolio/queries";
 import { OverviewScreen, OverviewSkeleton } from "@/features/portfolio/components/overview-screen";
 import { QueryFeedback } from "@/components/app/query-feedback";
@@ -40,7 +40,7 @@ function OverviewPage() {
   return (
     <OverviewScreen
       rows={riskQuery.data}
-      canAddClient={canAccess(profile?.role, "portfolio.view")}
+      canAddClient={canWrite(profile?.role) && canAccess(profile?.role, "portfolio.view")}
     />
   );
 }

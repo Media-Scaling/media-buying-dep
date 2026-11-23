@@ -28,7 +28,7 @@ export const CLIENT_PHASES = [
   "Paused",
 ] as const;
 export const DELIVERY_STAGE_COUNT = 7;
-export const USER_ROLES = ["admin", "manager", "account_manager", "tech"] as const;
+export const USER_ROLES = ["admin", "manager", "account_manager", "tech", "viewer"] as const;
 
 export type ClientStatus = Enums["client_status"];
 export type ClientOffer = Enums["client_offer"];
@@ -63,6 +63,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   manager: "Manager",
   account_manager: "Client Partner",
   tech: "Tech",
+  viewer: "Viewer",
 };
 
 /** Display name of a Client Partner (free text on the client; CPs are not app users). */

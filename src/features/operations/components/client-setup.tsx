@@ -6,6 +6,7 @@ import { EmptyState, Legend } from "@/components/app/empty-state";
 import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { useClientOverviewRow } from "@/features/portfolio/queries";
+import { useCanWrite } from "@/features/management/queries";
 import { useUpdateAsset } from "../api/asset-mutations";
 import { useClientSetupChecks } from "../api/setup-queries";
 import {
@@ -18,6 +19,7 @@ import {
   setupStepLabel,
 } from "../model/setup";
 import { AssetStatusMenu } from "./asset-status-menu";
+import { cn } from "@/lib/utils";
 
 /** Accepts "drive.google.com/..." as well as full URLs; anything else stays as typed. */
 function linkHref(value: string) {
@@ -32,6 +34,7 @@ function linkHref(value: string) {
 export function ClientSetup({ clientId }: { clientId: string }) {
   const setupQuery = useClientSetupChecks(clientId);
   const updateAsset = useUpdateAsset();
+  const canWrite = useCanWrite();
   const checks = setupQuery.data ?? [];
   const byStep = new Map(checks.map((check) => [check.asset, check]));
   // Counts come from client_overview, the same numbers as every other screen.
@@ -93,6 +96,7 @@ export function ClientSetup({ clientId }: { clientId: string }) {
                 <AssetRow
                   key={step}
                   check={check}
+                  readOnly={!canWrite}
                   onStatus={(status) => updateAsset(clientId, step, { status })}
                   onText={(patch) => updateAsset(clientId, step, patch)}
                 />
@@ -107,10 +111,12 @@ export function ClientSetup({ clientId }: { clientId: string }) {
 
 function AssetRow({
   check,
+  readOnly,
   onStatus,
   onText,
 }: {
   check: SetupCheck;
+  readOnly: boolean;
   onStatus: (status: SetupStatus) => Promise<unknown>;
   onText: (patch: { link?: string | null; notes?: string | null }) => Promise<boolean>;
 }) {
@@ -134,12 +140,18 @@ function AssetRow({
         )}
       </div>
       <div>
-        <AssetStatusMenu status={check.status} label={label} onChange={onStatus} />
+        <AssetStatusMenu
+          status={check.status}
+          label={label}
+          readOnly={readOnly}
+          onChange={onStatus}
+        />
       </div>
       <InlineText
         label={`${label} link`}
         value={check.link}
         placeholder="Paste a link (Drive, Doc, artifact)"
+        readOnly={readOnly}
         onSave={(value) => onText({ link: value })}
         className="sm:col-span-2 lg:col-span-1"
       />
@@ -147,6 +159,7 @@ function AssetRow({
         label={`${label} note`}
         value={check.notes}
         placeholder="Feedback or what is missing"
+        readOnly={readOnly}
         onSave={(value) => onText({ notes: value })}
         className="sm:col-span-2 lg:col-span-1"
       />
@@ -159,12 +172,14 @@ function InlineText({
   label,
   value,
   placeholder,
+  readOnly = false,
   onSave,
   className,
 }: {
   label: string;
   value: string | null;
   placeholder: string;
+  readOnly?: boolean;
   onSave: (value: string | null) => Promise<boolean>;
   className?: string;
 }) {
@@ -183,6 +198,15 @@ function InlineText({
     const ok = await onSave(next);
     setState(ok ? "saved" : "idle");
     if (!ok) setDraft(value ?? "");
+  }
+
+  if (readOnly) {
+    return (
+      <p className={cn("min-w-0 truncate text-[13px]", className)} title={value ?? undefined}>
+        <span className="sr-only">{label}: </span>
+        {value?.trim() ? value : <span className="text-muted-foreground">—</span>}
+      </p>
+    );
   }
 
   return (

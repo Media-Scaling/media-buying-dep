@@ -27,10 +27,14 @@ const NAVIGATION_COLLAPSED_KEY = "ms-navigation.collapsed.v1";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ context }) => {
+    const expired = { to: "/auth", search: { reason: "session-expired" as AuthExitReason } };
+    // No stored session (first visit, signed out): plain sign-in screen, no message.
+    // A stored session that can't be refreshed or that the server rejects did expire.
+    const { data: stored, error: storedError } = await supabase.auth.getSession();
+    if (!stored.session) throw redirect(storedError ? expired : { to: "/auth" });
+
     const { data, error } = await supabase.auth.getUser();
-    if (error)
-      throw redirect({ to: "/auth", search: { reason: "session-expired" as AuthExitReason } });
-    if (!data.user) throw redirect({ to: "/auth" });
+    if (error || !data.user) throw redirect(expired);
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")

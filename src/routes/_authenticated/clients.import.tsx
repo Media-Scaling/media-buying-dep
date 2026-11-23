@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/clients/import")({
       },
     ],
   }),
-  beforeLoad: requireCapabilityAccess("portfolio.import"),
+  beforeLoad: requireCapabilityAccess("portfolio.import", { write: true }),
   component: ClientImportPage,
 });
 

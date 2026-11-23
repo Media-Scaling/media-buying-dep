@@ -16,6 +16,7 @@ import {
   type ReportPeriodMode,
 } from "@/features/media-buying/report-form";
 import { invalidateAfterWrite } from "@/features/data-sync";
+import { useCanWrite } from "@/features/management/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +57,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useClientReports(clientId);
   const reports = data ?? [];
+  const canWrite = useCanWrite();
   const [showForm, setShowForm] = useState(false);
   const [periodMode, setPeriodMode] = useState<ReportPeriodMode>("daily");
   const [reportDate, setReportDate] = useState(todayDateInput);
@@ -300,24 +302,26 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold tracking-[-0.015em]">Performance</h2>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            if (showForm) {
-              setShowForm(false);
-              resetForm();
-            } else {
-              openReportForm();
-            }
-          }}
-        >
-          {showForm ? "Cancel" : "Log report"}
-        </Button>
+        {canWrite && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (showForm) {
+                setShowForm(false);
+                resetForm();
+              } else {
+                openReportForm();
+              }
+            }}
+          >
+            {showForm ? "Cancel" : "Log report"}
+          </Button>
+        )}
       </div>
 
-      {showForm && (
+      {canWrite && showForm && (
         <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
           <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -545,7 +549,7 @@ export function ClientPerformance({ clientId }: { clientId: string }) {
           onToggle={(reportId) =>
             setExpanded((current) => (current === reportId ? null : reportId))
           }
-          onEdit={(report) => void loadExistingReport(report)}
+          onEdit={canWrite ? (report) => void loadExistingReport(report) : undefined}
         />
       )}
     </div>

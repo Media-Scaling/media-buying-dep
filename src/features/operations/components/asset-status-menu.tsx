@@ -21,6 +21,7 @@ export function AssetStatusMenu({
   onChange,
   variant = "pill",
   disabled = false,
+  readOnly = false,
 }: {
   status: SetupStatus | null;
   /** Accessible name, e.g. "Intro deck for Acme". */
@@ -28,6 +29,8 @@ export function AssetStatusMenu({
   onChange: (status: SetupStatus) => Promise<unknown> | void;
   variant?: "pill" | "cell";
   disabled?: boolean;
+  /** Viewer: a static status pill, no menu. */
+  readOnly?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const current = status ?? "Not started";
@@ -40,6 +43,22 @@ export function AssetStatusMenu({
     } finally {
       setSaving(false);
     }
+  }
+
+  const pillClass = cn(
+    "inline-flex items-center justify-between gap-1 font-semibold whitespace-nowrap",
+    setupStatusTone[current],
+    variant === "cell"
+      ? "h-9 w-full rounded-lg px-2 text-[11.5px]"
+      : "h-8 min-w-[132px] rounded-full px-3 text-xs",
+  );
+
+  if (readOnly) {
+    return (
+      <span className={pillClass} aria-label={`${label}: ${current}`} title={current}>
+        <span className="truncate">{current}</span>
+      </span>
+    );
   }
 
   return (

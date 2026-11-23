@@ -118,7 +118,8 @@ export function AssetsGrid({
                         variant="cell"
                         status={setup?.[step] ?? null}
                         label={`${setupStepLabel[step]} for ${client.business || client.name}`}
-                        disabled={readOnly || !setup}
+                        readOnly={readOnly}
+                        disabled={!setup}
                         onChange={(status) => onChange(client.client_id, step, status)}
                       />
                     </td>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { canAccess } from "./access-control.ts";
+import { canAccess, canWrite } from "./access-control.ts";
 
 assert.equal(canAccess("admin", "roles.manage"), true);
 assert.equal(canAccess("manager", "reports.team"), true);
@@ -20,5 +20,16 @@ assert.equal(canAccess("account_manager", "roles.manage"), false);
 assert.equal(canAccess("tech", "setup.view"), true);
 assert.equal(canAccess("tech", "reports.portfolio"), false);
 assert.equal(canAccess(undefined, "dashboard.view"), false);
+assert.equal(canAccess("viewer", "portfolio.view"), true);
+assert.equal(canAccess("viewer", "setup.view"), true);
+assert.equal(canAccess("viewer", "test_slots.view"), true);
+assert.equal(canAccess("viewer", "reports.portfolio"), true);
+assert.equal(canAccess("viewer", "portfolio.import"), false);
+assert.equal(canAccess("viewer", "team.manage"), false);
+assert.equal(canAccess("viewer", "process.manage"), false);
+assert.equal(canWrite("viewer"), false);
+assert.equal(canWrite("account_manager"), true);
+assert.equal(canWrite("admin"), true);
+assert.equal(canWrite(undefined), false);
 
 console.log("access control tests passed");

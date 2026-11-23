@@ -10,6 +10,7 @@ import { invalidateAfterWrite } from "@/features/data-sync";
 import { runWrite } from "@/lib/db";
 import { formatCurrency, formatInteger, formatPercentage } from "@/lib/format";
 import { toNumOrNull } from "@/lib/am";
+import { useCanWrite } from "@/features/management/queries";
 import { useClientTestSlots } from "../api/test-slot-queries";
 import {
   AD_FORMATS,
@@ -35,6 +36,7 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
   const [awareness, setAwareness] = useState<AwarenessLevel | "">("");
   const [format, setFormat] = useState<AdFormat | "">("");
   const [editing, setEditing] = useState<string | null>(null);
+  const canWrite = useCanWrite();
 
   async function refresh() {
     await invalidateAfterWrite(queryClient, "ad_tests");
@@ -85,43 +87,45 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
-        <Input
-          value={hook}
-          onChange={(event) => setHook(event.target.value)}
-          placeholder="Hook"
-          className="h-8 min-w-[180px] flex-1 text-sm"
-        />
-        <Input
-          value={angle}
-          onChange={(event) => setAngle(event.target.value)}
-          placeholder="Angle / hypothesis"
-          className="h-8 min-w-[180px] flex-1 text-sm"
-        />
-        <select
-          value={awareness}
-          onChange={(event) => setAwareness(event.target.value as AwarenessLevel | "")}
-          className={selectClass}
-        >
-          <option value="">Awareness</option>
-          {AWARENESS_LEVELS.map((level) => (
-            <option key={level}>{level}</option>
-          ))}
-        </select>
-        <select
-          value={format}
-          onChange={(event) => setFormat(event.target.value as AdFormat | "")}
-          className={selectClass}
-        >
-          <option value="">Format</option>
-          {AD_FORMATS.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <Button type="button" size="sm" onClick={() => void addIdea()}>
-          Add idea
-        </Button>
-      </div>
+      {canWrite && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
+          <Input
+            value={hook}
+            onChange={(event) => setHook(event.target.value)}
+            placeholder="Hook"
+            className="h-8 min-w-[180px] flex-1 text-sm"
+          />
+          <Input
+            value={angle}
+            onChange={(event) => setAngle(event.target.value)}
+            placeholder="Angle / hypothesis"
+            className="h-8 min-w-[180px] flex-1 text-sm"
+          />
+          <select
+            value={awareness}
+            onChange={(event) => setAwareness(event.target.value as AwarenessLevel | "")}
+            className={selectClass}
+          >
+            <option value="">Awareness</option>
+            {AWARENESS_LEVELS.map((level) => (
+              <option key={level}>{level}</option>
+            ))}
+          </select>
+          <select
+            value={format}
+            onChange={(event) => setFormat(event.target.value as AdFormat | "")}
+            className={selectClass}
+          >
+            <option value="">Format</option>
+            {AD_FORMATS.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <Button type="button" size="sm" onClick={() => void addIdea()}>
+            Add idea
+          </Button>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border bg-card">
         {(testsQuery.isPending || testsQuery.isError) && (
@@ -148,24 +152,26 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
                 <Chip tone={adTestStatusTone[test.status]}>{test.status}</Chip>
                 {test.awareness_level && <Chip>{test.awareness_level}</Chip>}
                 {test.format && <Chip>{test.format}</Chip>}
-                <select
-                  value={test.status}
-                  onChange={(event) =>
-                    void update(test.id, { status: event.target.value as AdTestStatus })
-                  }
-                  className={selectClass}
-                  aria-label="Status"
-                >
-                  {AD_TEST_STATUS.map((status) => (
-                    <option key={status}>{status}</option>
-                  ))}
-                </select>
+                {canWrite && (
+                  <select
+                    value={test.status}
+                    onChange={(event) =>
+                      void update(test.id, { status: event.target.value as AdTestStatus })
+                    }
+                    className={selectClass}
+                    aria-label="Status"
+                  >
+                    {AD_TEST_STATUS.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:underline"
                   onClick={() => setEditing(editing === test.id ? null : test.id)}
                 >
-                  {editing === test.id ? "Close" : "Edit"}
+                  {editing === test.id ? "Close" : canWrite ? "Edit" : "Details"}
                 </button>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -176,6 +182,7 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
               {editing === test.id && (
                 <AdTestEditor
                   test={test}
+                  readOnly={!canWrite}
                   onSave={async (patch) => {
                     if (await update(test.id, patch)) setEditing(null);
                   }}
@@ -209,10 +216,13 @@ const NUMBER_FIELDS = [
 
 function AdTestEditor({
   test,
+  readOnly = false,
   onSave,
   onDelete,
 }: {
   test: AdTest;
+  /** Viewer: same fields, disabled, without Save or Delete. */
+  readOnly?: boolean;
   onSave: (patch: TablesUpdate<"ad_tests">) => Promise<void>;
   onDelete: () => void;
 }) {
@@ -238,7 +248,7 @@ function AdTestEditor({
   }
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <fieldset disabled={readOnly} className="grid gap-2 sm:grid-cols-2">
       {TEXT_FIELDS.map(([key, label]) => (
         <Input
           key={key}
@@ -273,14 +283,16 @@ function AdTestEditor({
           className="h-8 text-sm"
         />
       ))}
-      <div className="flex gap-2 sm:col-span-2">
-        <Button type="button" size="sm" onClick={() => void onSave(buildPatch())}>
-          Save
-        </Button>
-        <Button type="button" size="sm" variant="outline" onClick={onDelete}>
-          Delete
-        </Button>
-      </div>
-    </div>
+      {!readOnly && (
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="button" size="sm" onClick={() => void onSave(buildPatch())}>
+            Save
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={onDelete}>
+            Delete
+          </Button>
+        </div>
+      )}
+    </fieldset>
   );
 }

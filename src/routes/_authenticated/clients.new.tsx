@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
       { property: "og:description", content: "Client registration." },
     ],
   }),
-  beforeLoad: requireCapabilityAccess("portfolio.view"),
+  beforeLoad: requireCapabilityAccess("portfolio.view", { write: true }),
   component: NewClientPage,
 });
 

@@ -68,7 +68,9 @@ function TeamPage() {
 
   const members = team ?? [];
   const active = members.filter((m) => m.is_active);
-  const portfolioRecipients = active.filter((member) => member.role !== "tech");
+  const portfolioRecipients = active.filter(
+    (member) => member.role !== "tech" && member.role !== "viewer",
+  );
   const canManageRoles = canAccess(currentProfile?.role, "roles.manage");
   const accessByProfile = useMemo(
     () => new Map((accessStatuses ?? []).map((status) => [status.profileId, status])),
@@ -321,6 +323,9 @@ function TeamPage() {
                               disabled={changingRoleId === m.id}
                               className="h-7 rounded-md border border-input bg-background px-2 text-xs"
                             >
+                              <option value="viewer" disabled={memberClientCount > 0}>
+                                Viewer{memberClientCount > 0 ? " — reassign clients first" : ""}
+                              </option>
                               <option value="account_manager">Client Partner</option>
                               <option value="tech" disabled={memberClientCount > 0}>
                                 Tech{memberClientCount > 0 ? " — reassign clients first" : ""}
@@ -411,6 +416,9 @@ function RoleChip({ role }: { role: AccountManager["role"] }) {
   if (role === "tech") {
     return <Chip tone="bg-warning-soft text-warning">Tech</Chip>;
   }
+  if (role === "viewer") {
+    return <Chip tone="bg-grey-soft text-muted-foreground">Viewer</Chip>;
+  }
   return <Chip>Client Partner</Chip>;
 }
 
@@ -418,6 +426,7 @@ function roleLabel(role: UserRole) {
   if (role === "admin") return "Administrator";
   if (role === "manager") return "Manager";
   if (role === "tech") return "Tech";
+  if (role === "viewer") return "Viewer";
   return "Client Partner";
 }
 

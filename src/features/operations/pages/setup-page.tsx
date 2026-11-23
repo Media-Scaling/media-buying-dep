@@ -9,6 +9,7 @@ import { QueryFeedback } from "@/components/app/query-feedback";
 import { PillSelect, Segmented } from "@/components/app/segmented";
 import { useClientOverview } from "@/features/portfolio/queries";
 import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
+import { useCanWrite } from "@/features/management/queries";
 import { useUpdateAsset } from "../api/asset-mutations";
 import { useSetupSummary } from "../api/setup-queries";
 import { AssetsGrid } from "../components/assets-grid";
@@ -20,6 +21,7 @@ export function SetupPage() {
   const clientsQuery = useClientOverview();
   const summaryQuery = useSetupSummary();
   const updateAsset = useUpdateAsset();
+  const canWrite = useCanWrite();
 
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
@@ -154,9 +156,11 @@ export function SetupPage() {
             title="No assets to track yet"
             description="Each new client gets the 9 assets automatically: intro deck, landing and TY page, VSL script, VSL recorded, TY video, emails, ad creatives, iClosed and ad account."
             action={
-              <Button asChild variant="cta">
-                <Link to="/clients/new">Add client</Link>
-              </Button>
+              canWrite ? (
+                <Button asChild variant="cta">
+                  <Link to="/clients/new">Add client</Link>
+                </Button>
+              ) : undefined
             }
           />
         </section>
@@ -172,6 +176,7 @@ export function SetupPage() {
       ) : (
         <AssetsGrid
           rows={rows}
+          readOnly={!canWrite}
           onChange={(clientId, asset, status) => updateAsset(clientId, asset, { status })}
         />
       )}

@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
+import { canAccess } from "@/features/management/access-control";
+import { useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import { useClientsData } from "@/features/portfolio/queries";
 import {
   activeClientStatuses,
@@ -109,6 +111,10 @@ function ClientsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useClientsData();
   const { data: clientStatuses } = useClientStatuses();
+  const { data: profile } = useCurrentProfile();
+  // Viewer: no selection column, bulk status, Add client or Import.
+  const canWrite = useCanWrite();
+  const canImport = canWrite && canAccess(profile?.role, "portfolio.import");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
@@ -122,7 +128,7 @@ function ClientsPage() {
   const [bulkUpdating, setBulkUpdating] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<OptionalColumn[]>(loadVisibleColumns);
   const visibleColumnSet = useMemo(() => new Set(visibleColumns), [visibleColumns]);
-  const tableColumnCount = visibleColumns.length + 2;
+  const tableColumnCount = visibleColumns.length + (canWrite ? 2 : 1);
 
   function setColumnVisible(column: OptionalColumn, visible: boolean) {
     if (!visible && sortKey === column) {
@@ -327,17 +333,21 @@ function ClientsPage() {
                 <DropdownMenuItem onSelect={resetColumns}>Reset to default</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              asChild
-              size="sm"
-              variant="ghost"
-              className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
-            >
-              <Link to="/clients/import">Import CSV</Link>
-            </Button>
-            <Button asChild size="sm" className="bg-white text-[#0a1122] hover:bg-white/90">
-              <Link to="/clients/new">Add client</Link>
-            </Button>
+            {canImport && (
+              <Button
+                asChild
+                size="sm"
+                variant="ghost"
+                className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
+              >
+                <Link to="/clients/import">Import CSV</Link>
+              </Button>
+            )}
+            {canWrite && (
+              <Button asChild size="sm" className="bg-white text-[#0a1122] hover:bg-white/90">
+                <Link to="/clients/new">Add client</Link>
+              </Button>
+            )}
           </>
         }
         stats={[
@@ -424,7 +434,7 @@ function ClientsPage() {
         )}
       </div>
 
-      {selectedClientIds.size > 0 && (
+      {canWrite && selectedClientIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3">
           <p className="text-sm font-semibold text-primary">
             {selectedClientIds.size} client{selectedClientIds.size === 1 ? "" : "s"} selected
@@ -466,13 +476,15 @@ function ClientsPage() {
         <table className="w-full min-w-[880px] text-sm">
           <thead className="border-b border-border text-left">
             <tr>
-              <th className="w-10 px-3 py-2">
-                <Checkbox
-                  aria-label="Select all visible clients"
-                  checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}
-                  onCheckedChange={(checked) => toggleAllRows(checked === true)}
-                />
-              </th>
+              {canWrite && (
+                <th className="w-10 px-3 py-2">
+                  <Checkbox
+                    aria-label="Select all visible clients"
+                    checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}
+                    onCheckedChange={(checked) => toggleAllRows(checked === true)}
+                  />
+                </th>
+              )}
               <SortableTh
                 label="Client"
                 sortKey="name"
@@ -579,16 +591,24 @@ function ClientsPage() {
                     <EmptyState
                       icon={Users}
                       title="No clients yet"
-                      description="Add the first ads client, or import the Client Management sheet as CSV."
+                      description={
+                        canWrite
+                          ? "Add the first ads client, or import the Client Management sheet as CSV."
+                          : "Clients appear here once the Media Buying team adds them."
+                      }
                       action={
-                        <div className="flex flex-wrap justify-center gap-2">
-                          <Button asChild variant="cta">
-                            <Link to="/clients/new">Add client</Link>
-                          </Button>
-                          <Button asChild variant="outline">
-                            <Link to="/clients/import">Import CSV</Link>
-                          </Button>
-                        </div>
+                        canWrite ? (
+                          <div className="flex flex-wrap justify-center gap-2">
+                            <Button asChild variant="cta">
+                              <Link to="/clients/new">Add client</Link>
+                            </Button>
+                            {canImport && (
+                              <Button asChild variant="outline">
+                                <Link to="/clients/import">Import CSV</Link>
+                              </Button>
+                            )}
+                          </div>
+                        ) : undefined
                       }
                     />
                   ) : (
@@ -610,13 +630,15 @@ function ClientsPage() {
                   key={client.id}
                   className="border-b border-border transition-colors last:border-0 hover:bg-muted/60"
                 >
-                  <td className="px-3 py-3">
-                    <Checkbox
-                      aria-label={`Select ${client.name}`}
-                      checked={selectedClientIds.has(client.id)}
-                      onCheckedChange={(checked) => toggleClient(client.id, checked === true)}
-                    />
-                  </td>
+                  {canWrite && (
+                    <td className="px-3 py-3">
+                      <Checkbox
+                        aria-label={`Select ${client.name}`}
+                        checked={selectedClientIds.has(client.id)}
+                        onCheckedChange={(checked) => toggleClient(client.id, checked === true)}
+                      />
+                    </td>
+                  )}
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-[11px] font-bold text-primary">

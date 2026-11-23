@@ -38,6 +38,18 @@ const TECH_CAPABILITIES: readonly Capability[] = [
   "pricing.view",
 ];
 
+// Read-only (default for new Google sign-ins). The database blocks every write for
+// this role; these capabilities only decide which screens it can open. Every edit
+// control in the UI is hidden with canWrite()/useCanWrite() instead.
+const VIEWER_CAPABILITIES: readonly Capability[] = [
+  "dashboard.view",
+  "portfolio.view",
+  "operations.view",
+  "setup.view",
+  "test_slots.view",
+  "reports.portfolio",
+];
+
 const MANAGER_CAPABILITIES: readonly Capability[] = [
   ...ACCOUNT_MANAGER_CAPABILITIES,
   "portfolio.import",
@@ -52,6 +64,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {
   tech: new Set(TECH_CAPABILITIES),
   manager: new Set(MANAGER_CAPABILITIES),
   admin: new Set(CAPABILITIES),
+  viewer: new Set(VIEWER_CAPABILITIES),
 };
 
 export function canAccess(role: UserRole | null | undefined, capability: Capability) {
@@ -63,4 +76,13 @@ export function canAccessAny(
   capabilities: readonly Capability[],
 ) {
   return capabilities.some((capability) => canAccess(role, capability));
+}
+
+/**
+ * Whether this role may change anything at all (clients, assets, ad tests, reports,
+ * statuses, team). Only the read-only `viewer` role cannot; finer rules (manager-only
+ * actions, own clients) still apply on top. The database enforces the same rule.
+ */
+export function canWrite(role: UserRole | null | undefined) {
+  return role != null && role !== "viewer";
 }

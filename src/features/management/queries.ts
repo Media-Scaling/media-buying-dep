@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AccountManager } from "@/lib/am";
 import { managementKeys } from "./query-keys";
 import { getTeamAccessStatuses } from "@/lib/team.functions";
+import { canWrite } from "./access-control";
 
 export async function getCurrentProfile() {
   const { data: auth } = await supabase.auth.getUser();
@@ -21,6 +22,16 @@ export function useCurrentProfile() {
     refetchInterval: 30_000,
     refetchIntervalInBackground: true,
   });
+}
+
+/**
+ * Single switch for every edit control in the UI: false for the read-only
+ * `viewer` role and while the profile is still loading (controls appear once
+ * the role is known, never flash for a viewer).
+ */
+export function useCanWrite() {
+  const { data: profile } = useCurrentProfile();
+  return canWrite(profile?.role);
 }
 
 export async function getAccountManagers() {
