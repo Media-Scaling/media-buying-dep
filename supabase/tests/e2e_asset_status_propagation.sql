@@ -41,8 +41,8 @@ DECLARE
 
 BEGIN
   -- 1. Throwaway client (9 assets created by trigger)
-  INSERT INTO public.clients (name, business, client_partner, phase, status_id, next_step)
-  VALUES ('E2E throwaway ' || gen_random_uuid(), 'E2E business', 'E2E CP', 'Build',
+  INSERT INTO public.clients (name, business, phase, status_id, next_step)
+  VALUES ('E2E throwaway ' || gen_random_uuid(), 'E2E business', 'Build',
     (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default), 'Write VSL')
   RETURNING id INTO test_id;
 

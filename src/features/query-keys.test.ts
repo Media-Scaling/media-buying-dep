@@ -39,8 +39,7 @@ const screens = {
   clientAssetsTab: operationsKeys.setupChecks("c1"),
   assetsGridCells: operationsKeys.setupSummary(),
   adTests: operationsKeys.testSlotSummary(),
-  reportsRows: mediaBuyingKeys.monthToDate(),
-  reportsTotals: mediaBuyingKeys.portfolioMonthToDate(),
+  clientMonthToDate: mediaBuyingKeys.monthToDate("c1"),
   clientPerformance: mediaBuyingKeys.reports("c1"),
   statusCatalog: clientStatusKeys.all,
   clientPartnerList: clientPartnerKeys.all,
@@ -69,15 +68,14 @@ for (const key of [
   screens.clientPage,
   screens.clientActivity,
   screens.assetsGridCells,
-  screens.reportsRows,
-  screens.reportsTotals,
+  screens.clientMonthToDate,
 ]) {
   assert.ok(covered("clients", key), `clients -> ${key.join("/")}`);
 }
 
 // Reports change the overview (month-to-date numbers live there too).
 assert.ok(covered("performance_reports", screens.overviewPipelineListAndGrid));
-assert.ok(covered("performance_reports", screens.reportsTotals));
+assert.ok(covered("performance_reports", screens.clientMonthToDate));
 assert.ok(covered("performance_reports", screens.clientPerformance));
 // Ad tests change the client page counts and the Ad tests screen.
 assert.ok(covered("ad_tests", screens.clientPage));
@@ -86,7 +84,7 @@ assert.ok(covered("ad_tests", screens.adTests));
 for (const key of [
   screens.statusCatalog,
   screens.overviewPipelineListAndGrid,
-  screens.reportsRows,
+  screens.clientMonthToDate,
 ]) {
   assert.ok(covered("client_statuses", key));
 }
@@ -101,7 +99,7 @@ for (const [source, list] of [
     screens.overviewPipelineListAndGrid,
     screens.clientPage,
     screens.assetsGridCells,
-    screens.reportsRows,
+    screens.clientMonthToDate,
   ]) {
     assert.ok(covered(source, key), `${source} -> ${key.join("/")}`);
   }
@@ -111,7 +109,7 @@ assert.ok(
   "client edits do not refetch the CP list",
 );
 assert.ok(covered("team", screens.team));
-assert.ok(!covered("team", screens.reportsRows), "team changes do not refetch reports");
+assert.ok(!covered("team", screens.clientMonthToDate), "team changes do not refetch reports");
 
 // Period comparison and sparklines (0008): saving a report refreshes them; a
 // client change (CP, niche, pause) changes the scope; pipeline history follows

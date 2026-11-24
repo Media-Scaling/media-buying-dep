@@ -38,15 +38,15 @@ type ClientInsert = TablesInsert<"clients">;
 
 // `status` is not a clients column (0004): import_clients maps this behavior to its
 // default catalog status (status_id).
-// Client Partner and niche are sent as ids from their lists (0007); client_partner
-// carries the canonical CP name only for display. The deprecated `niche` enum is not sent.
-export type ClientImportPayload = { status: ClientStatus } & Pick<
+// Client Partner and niche are sent as ids from their lists (0007). client_partner
+// is the canonical CP name, for display only: it is not a clients column (0010) and
+// import_clients ignores it when client_partner_id is set.
+export type ClientImportPayload = { status: ClientStatus; client_partner: string | null } & Pick<
   ClientInsert,
   | "name"
   | "business"
   | "assigned_am_id"
   | "client_partner_id"
-  | "client_partner"
   | "niche_id"
   | "offer"
   | "onboarding_form"

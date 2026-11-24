@@ -25,7 +25,7 @@ export const CLIENT_ENUM_FIELDS = [
 
 /**
  * Fields that point at an admin-managed list by id (migration 0007). Empty = not set.
- * The deprecated mirrors (client_partner text, niche enum) are never written from here.
+ * The old text / enum mirrors (client_partner, niche) were dropped in 0010.
  */
 export const CLIENT_LOOKUP_FIELDS = [
   ["client_partner_id", "Client Partner"],

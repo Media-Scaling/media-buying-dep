@@ -361,7 +361,6 @@ export type Database = {
           ad_account_id: string | null
           assigned_am_id: string | null
           business: string | null
-          client_partner: string | null
           client_partner_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           created_at: string
@@ -373,7 +372,6 @@ export type Database = {
           monthly_ad_budget: number | null
           name: string
           next_step: string | null
-          niche: Database["public"]["Enums"]["client_niche"] | null
           niche_id: string | null
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
@@ -389,7 +387,6 @@ export type Database = {
           ad_account_id?: string | null
           assigned_am_id?: string | null
           business?: string | null
-          client_partner?: string | null
           client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
@@ -401,7 +398,6 @@ export type Database = {
           monthly_ad_budget?: number | null
           name: string
           next_step?: string | null
-          niche?: Database["public"]["Enums"]["client_niche"] | null
           niche_id?: string | null
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
@@ -417,7 +413,6 @@ export type Database = {
           ad_account_id?: string | null
           assigned_am_id?: string | null
           business?: string | null
-          client_partner?: string | null
           client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           created_at?: string
@@ -429,7 +424,6 @@ export type Database = {
           monthly_ad_budget?: number | null
           name?: string
           next_step?: string | null
-          niche?: Database["public"]["Enums"]["client_niche"] | null
           niche_id?: string | null
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
@@ -477,7 +471,6 @@ export type Database = {
           archived_at: string | null
           created_at: string
           id: string
-          legacy_value: Database["public"]["Enums"]["client_niche"] | null
           name: string
           sort_order: number
           updated_at: string
@@ -486,7 +479,6 @@ export type Database = {
           archived_at?: string | null
           created_at?: string
           id?: string
-          legacy_value?: Database["public"]["Enums"]["client_niche"] | null
           name: string
           sort_order?: number
           updated_at?: string
@@ -495,7 +487,6 @@ export type Database = {
           archived_at?: string | null
           created_at?: string
           id?: string
-          legacy_value?: Database["public"]["Enums"]["client_niche"] | null
           name?: string
           sort_order?: number
           updated_at?: string
@@ -669,6 +660,9 @@ export type Database = {
           report_id: string
           spend: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cost_per_sale: number | null
           page_views: number | null
           revenue: number | null
@@ -690,6 +684,9 @@ export type Database = {
           report_id: string
           spend?: number | null
           connect_rate?: number | null
+          booking_rate?: number | null
+          close_rate?: number | null
+          opt_in_rate?: number | null
           cost_per_sale?: number | null
           page_views?: number | null
           revenue?: number | null
@@ -711,6 +708,9 @@ export type Database = {
           report_id?: string
           spend?: number | null
           connect_rate?: number | null
+          booking_rate?: number | null
+          close_rate?: number | null
+          opt_in_rate?: number | null
           cost_per_sale?: number | null
           page_views?: number | null
           revenue?: number | null
@@ -746,6 +746,9 @@ export type Database = {
           spend: number | null
           updated_at: string
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cost_per_sale: number | null
           page_views: number | null
           revenue: number | null
@@ -770,6 +773,9 @@ export type Database = {
           spend?: number | null
           updated_at?: string
           connect_rate?: number | null
+          booking_rate?: number | null
+          close_rate?: number | null
+          opt_in_rate?: number | null
           cost_per_sale?: number | null
           page_views?: number | null
           revenue?: number | null
@@ -794,6 +800,9 @@ export type Database = {
           spend?: number | null
           updated_at?: string
           connect_rate?: number | null
+          booking_rate?: number | null
+          close_rate?: number | null
+          opt_in_rate?: number | null
           cost_per_sale?: number | null
           page_views?: number | null
           revenue?: number | null
@@ -951,7 +960,6 @@ export type Database = {
           name: string | null
           needs_attention: boolean | null
           next_step: string | null
-          niche: Database["public"]["Enums"]["client_niche"] | null
           niche_id: string | null
           niche_name: string | null
           notes: string | null
@@ -977,6 +985,9 @@ export type Database = {
           mtd_sales: number | null
           mtd_revenue: number | null
           mtd_connect_rate: number | null
+          mtd_booking_rate: number | null
+          mtd_close_rate: number | null
+          mtd_opt_in_rate: number | null
           mtd_cost_per_sale: number | null
           mtd_roas: number | null
         }
@@ -1040,6 +1051,9 @@ export type Database = {
           sales: number | null
           revenue: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cost_per_sale: number | null
           roas: number | null
           previous_report_count: number | null
@@ -1048,6 +1062,9 @@ export type Database = {
           previous_sales: number | null
           previous_revenue: number | null
           previous_connect_rate: number | null
+          previous_booking_rate: number | null
+          previous_close_rate: number | null
+          previous_opt_in_rate: number | null
           previous_cost_per_booked_call: number | null
           previous_roas: number | null
         }
@@ -1121,6 +1138,9 @@ export type Database = {
           sales: number | null
           revenue: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cost_per_sale: number | null
           roas: number | null
         }
@@ -1190,6 +1210,9 @@ export type Database = {
           ctr: number | null
           cpc: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cpl: number | null
           cost_per_booking: number | null
           cost_per_sale: number | null
@@ -1209,6 +1232,9 @@ export type Database = {
           compare_ctr: number | null
           compare_cpc: number | null
           compare_connect_rate: number | null
+          compare_booking_rate: number | null
+          compare_close_rate: number | null
+          compare_opt_in_rate: number | null
           compare_cpl: number | null
           compare_cost_per_booking: number | null
           compare_cost_per_sale: number | null
@@ -1240,6 +1266,9 @@ export type Database = {
           ctr: number | null
           cpc: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cpl: number | null
           cost_per_booking: number | null
           cost_per_sale: number | null
@@ -1282,6 +1311,9 @@ export type Database = {
           ctr: number | null
           cpc: number | null
           connect_rate: number | null
+          booking_rate: number | null
+          close_rate: number | null
+          opt_in_rate: number | null
           cpl: number | null
           cost_per_booking: number | null
           cost_per_sale: number | null
@@ -1303,6 +1335,9 @@ export type Database = {
           compare_ctr: number | null
           compare_cpc: number | null
           compare_connect_rate: number | null
+          compare_booking_rate: number | null
+          compare_close_rate: number | null
+          compare_opt_in_rate: number | null
           compare_cpl: number | null
           compare_cost_per_booking: number | null
           compare_cost_per_sale: number | null
@@ -1373,8 +1408,6 @@ export type Database = {
         | "ad_creatives"
         | "iclosed"
         | "ad_account"
-      client_niche:
-        "Finance" | "Health" | "Education" | "Car Dealer" | "Apparel" | "Other"
       client_offer: "OSS" | "VSS" | "ISS"
       client_phase:
         | "Onboarding"
@@ -1547,14 +1580,6 @@ export const Constants = {
         "ad_creatives",
         "iclosed",
         "ad_account",
-      ],
-      client_niche: [
-        "Finance",
-        "Health",
-        "Education",
-        "Car Dealer",
-        "Apparel",
-        "Other",
       ],
       client_offer: ["OSS", "VSS", "ISS"],
       client_phase: [

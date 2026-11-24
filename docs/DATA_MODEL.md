@@ -55,7 +55,9 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
 - **CTR** = clicks × 100 / impressions; **CPC** = spend / clicks; **CPL** = spend / leads;
   **cost per booked call** (cost per booking) = spend / booked calls. Since `0008`:
   **connect rate** = page views × 100 / clicks (percent, like CTR); **cost per sale** =
-  spend / sales; **ROAS** = revenue / spend (ratio, 3.25 = 3.25x). Rounded to 2 decimals,
+  spend / sales; **ROAS** = revenue / spend (ratio, 3.25 = 3.25x). Since `0009`: **opt-in
+  rate** = leads × 100 / page views, **booking rate** = booked calls × 100 / leads, **close
+  rate** = sales × 100 / booked calls (all percent). Rounded to 2 decimals,
   `NULL` when the denominator is 0 or a value is missing. Stored as generated columns on
   `performance_reports` and `performance_report_campaigns` (`ad_tests` has the first four);
   recomputed from summed totals in the month-to-date views and the period RPCs (section 10). `calculateReportMetrics` in `report-form.ts` mirrors the formula only
@@ -210,10 +212,21 @@ for the published app and are kept in sync by `trg_01_sync_client_lookups`:
 The mirrors are bookkeeping fields: they never move `last_update` or write history on their
 own. History records `client_partner_id` / `niche_id` with `from_label` / `to_label`, like
 `status_id`. The CSV import resolves names to ids and rejects unknown or archived names
-(`src/lib/client-import.ts`). Drop the mirrors and the `client_niche` enum in a later
-migration once no deployed code reads them.
+(`src/lib/client-import.ts`).
 
-## 10. Funnel metrics, period comparison and history (migration `0008`)
+**Dropping the mirrors (`0010`, written; apply only after the deployed app stops reading
+them)** drops
+`clients.client_partner`, `clients.niche`, `niches.legacy_value`, the `client_niche` enum, the
+two sync triggers and their functions, and removes `niche` from `client_overview` (the view and
+its dependents `am_operation_overview` and `portfolio_performance_month_to_date` are
+recreated; every other column is unchanged, `client_overview.client_partner` stays). The
+archived-entry rule moves to `trg_01_check_client_lookups`: an archived CP or niche stays on
+the clients that have it but cannot be newly assigned (error `23514`). `import_clients` takes
+ids only: a row with `client_partner` or `niche` text and no matching id is rejected (`22023`);
+`client_partner` sent next to `client_partner_id` is a display name and is ignored. History
+events written before `0010` may still carry `client_partner` / `niche` keys.
+
+## 10. Funnel metrics, period comparison and history (migrations `0008`, `0009`)
 
 **New report fields.** `performance_reports` and `performance_report_campaigns` gain
 `page_views` (bigint), `sales` (integer) and `revenue` (numeric 14,2), all nullable and
@@ -222,6 +235,16 @@ are still `booked_calls`. Entry is manual for now (Meta import later).
 `client_performance_month_to_date`, `client_overview` (`mtd_page_views`, `mtd_sales`,
 `mtd_revenue`, `mtd_connect_rate`, `mtd_cost_per_sale`, `mtd_roas`) and
 `portfolio_performance_month_to_date` append the same columns; nothing existing changed.
+
+**Funnel step rates (`0009`).** `opt_in_rate`, `booking_rate` and `close_rate` (percent,
+section 3) are generated columns on both report tables and are appended to
+`private.performance_totals`, `performance_summary` and `performance_by_client` (plus
+`compare_opt_in_rate`, `compare_booking_rate`, `compare_close_rate`), `performance_series`,
+`client_performance_month_to_date` (plus `previous_*`), `client_overview` (`mtd_opt_in_rate`,
+`mtd_booking_rate`, `mtd_close_rate`) and `portfolio_performance_month_to_date`. Changing the
+output columns meant dropping and recreating `performance_totals`, the three RPCs and the
+month-to-date / overview / AM / portfolio views in one transaction, with the same arguments,
+grants, comments and existing columns.
 
 **How a range is counted** (one rule for every view and RPC, `private.performance_totals`):
 
@@ -234,8 +257,11 @@ are still `booked_calls`. Entry is manual for now (Meta import later).
 4. Connect rate, cost per sale and ROAS only use reports that filled their own field: connect
    rate = page views / clicks **of the reports that have page views**; cost per sale and
    ROAS use the spend of the reports that have sales / revenue. A month where only half the
-   reports have page views is not diluted. CTR, CPC, CPL and cost per booking keep the
-   existing rule (all counted reports).
+   reports have page views is not diluted. Since `0009` the same applies to opt-in rate
+   (leads **of the reports that have page views** / page views) and close rate (sales /
+   bookings **of the reports that have sales**), so partial reporting neither inflates nor
+   dilutes them. CTR, CPC, CPL, cost per booking and booking rate (bookings / leads, both core
+   fields) keep the plain rule (all counted reports).
 5. Counts are rounded like month to date (spend and revenue 2 decimals, leads, bookings and
    sales 1 decimal, clicks, impressions and page views whole); ratios come from the unrounded
    sums. The portfolio view sums rounded per-client values, so its old columns can differ by
@@ -256,7 +282,8 @@ need both ends, `to >= from`, at most 731 days (error `22023` otherwise).
   returns one row: `period_from/to/days`, `compare_from/to/days`, `clients_in_scope`, then for
   the period `report_count`, `clients_with_data`, `covered_days` (distinct days with data),
   `covered_client_days`, `covered_from/to`, the 8 totals and 7 ratios (`ctr`, `cpc`,
-  `connect_rate`, `cpl`, `cost_per_booking`, `cost_per_sale`, `roas`), and the same with a
+  `connect_rate`, `cpl`, `cost_per_booking`, `cost_per_sale`, `roas`; `0009` appends
+  `opt_in_rate`, `booking_rate`, `close_rate`), and the same with a
   `compare_` prefix (all `NULL` without a comparison).
 - `performance_by_client(same args)`: one row per client in scope (clients without reports
   included), ordered by spend.

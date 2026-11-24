@@ -6,14 +6,6 @@ type Enums = Database["public"]["Enums"];
 /** Operational behavior of a client status (the catalog maps names onto these). */
 export const CLIENT_STATUS = ["Active", "Onboarding", "Paused", "Churn"] as const;
 export const CLIENT_OFFERS = ["OSS", "VSS", "ISS"] as const;
-export const CLIENT_NICHES = [
-  "Finance",
-  "Health",
-  "Education",
-  "Car Dealer",
-  "Apparel",
-  "Other",
-] as const;
 export const ONBOARDING_FORM_STATUS = ["Filled", "Sent", "Missing Info"] as const;
 export const CLOSE_MODELS = ["1 Call", "2 Calls"] as const;
 /** The 7 delivery stages in order, plus Paused (outside the sequence). */
@@ -31,10 +23,6 @@ export const DELIVERY_STAGE_COUNT = 7;
 export const USER_ROLES = ["admin", "manager", "account_manager", "tech", "viewer"] as const;
 
 export type ClientStatus = Enums["client_status"];
-export type ClientOffer = Enums["client_offer"];
-export type ClientNiche = Enums["client_niche"];
-export type OnboardingFormStatus = Enums["onboarding_form_status"];
-export type CloseModel = Enums["close_model"];
 export type ClientPhase = Enums["client_phase"];
 export type UserRole = Enums["user_role"];
 
@@ -48,14 +36,6 @@ export type AccountManager = {
   deactivated_at: string | null;
   created_at: string;
 };
-
-const TONE = {
-  neutral: "bg-grey-soft text-muted-foreground",
-  brand: "bg-info-soft text-info",
-  overdue: "bg-destructive-soft text-destructive",
-  attention: "bg-warning-soft text-warning",
-  onTarget: "bg-success-soft text-success",
-} as const;
 
 /** UI name of each role. account_manager is always shown as "Client Partner". */
 export const ROLE_LABEL: Record<UserRole, string> = {
@@ -131,8 +111,8 @@ export function amDisplayName(am: Pick<AccountManager, "full_name" | "email"> | 
   return am.full_name || am.email || "Unassigned";
 }
 
-/** Editable client record (clients table without the status mirror dropped in 0004). */
-export type Client = Omit<Database["public"]["Tables"]["clients"]["Row"], "status">;
+/** Editable client record, with the Client Partner name for display. */
+export type { ClientRecord as Client } from "@/features/portfolio/client-overview";
 
 export function pct(done: number, total: number) {
   if (!total) return 0;
@@ -143,13 +123,6 @@ export function pct(done: number, total: number) {
 export function toNumOrNull(v: string) {
   return v.trim() === "" ? null : Number(v);
 }
-
-export const statusTone: Record<ClientStatus, string> = {
-  Active: TONE.onTarget,
-  Onboarding: TONE.attention,
-  Paused: TONE.neutral,
-  Churn: TONE.overdue,
-};
 
 export const formatDate = formatDisplayDate;
 

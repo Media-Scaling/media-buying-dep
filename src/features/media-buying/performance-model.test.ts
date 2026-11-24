@@ -87,12 +87,17 @@ const summary = toPerformanceSummary({
   booked_calls: "6.2",
   connect_rate: "93.00",
   roas: "3.05",
+  opt_in_rate: "18.82",
+  booking_rate: "17.71",
+  close_rate: null,
   compare_report_count: 1,
   compare_clients_with_data: 1,
   compare_covered_days: 23,
   compare_covered_client_days: 23,
   compare_spend: "2300.00",
   compare_page_views: null,
+  compare_opt_in_rate: "12.50",
+  compare_close_rate: "25.00",
 });
 assert.equal(summary.clientsInScope, 4);
 assert.equal(summary.current.spend, 3400);
@@ -104,6 +109,13 @@ assert.equal(summary.current.coverage.isPartial, true);
 assert.equal(summary.previous?.spend, 2300);
 assert.equal(summary.previous?.page_views, null);
 assert.equal(summary.previous?.coverage.isPartial, false);
+// 0009 funnel step rates come straight from the database (percent).
+assert.equal(summary.current.opt_in_rate, 18.82);
+assert.equal(summary.current.booking_rate, 17.71);
+assert.equal(summary.current.close_rate, null);
+assert.equal(summary.previous?.opt_in_rate, 12.5);
+assert.equal(summary.previous?.close_rate, 25);
+assert.equal(summary.previous?.booking_rate, null);
 
 const noCompare = toPerformanceSummary({
   period_from: "2026-11-01",
@@ -152,6 +164,7 @@ const client = toClientPerformance({
   covered_days: 23,
   spend: "2400.00",
   cpl: "96.00",
+  close_rate: "40.00",
   compare_report_count: 0,
   compare_covered_days: 0,
   compare_spend: null,
@@ -166,8 +179,19 @@ assert.equal(
   true,
 );
 assert.equal(toClientPerformance({ client_id: "c3", period_days: 23 }).previous, null);
+assert.equal(client.current.close_rate, 40);
+assert.equal(client.current.opt_in_rate, null);
 
 // Series points
+assert.equal(
+  toMetricSeriesPoint({
+    day: "2026-11-08",
+    client_id: null,
+    clients_with_data: 1,
+    opt_in_rate: "12.34",
+  }).opt_in_rate,
+  12.34,
+);
 assert.deepEqual(
   toMetricSeriesPoint({ day: "2026-11-08", client_id: null, clients_with_data: 1, spend: "100.00" })
     .spend,

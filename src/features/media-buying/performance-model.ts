@@ -1,8 +1,8 @@
 import { isValidRange, type DateRange } from "../../lib/compare-periods.ts";
 
 /**
- * Typed shapes and argument builders for the period RPCs of migration 0008
- * (performance_summary, performance_by_client, performance_series,
+ * Typed shapes and argument builders for the period RPCs of migrations 0008 and
+ * 0009 (performance_summary, performance_by_client, performance_series,
  * pipeline_series). Every metric and ratio is computed by the database; this
  * file only normalizes numbers and builds stable cache keys.
  */
@@ -46,6 +46,11 @@ export const METRIC_KEYS = [
   "cost_per_booking",
   "cost_per_sale",
   "roas",
+  // 0009: funnel step rates (percent). Opt-in and close only count reports that
+  // filled page views / sales; booking is bookings / leads of every report.
+  "opt_in_rate",
+  "booking_rate",
+  "close_rate",
 ] as const;
 export type MetricKey = (typeof METRIC_KEYS)[number];
 
@@ -133,10 +138,13 @@ export const PERFORMANCE_METRICS: ReadonlyArray<{
   { key: "page_views", label: "Page views", format: "number", better: "up" },
   { key: "connect_rate", label: "Connect rate", format: "percent", better: "up" },
   { key: "leads", label: "Leads", format: "number", better: "up" },
+  { key: "opt_in_rate", label: "Opt-in rate", format: "percent", better: "up" },
   { key: "cpl", label: "Cost per lead", format: "money", better: "down" },
   { key: "booked_calls", label: "Bookings", format: "number", better: "up" },
+  { key: "booking_rate", label: "Booking rate", format: "percent", better: "up" },
   { key: "cost_per_booking", label: "Cost per booking", format: "money", better: "down" },
   { key: "sales", label: "Sales", format: "number", better: "up" },
+  { key: "close_rate", label: "Close rate", format: "percent", better: "up" },
   { key: "cost_per_sale", label: "Cost per sale", format: "money", better: "down" },
   { key: "revenue", label: "Revenue", format: "money", better: "up" },
   { key: "roas", label: "ROAS", format: "ratio", better: "up" },

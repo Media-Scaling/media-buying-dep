@@ -8,7 +8,7 @@ import {
   useLookupMutations,
 } from "./lookup-lists";
 
-/** A client niche. clients.niche_id points here. `legacy_value` is internal (0007 mirror). */
+/** A client niche. clients.niche_id points here. */
 export type Niche = Tables<"niches">;
 
 export { nicheKeys };

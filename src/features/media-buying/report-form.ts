@@ -104,7 +104,8 @@ function ratio(
 /**
  * The ratios the database stores as generated columns, with the same rules and
  * rounding (2 decimals, NULL when the denominator is 0 or a value is missing):
- * CTR and connect rate are percentages, ROAS is a ratio (3.25 = 3.25x).
+ * CTR, connect, opt-in, booking and close rates are percentages, ROAS is a
+ * ratio (3.25 = 3.25x).
  */
 export function calculateReportMetrics(counts: ReportCounts) {
   return {
@@ -115,6 +116,9 @@ export function calculateReportMetrics(counts: ReportCounts) {
     connect_rate: ratio(counts.page_views, counts.clicks, 100),
     cost_per_sale: ratio(counts.spend, counts.sales),
     roas: ratio(counts.revenue, counts.spend),
+    opt_in_rate: ratio(counts.leads, counts.page_views, 100),
+    booking_rate: ratio(counts.booked_calls, counts.leads, 100),
+    close_rate: ratio(counts.sales, counts.booked_calls, 100),
   };
 }
 

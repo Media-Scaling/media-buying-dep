@@ -23,8 +23,6 @@ export type ClientOverviewRow = {
   status_color: string;
   status_behavior: Enums["client_status"];
   offer: Enums["client_offer"] | null;
-  /** Deprecated enum mirror; use niche_id / niche_name. */
-  niche: Enums["client_niche"] | null;
   niche_id: string | null;
   /** Niche name from niches (0007). */
   niche_name: string | null;
@@ -93,10 +91,23 @@ export type ClientOverviewRow = {
   mtd_cost_per_sale: number | null;
   /** Ratio (revenue / spend). */
   mtd_roas: number | null;
+  /** Percent (0009): leads / page views of the reports that have page views. */
+  mtd_opt_in_rate: number | null;
+  /** Percent (0009): bookings / leads. */
+  mtd_booking_rate: number | null;
+  /** Percent (0009): sales / bookings of the reports that have sales. */
+  mtd_close_rate: number | null;
 };
 
-/** A client record as edited in forms (clients table columns, without the derived status). */
-export type ClientRecord = Omit<Tables<"clients">, "status">;
+/**
+ * A client record as edited in forms: the clients table columns plus the CP
+ * name from client_overview for display (clients.client_partner, the old text
+ * mirror, was dropped in 0010; the name is never written back).
+ */
+export type ClientRecord = Tables<"clients"> & {
+  /** CP name from client_partners (display only; edit client_partner_id). */
+  client_partner: string | null;
+};
 
 /** Reason keys produced by client_overview.attention_reasons, in urgency order. */
 export const ATTENTION_REASON_KEYS = [
@@ -179,6 +190,9 @@ const NUMERIC_FIELDS = [
   "mtd_connect_rate",
   "mtd_cost_per_sale",
   "mtd_roas",
+  "mtd_opt_in_rate",
+  "mtd_booking_rate",
+  "mtd_close_rate",
 ] as const;
 
 /**
@@ -212,7 +226,6 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     assigned_am_id: row.assigned_am_id,
     status_id: row.status_id,
     offer: row.offer,
-    niche: row.niche,
     niche_id: row.niche_id,
     onboarding_form: row.onboarding_form,
     ticket: row.ticket,
@@ -231,27 +244,3 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     updated_at: row.updated_at,
   };
 }
-
-/** Portfolio month to date (view portfolio_performance_month_to_date). */
-export type PortfolioMonthToDate = {
-  window_start: string;
-  window_end: string;
-  active_clients: number;
-  clients_with_data: number;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  leads: number;
-  booked_calls: number;
-  ctr: number | null;
-  cpc: number | null;
-  cpl: number | null;
-  cost_per_booked_call: number | null;
-  /** 0008 funnel metrics over the same active clients; NULL when nobody reported them. */
-  page_views: number | null;
-  sales: number | null;
-  revenue: number | null;
-  connect_rate: number | null;
-  cost_per_sale: number | null;
-  roas: number | null;
-};

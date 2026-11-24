@@ -51,20 +51,7 @@ export function useReportCampaigns(reportId: string | null) {
   });
 }
 
-/** Month-to-date performance for every visible client (one row per client). */
-export async function getMonthToDatePerformance() {
-  const { data, error } = await supabase.from("client_performance_month_to_date").select("*");
-  if (error) throw error;
-  return (data ?? []) as unknown as ClientPerformanceMonthToDate[];
-}
-
-export function useMonthToDatePerformance() {
-  return useQuery({
-    queryKey: mediaBuyingKeys.monthToDate(),
-    queryFn: getMonthToDatePerformance,
-  });
-}
-
+/** Month-to-date performance of one client (client page). */
 export async function getClientMonthToDatePerformance(clientId: string) {
   const { data, error } = await supabase
     .from("client_performance_month_to_date")

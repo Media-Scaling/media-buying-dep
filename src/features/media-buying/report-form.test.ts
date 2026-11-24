@@ -37,6 +37,9 @@ const reports = [
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: null,
+    close_rate: null,
     notes: null,
     created_at: "2026-09-01T00:00:00Z",
     updated_at: "2026-09-01T00:00:00Z",
@@ -76,6 +79,9 @@ assert.deepEqual(
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: 20,
+    close_rate: null,
   },
 );
 assert.deepEqual(
@@ -88,6 +94,9 @@ assert.deepEqual(
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: null,
+    close_rate: null,
   },
 );
 assert.equal(
@@ -121,6 +130,9 @@ assert.deepEqual(
     connect_rate: 80,
     cost_per_sale: 333.33,
     roas: 3.25,
+    opt_in_rate: 16.67,
+    booking_rate: 20,
+    close_rate: 37.5,
   },
 );
 assert.deepEqual(
@@ -142,6 +154,9 @@ assert.deepEqual(
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: null,
+    close_rate: null,
   },
 );
 const preview = previewReportMetrics({

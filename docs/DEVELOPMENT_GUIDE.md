@@ -133,7 +133,8 @@ activity_events ─ notifications
 `client_partners` (migration `0007`). CPs are not app users and never sign in; every screen
 that shows or filters by "Client Partner" uses this field (name: `client_overview.client_partner`),
 never `assigned_am_id`. `clients.client_partner` (text) and `clients.niche` (enum) are
-deprecated mirrors; see [DATA_MODEL.md](DATA_MODEL.md) section 9.
+deprecated mirrors, dropped by migration `0010`: never read or write them (the generated
+types no longer have them); see [DATA_MODEL.md](DATA_MODEL.md) section 9.
 
 `clients.phase` holds the 7 delivery stages (Onboarding, Build, Approval, Editing, Go live,
 Optimize, Scale) plus Paused. Paused and Churn statuses are inactive and stay out of every

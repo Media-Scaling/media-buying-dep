@@ -180,34 +180,21 @@ export type FunnelStepKey = "connect" | "optIn" | "booked" | "close";
 
 export type FunnelSteps = Record<FunnelStepKey, number | null>;
 
-function stepPercent(numerator: number | null, denominator: number | null) {
-  if (numerator === null || denominator === null || denominator <= 0) return null;
-  return Math.round((numerator / denominator) * 1000) / 10;
-}
-
 /**
- * Conversion between consecutive funnel columns, as percentages (1 decimal):
- * - connect: connect_rate straight from the database (page views / clicks of
- *   the reports that have page views);
- * - optIn: leads / page views;
- * - booked: bookings / leads;
- * - close: sales / bookings.
- * The last three are presentation of the period totals the database returned
- * (a single division, null when a side is missing or the denominator is 0).
- * Like any ratio of totals, they read high when only some reports filled the
- * denominator field; the database's connect_rate rule avoids that for connect.
+ * Conversion between consecutive funnel columns, as percentages, straight from
+ * the database (0009): connect_rate (page views / clicks), opt_in_rate (leads /
+ * page views), booking_rate (bookings / leads) and close_rate (sales /
+ * bookings). Connect, opt-in and close only count reports that filled their
+ * denominator field, so partial reporting does not inflate them.
  */
 export function funnelSteps(
-  metrics: Pick<
-    PerformanceMetrics,
-    "connect_rate" | "page_views" | "leads" | "booked_calls" | "sales"
-  >,
+  metrics: Pick<PerformanceMetrics, "connect_rate" | "opt_in_rate" | "booking_rate" | "close_rate">,
 ): FunnelSteps {
   return {
     connect: metrics.connect_rate,
-    optIn: stepPercent(metrics.leads, metrics.page_views),
-    booked: stepPercent(metrics.booked_calls, metrics.leads),
-    close: stepPercent(metrics.sales, metrics.booked_calls),
+    optIn: metrics.opt_in_rate,
+    booked: metrics.booking_rate,
+    close: metrics.close_rate,
   };
 }
 

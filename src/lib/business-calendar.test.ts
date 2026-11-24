@@ -29,6 +29,9 @@ assert.deepEqual(
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: 23.33,
+    close_rate: null,
   },
 );
 assert.deepEqual(
@@ -41,6 +44,9 @@ assert.deepEqual(
     connect_rate: null,
     cost_per_sale: null,
     roas: null,
+    opt_in_rate: null,
+    booking_rate: null,
+    close_rate: null,
   },
 );
 

@@ -7,11 +7,8 @@ export const mediaBuyingKeys = {
     clientId
       ? ([...mediaBuyingKeys.all, "reports", clientId] as const)
       : ([...mediaBuyingKeys.all, "reports"] as const),
-  monthToDate: (clientId?: string) =>
-    clientId
-      ? ([...mediaBuyingKeys.all, "month-to-date", clientId] as const)
-      : ([...mediaBuyingKeys.all, "month-to-date"] as const),
-  portfolioMonthToDate: () => [...mediaBuyingKeys.all, "portfolio-month-to-date"] as const,
+  /** client_performance_month_to_date for one client (client page). */
+  monthToDate: (clientId: string) => [...mediaBuyingKeys.all, "month-to-date", clientId] as const,
   reportCampaigns: (reportId: string | null) =>
     [...mediaBuyingKeys.all, "report-campaigns", reportId] as const,
   /** performance_summary: one period (+ comparison) for the Overview / Reports cards. */

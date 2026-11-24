@@ -2,14 +2,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { AmOperationRow } from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
-import {
-  clientFromOverview,
-  toClientOverviewRow,
-  type ClientOverviewRow,
-  type PortfolioMonthToDate,
-} from "./client-overview";
+import { clientFromOverview, toClientOverviewRow, type ClientOverviewRow } from "./client-overview";
 import { portfolioKeys } from "./query-keys";
-import { mediaBuyingKeys } from "../media-buying/query-keys";
 import { isValidRange } from "@/lib/compare-periods";
 import {
   performanceKeyParams,
@@ -120,44 +114,6 @@ export function useAmOperationOverview(enabled = true) {
     queryKey: portfolioKeys.operationOverview(),
     queryFn: getAmOperationOverview,
     enabled,
-  });
-}
-
-/** Portfolio month-to-date totals over active clients (Reports summary). */
-export async function getPortfolioMonthToDate(): Promise<PortfolioMonthToDate> {
-  const { data, error } = await supabase
-    .from("portfolio_performance_month_to_date")
-    .select("*")
-    .single();
-  if (error) throw error;
-  const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
-  return {
-    window_start: data.window_start ?? "",
-    window_end: data.window_end ?? "",
-    active_clients: data.active_clients ?? 0,
-    clients_with_data: data.clients_with_data ?? 0,
-    spend: number(data.spend) ?? 0,
-    impressions: number(data.impressions) ?? 0,
-    clicks: number(data.clicks) ?? 0,
-    leads: number(data.leads) ?? 0,
-    booked_calls: number(data.booked_calls) ?? 0,
-    ctr: number(data.ctr),
-    cpc: number(data.cpc),
-    cpl: number(data.cpl),
-    cost_per_booked_call: number(data.cost_per_booked_call),
-    page_views: number(data.page_views),
-    sales: number(data.sales),
-    revenue: number(data.revenue),
-    connect_rate: number(data.connect_rate),
-    cost_per_sale: number(data.cost_per_sale),
-    roas: number(data.roas),
-  };
-}
-
-export function usePortfolioMonthToDate() {
-  return useQuery({
-    queryKey: mediaBuyingKeys.portfolioMonthToDate(),
-    queryFn: getPortfolioMonthToDate,
   });
 }
 

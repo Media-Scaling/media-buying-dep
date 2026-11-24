@@ -78,13 +78,13 @@ assert.equal(formatMetricValue(71, "percent"), "71%");
 assert.equal(formatMetricValue(3.4, "ratio"), "3.40x");
 assert.equal(formatMetricValue(4820, "number"), "4,820");
 
-// Funnel steps: connect from the DB, the others are ratios of the totals.
+// Funnel steps come straight from the database rates.
 assert.deepEqual(
-  funnelSteps({ connect_rate: 71, page_views: 3422, leads: 322, booked_calls: 87, sales: 16 }),
-  { connect: 71, optIn: 9.4, booked: 27, close: 18.4 },
+  funnelSteps({ connect_rate: 71, opt_in_rate: 9.41, booking_rate: 27.02, close_rate: 18.39 }),
+  { connect: 71, optIn: 9.41, booked: 27.02, close: 18.39 },
 );
 assert.deepEqual(
-  funnelSteps({ connect_rate: null, page_views: null, leads: 10, booked_calls: 0, sales: 0 }),
+  funnelSteps({ connect_rate: null, opt_in_rate: null, booking_rate: 0, close_rate: null }),
   { connect: null, optIn: null, booked: 0, close: null },
 );
 
