@@ -1,60 +1,52 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ChartColumn, FileCheck, FlaskConical, Search, X, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InitialsAvatar } from "@/components/app/grouped-list";
-import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
+import { getSetupSummary } from "@/features/operations/api/setup-queries";
+import { getTestSlotSummary } from "@/features/operations/api/test-slot-queries";
+import { operationsKeys } from "@/features/operations/query-keys";
 import { getClientOverview } from "@/features/portfolio/queries";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { cpDisplayName } from "@/lib/am";
 import { cn } from "@/lib/utils";
+import { getReportsForSearch, globalSearchKeys } from "./global-search-data";
+import {
+  SEARCH_GROUPS,
+  searchAdTests,
+  searchAssets,
+  searchClients,
+  searchReports,
+  type SearchClient,
+  type SearchGroupKey,
+  type SearchResult,
+} from "./global-search-model";
 
-const MAX_RESULTS = 8;
+const GROUP_ICON: Partial<Record<SearchGroupKey, LucideIcon>> = {
+  assets: FileCheck,
+  adTests: FlaskConical,
+  reports: ChartColumn,
+};
 
-type ClientResult = { row: ClientOverviewRow; rank: number };
+const GROUP_NOUN: Record<SearchGroupKey, string> = {
+  clients: "clients",
+  assets: "assets",
+  adTests: "ad tests",
+  reports: "reports",
+};
 
-function normalize(value: string | null | undefined) {
-  return (value ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function joinNouns(keys: SearchGroupKey[]) {
+  const nouns = keys.map((key) => GROUP_NOUN[key]);
+  if (nouns.length <= 1) return nouns.join("");
+  return `${nouns.slice(0, -1).join(", ")} and ${nouns[nouns.length - 1]}`;
 }
 
 /**
- * Client-side match over the client overview the app already loads (same
- * query and cache entry as the Overview and Clients screens). Names that start
- * with the term rank first, then any match in name, business, Client Partner
- * or niche.
- */
-function searchClients(rows: ClientOverviewRow[], term: string): ClientResult[] {
-  const query = normalize(term.trim());
-  if (!query) return [];
-  const results: ClientResult[] = [];
-  for (const row of rows) {
-    const title = normalize(row.business || row.name);
-    const other = normalize(`${row.name} ${row.business ?? ""}`);
-    const secondary = normalize(`${row.client_partner ?? ""} ${row.niche_name ?? ""}`);
-    let rank = -1;
-    if (title.startsWith(query)) rank = 0;
-    else if (other.split(/\s+/).some((word) => word.startsWith(query))) rank = 1;
-    else if (other.includes(query)) rank = 2;
-    else if (secondary.includes(query)) rank = 3;
-    if (rank >= 0) results.push({ row, rank });
-  }
-  return results
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        Number(a.row.is_inactive) - Number(b.row.is_inactive) ||
-        (a.row.business || a.row.name).localeCompare(b.row.business || b.row.name),
-    )
-    .slice(0, MAX_RESULTS);
-}
-
-/**
- * Global search at the top of the content area. Today it finds clients; the
- * list opens under the field and is keyboard accessible (arrows + Enter, Esc
- * closes).
- *
- * TODO(redesign): add asset, ad test and report results here in a later step,
- * as extra groups in the same list. This is not a command palette: no ⌘K.
+ * Global search at the top of the content area. It finds clients, their
+ * assets, ad tests and reports, grouped by type. Each group reads data the
+ * viewer can already see (RLS), shares the cache of the matching screen and
+ * loads only once the viewer starts searching. The list opens under the field
+ * and is keyboard accessible (arrows move across groups, Enter opens, Esc
+ * closes). This is not a command palette: no ⌘K.
  */
 export function GlobalSearch({
   enabled,
@@ -70,30 +62,115 @@ export function GlobalSearch({
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  // Load the clients only once the viewer starts searching.
+  // Load the data only once the viewer starts searching.
   const [requested, setRequested] = useState(false);
+  const load = enabled && requested;
 
+  // Same keys and query functions as the Clients, Assets, Ad tests and Reports
+  // screens, so the search reuses (and refreshes with) their cache.
   const clientsQuery = useQuery({
     queryKey: portfolioKeys.overview(),
     queryFn: getClientOverview,
-    enabled: enabled && requested,
+    enabled: load,
+  });
+  const assetsQuery = useQuery({
+    queryKey: operationsKeys.setupSummary(),
+    queryFn: getSetupSummary,
+    enabled: load,
+  });
+  const adTestsQuery = useQuery({
+    queryKey: operationsKeys.testSlotSummary(),
+    queryFn: getTestSlotSummary,
+    enabled: load,
+  });
+  const reportsQuery = useQuery({
+    queryKey: globalSearchKeys.reports(),
+    queryFn: getReportsForSearch,
+    enabled: load,
   });
 
-  const results = useMemo(
-    () => searchClients(clientsQuery.data ?? [], term),
-    [clientsQuery.data, term],
-  );
+  const clientsById = useMemo(() => {
+    const map = new Map<string, SearchClient>();
+    for (const row of clientsQuery.data ?? []) map.set(row.client_id, row);
+    return map;
+  }, [clientsQuery.data]);
+
+  const groups = useMemo(() => {
+    // Assets, ad tests and reports show the client name, so they wait for the
+    // client list (or its failure) before listing anything.
+    const namesPending = clientsQuery.isPending;
+    const state = {
+      clients: {
+        results: searchClients(clientsQuery.data ?? [], term),
+        pending: clientsQuery.isPending,
+        error: clientsQuery.isError,
+      },
+      assets: {
+        results: namesPending ? [] : searchAssets(assetsQuery.data ?? [], clientsById, term),
+        pending: namesPending || assetsQuery.isPending,
+        error: assetsQuery.isError,
+      },
+      adTests: {
+        results: namesPending ? [] : searchAdTests(adTestsQuery.data ?? [], clientsById, term),
+        pending: namesPending || adTestsQuery.isPending,
+        error: adTestsQuery.isError,
+      },
+      reports: {
+        results: namesPending ? [] : searchReports(reportsQuery.data ?? [], clientsById, term),
+        pending: namesPending || reportsQuery.isPending,
+        error: reportsQuery.isError,
+      },
+    } satisfies Record<
+      SearchGroupKey,
+      { results: SearchResult[]; pending: boolean; error: boolean }
+    >;
+    return SEARCH_GROUPS.map(({ key, label }) => ({ key, label, ...state[key] }));
+  }, [
+    term,
+    clientsById,
+    clientsQuery.data,
+    clientsQuery.isPending,
+    clientsQuery.isError,
+    assetsQuery.data,
+    assetsQuery.isPending,
+    assetsQuery.isError,
+    adTestsQuery.data,
+    adTestsQuery.isPending,
+    adTestsQuery.isError,
+    reportsQuery.data,
+    reportsQuery.isPending,
+    reportsQuery.isError,
+  ]);
+
+  const results = useMemo(() => groups.flatMap((group) => group.results), [groups]);
   const hasTerm = term.trim().length > 0;
   const showList = open && hasTerm;
-  const activeResult = results[Math.min(activeIndex, results.length - 1)];
+  const currentIndex = Math.min(activeIndex, results.length - 1);
+  const activeResult = currentIndex >= 0 ? results[currentIndex] : undefined;
+  const optionId = (index: number) => `${listId}-option-${index}`;
+
+  // Keep the highlighted option visible while moving with the arrow keys.
+  useEffect(() => {
+    if (!showList || currentIndex < 0) return;
+    document.getElementById(`${listId}-option-${currentIndex}`)?.scrollIntoView({
+      block: "nearest",
+    });
+  }, [showList, currentIndex, listId]);
 
   if (!enabled) return null;
 
-  function openClient(clientId: string) {
+  const pendingKeys = groups.filter((group) => group.pending).map((group) => group.key);
+  const errorKeys = groups.filter((group) => group.error).map((group) => group.key);
+
+  function openResult(result: SearchResult) {
     setOpen(false);
     setTerm("");
     inputRef.current?.blur();
-    void navigate({ to: "/clients/$clientId", params: { clientId } });
+    void navigate({
+      to: "/clients/$clientId",
+      params: { clientId: result.clientId },
+      search: result.section ? { section: result.section } : {},
+    });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -103,11 +180,13 @@ export function GlobalSearch({
       setOpen(true);
       if (results.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((index) => (index + step + results.length) % results.length);
+      setActiveIndex(
+        (index) => (Math.min(index, results.length - 1) + step + results.length) % results.length,
+      );
     } else if (event.key === "Enter") {
       if (showList && activeResult) {
         event.preventDefault();
-        openClient(activeResult.row.client_id);
+        openResult(activeResult);
       }
     } else if (event.key === "Escape") {
       if (showList) {
@@ -120,7 +199,21 @@ export function GlobalSearch({
     }
   }
 
-  const optionId = (index: number) => `${listId}-option-${index}`;
+  let status: string | null = null;
+  if (results.length === 0) {
+    if (pendingKeys.length > 0) status = "Searching...";
+    else if (errorKeys.length === groups.length)
+      status = "Couldn't load search results. Try again in a moment.";
+    else status = `No results for "${term.trim()}".`;
+  }
+  const loadingNote =
+    results.length > 0 && pendingKeys.length > 0 ? `Loading ${joinNouns(pendingKeys)}...` : null;
+  const errorNote =
+    errorKeys.length > 0 && errorKeys.length < groups.length
+      ? `Couldn't load ${joinNouns(errorKeys)}.`
+      : null;
+
+  let optionIndex = -1;
 
   return (
     <div className={cn("relative min-w-0", className)}>
@@ -134,12 +227,10 @@ export function GlobalSearch({
           aria-autocomplete="list"
           aria-expanded={showList}
           aria-controls={listId}
-          aria-activedescendant={
-            showList && activeResult ? optionId(results.indexOf(activeResult)) : undefined
-          }
+          aria-activedescendant={showList && activeResult ? optionId(currentIndex) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search clients"
+          placeholder="Search clients, assets, ad tests, reports"
           value={term}
           onChange={(event) => {
             setTerm(event.target.value);
@@ -153,7 +244,7 @@ export function GlobalSearch({
           }}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground md:text-[13px]"
+          className="h-full min-w-0 flex-1 truncate bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground md:text-[13px]"
         />
         {term && (
           <button
@@ -177,74 +268,104 @@ export function GlobalSearch({
           // Keep focus in the field while clicking a result.
           onMouseDown={(event) => event.preventDefault()}
         >
-          <p className="px-2.5 pt-1 pb-1.5 text-xs font-semibold text-muted-foreground">Clients</p>
-          <ul
+          <div
             id={listId}
             role="listbox"
-            aria-label="Clients"
-            className="max-h-[min(360px,60vh)] overflow-y-auto"
+            aria-label="Search results"
+            className="max-h-[min(420px,65vh)] overflow-y-auto"
           >
-            {results.map(({ row }, index) => {
-              const active = activeResult?.row.client_id === row.client_id;
-              const details = [
-                row.business ? row.name : null,
-                row.client_partner ? cpDisplayName(row.client_partner) : null,
-                row.niche_name,
-              ].filter(Boolean);
+            {groups.map((group) => {
+              if (group.results.length === 0) return null;
+              const headerId = `${listId}-${group.key}`;
+              const Icon = GROUP_ICON[group.key];
               return (
-                <li
-                  key={row.client_id}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={active}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => openClient(row.client_id)}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5",
-                    active && "bg-primary-fill text-primary-fill-foreground",
-                  )}
+                <div
+                  key={group.key}
+                  role="group"
+                  aria-labelledby={headerId}
+                  className="pb-1 not-first:border-t not-first:border-separator not-first:pt-1"
                 >
-                  <InitialsAvatar
-                    name={row.business || row.name}
-                    className="size-7 rounded-[7px] text-[11px]"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">
-                      {row.business || row.name}
-                    </span>
-                    {details.length > 0 && (
-                      <span
+                  <div
+                    id={headerId}
+                    className="px-2.5 pt-1 pb-1 text-xs font-semibold text-muted-foreground"
+                  >
+                    {group.label}
+                  </div>
+                  {group.results.map((result) => {
+                    optionIndex += 1;
+                    const index = optionIndex;
+                    const active = index === currentIndex;
+                    return (
+                      <div
+                        key={result.id}
+                        id={optionId(index)}
+                        role="option"
+                        aria-selected={active}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => openResult(result)}
                         className={cn(
-                          "block truncate text-xs",
-                          active ? "text-primary-fill-foreground/80" : "text-muted-foreground",
+                          "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5",
+                          active && "bg-primary-fill text-primary-fill-foreground",
                         )}
                       >
-                        {details.join(" · ")}
-                      </span>
-                    )}
-                  </span>
-                  {row.is_inactive && (
-                    <span
-                      className={cn(
-                        "shrink-0 text-xs",
-                        active ? "text-primary-fill-foreground/80" : "text-muted-foreground",
-                      )}
-                    >
-                      {row.status_name}
-                    </span>
-                  )}
-                </li>
+                        {Icon ? (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "grid size-7 shrink-0 place-items-center rounded-[7px]",
+                              active
+                                ? "bg-primary-fill-foreground/20"
+                                : "bg-fill text-muted-foreground",
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                          </span>
+                        ) : (
+                          <InitialsAvatar
+                            name={result.avatarName}
+                            className="size-7 rounded-[7px] text-[11px]"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium">
+                            {result.title}
+                          </span>
+                          {result.detail && (
+                            <span
+                              className={cn(
+                                "block truncate text-xs",
+                                active
+                                  ? "text-primary-fill-foreground/80"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              {result.detail}
+                            </span>
+                          )}
+                        </span>
+                        {result.badge && (
+                          <span
+                            className={cn(
+                              "shrink-0 text-xs",
+                              active ? "text-primary-fill-foreground/80" : "text-muted-foreground",
+                            )}
+                          >
+                            {result.badge}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               );
             })}
-          </ul>
-          {results.length === 0 && (
-            <p role="status" className="px-2.5 pt-0.5 pb-2 text-[13px] text-muted-foreground">
-              {clientsQuery.isPending
-                ? "Loading clients..."
-                : clientsQuery.isError
-                  ? "Couldn't load clients. Try again in a moment."
-                  : `No clients match "${term.trim()}".`}
-            </p>
+          </div>
+          {(status || loadingNote || errorNote) && (
+            <div role="status" className="px-2.5 pt-0.5 pb-1.5 text-[13px] text-muted-foreground">
+              {status && <p>{status}</p>}
+              {loadingNote && <p className="text-xs">{loadingNote}</p>}
+              {errorNote && <p className="text-xs">{errorNote}</p>}
+            </div>
           )}
         </div>
       )}

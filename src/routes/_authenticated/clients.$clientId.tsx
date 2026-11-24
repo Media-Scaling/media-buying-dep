@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Ellipsis, Trash2, UserX } from "lucide-react";
 import { useState } from "react";
@@ -80,9 +80,23 @@ function ClientDetailPage() {
   const { data: profile } = useCurrentProfile();
   const canWrite = useCanWrite();
   const { data: clientStatuses } = useClientStatuses();
-  const [activeSection, setActiveSection] = useState<ClientSection>(
-    search.section ?? (search.addReport ? "performance" : "summary"),
-  );
+  // Tab clicks stay local (no navigation, so no route guard round trip), but a
+  // new navigation to this page (e.g. from the global search) applies its
+  // ?section= even when the page is already mounted.
+  const requestedSection: ClientSection =
+    search.section ?? (search.addReport ? "performance" : "summary");
+  const locationKey = useLocation({
+    select: (location) => location.state.__TSR_key ?? location.href,
+  });
+  const [tab, setTab] = useState({ locationKey, section: requestedSection });
+  let activeSection = tab.section;
+  if (tab.locationKey !== locationKey) {
+    setTab({ locationKey, section: requestedSection });
+    activeSection = requestedSection;
+  }
+  function setActiveSection(section: ClientSection) {
+    setTab({ locationKey, section });
+  }
 
   const clientQuery = useClient(clientId);
   // Same cache entry as useClient: the client's canonical indicators.

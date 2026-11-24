@@ -30,7 +30,8 @@
     "test:period-search": "node --experimental-strip-types src/features/media-buying/period-search.test.ts",
     "lint": "eslint .",
     "lint:files": "eslint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:global-search": "node --experimental-strip-types src/components/app/global-search-model.test.ts"
   },
   "overrides": {
     "rolldown": "1.2.1"
