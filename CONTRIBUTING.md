@@ -15,30 +15,34 @@ This is the internal platform of the Media Scaling Media Buying department. Foll
 Format:
 
 ```
-<type>(<scope>): <summary in imperative, lower case, no period>
+<version> <type>(<scope>): <summary in imperative, lower case, no period>
 
 <optional body: what changed and why>
 
+Version: <version>
 <optional footer: BREAKING CHANGE: ..., Refs: ...>
 ```
+
+The version leads the title so Vercel, which names each deploy after its last commit's title, shows which version is live. See [Versions](#versions).
 
 **Types:** `feat`, `fix`, `refactor`, `perf`, `style` (formatting only), `docs`, `test`, `chore`, `db` (schema/migrations).
 
 **Scopes** (use the area you touched): `overview`, `pipeline`, `clients`, `assets`, `ad-tests`, `reports`, `settings`, `auth`, `team`, `import`, `data` (views, rules, query keys), `ui` (design system), `db`.
 
 Examples:
-- `feat(auth): add Google sign-in for mediascaling.com accounts`
-- `fix(assets): keep the grid in sync after an inline status change`
-- `db(data): add client_overview as the single source for client rules`
-- `docs: explain the commit convention`
+- `v1.0.010 feat(auth): add Google sign-in for mediascaling.com accounts`
+- `v1.0.011 fix(assets): keep the grid in sync after an inline status change`
+- `v1.0.012 db(data): add client_overview as the single source for client rules`
+- `v1.0.013 docs: explain the commit convention`
 
-Keep one logical change per commit. Summary line up to 72 characters.
+Keep one logical change per commit. Title line up to 72 characters, version included.
 
 ## Versions
 Every commit on `main` gets a version in the format `vMAJOR.MINOR.PATCH`, with a three-digit patch: `v1.0.000`, `v1.0.001`, …
 - Each commit adds 1 to the patch (`v1.0.007` → `v1.0.008`).
 - Minor and major change only when Jesiel decides (e.g. a big release); the patch then restarts at `000`.
-- The version goes in the commit footer as `Version: v1.0.008` and as an annotated git tag on that commit (`git tag -a v1.0.008 -m "<commit summary>"`), pushed with `git push --follow-tags`.
+- The version goes at the start of the commit title (`v1.0.008 fix(clients): ...`), in the footer as `Version: v1.0.008`, and as an annotated git tag on that commit (`git tag -a v1.0.008 -m "<commit title>"`), pushed with `git push --follow-tags`.
+- Commits up to `v1.0.005` carry the version only in the footer and tag; the title prefix starts at `v1.0.006`.
 - To find the next version: `git describe --tags --abbrev=0`.
 - `v1.0.000` marks the state of `main` before this rule (commit `e1010fc`).
 

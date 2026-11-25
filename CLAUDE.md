@@ -8,7 +8,7 @@ Internal platform of the Media Scaling Media Buying department: ad clients, asse
 - Login: Google, @mediascaling.com accounts only; first-time users are `viewer` (read-only).
 - UI in English (leadership is American). No italics in text.
 - **All system documentation must be in English** (this file, `docs/`, README, code comments, commit messages). Anything still in Portuguese gets translated the next time that file is touched, not in a separate pass.
-- **Every commit gets a version** (`v1.0.000`, `v1.0.001`, …): footer `Version: vX.Y.ZZZ` plus an annotated git tag. Rules in `CONTRIBUTING.md`.
+- **Every commit gets a version** (`v1.0.000`, `v1.0.001`, …) at the start of its title (`v1.0.006 docs: ...`), in the footer `Version: vX.Y.ZZZ` and as an annotated git tag. Rules in `CONTRIBUTING.md`.
 - Work **one phase at a time**. Commit, push, deploy and destructive database changes only with Jesiel's OK.
 
 ## Feature and fix backlog
