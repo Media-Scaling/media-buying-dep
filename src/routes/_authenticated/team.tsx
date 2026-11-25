@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { managementKeys } from "@/features/management/query-keys";
 import {
   useCurrentProfile,
   useOperationalGroupMemberships,
@@ -11,11 +10,9 @@ import {
   useTeamAccessStatuses,
 } from "@/features/management/queries";
 import { canAccess } from "@/features/management/access-control";
-import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { useAmOperationOverview, useClientsData } from "@/features/portfolio/queries";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import {
-  deactivateAccountManager,
   cancelTeamInvitation,
   inviteAccountManager,
   reactivateAccountManager,
@@ -30,6 +27,13 @@ import { SummaryCard } from "@/components/app/summary-card";
 import { AccountManager, amDisplayName, formatDate, type UserRole } from "@/lib/am";
 import type { TeamAccessStatus } from "@/lib/team-access";
 import { PageHeader } from "@/components/app/page-band";
+import { UserAvatar } from "@/components/app/user-avatar";
+import { OffboardForm } from "@/features/management/components/offboard-form";
+import {
+  portfolioRecipients,
+  type PortfolioClient,
+} from "@/features/management/portfolio-recipients";
+import { TransferClientsDialog } from "@/features/management/components/transfer-clients-dialog";
 
 export const Route = createFileRoute("/_authenticated/team")({
   head: () => ({
@@ -63,15 +67,15 @@ function TeamPage() {
   const queryClient = useQueryClient();
   const [showInvite, setShowInvite] = useState(false);
   const [leaving, setLeaving] = useState<AccountManager | null>(null);
+  const [transferring, setTransferring] = useState<AccountManager | null>(null);
   const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
   const [inviteActionId, setInviteActionId] = useState<string | null>(null);
 
   const members = team ?? [];
   const active = members.filter((m) => m.is_active);
-  const portfolioRecipients = active.filter(
-    (member) => member.role !== "tech" && member.role !== "viewer",
-  );
   const canManageRoles = canAccess(currentProfile?.role, "roles.manage");
+  // transferClients is limited to administrators and managers on the server.
+  const canTransfer = currentProfile?.role === "admin" || currentProfile?.role === "manager";
   const accessByProfile = useMemo(
     () => new Map((accessStatuses ?? []).map((status) => [status.profileId, status])),
     [accessStatuses],
@@ -87,13 +91,13 @@ function TeamPage() {
     for (const r of amRows ?? []) if (r.am_id) map.set(r.am_id, r.clients);
     return map;
   }, [amRows]);
-  const clientNamesByAm = useMemo(() => {
-    const map = new Map<string, string[]>();
+  const clientsByOwner = useMemo(() => {
+    const map = new Map<string, PortfolioClient[]>();
     for (const { client } of clientsData ?? []) {
       if (!client.assigned_am_id) continue;
-      const names = map.get(client.assigned_am_id) ?? [];
-      names.push(client.name);
-      map.set(client.assigned_am_id, names);
+      const owned = map.get(client.assigned_am_id) ?? [];
+      owned.push({ id: client.id, name: client.name });
+      map.set(client.assigned_am_id, owned);
     }
     return map;
   }, [clientsData]);
@@ -109,6 +113,11 @@ function TeamPage() {
 
   async function refresh() {
     await invalidateAfterWrite(queryClient, "team");
+  }
+
+  async function refreshAfterTransfer() {
+    // Ownership lives on clients, so every client screen refreshes too.
+    await invalidateAfterWrite(queryClient, "team", "clients");
   }
 
   async function changeRole(member: AccountManager, role: UserRole) {
@@ -196,16 +205,32 @@ function TeamPage() {
         <OffboardForm
           key={leaving.id}
           member={leaving}
-          colleagues={portfolioRecipients.filter((m) => m.id !== leaving.id)}
+          colleagues={portfolioRecipients(members, leaving.id)}
           clientCount={clientsByAm.get(leaving.id) ?? 0}
-          clientNames={clientNamesByAm.get(leaving.id) ?? []}
+          clients={clientsByOwner.get(leaving.id) ?? []}
           groupNames={groupNamesByProfile.get(leaving.id) ?? []}
           groupImpactUnavailable={groupMembershipsError}
           onDone={async () => {
             setLeaving(null);
-            await refresh();
+            await refreshAfterTransfer();
           }}
           onCancel={() => setLeaving(null)}
+        />
+      )}
+
+      {transferring && (
+        <TransferClientsDialog
+          key={transferring.id}
+          member={transferring}
+          clients={clientsByOwner.get(transferring.id) ?? []}
+          recipients={portfolioRecipients(members, transferring.id)}
+          onOpenChange={(open) => {
+            if (!open) setTransferring(null);
+          }}
+          onDone={async () => {
+            setTransferring(null);
+            await refreshAfterTransfer();
+          }}
         />
       )}
 
@@ -262,18 +287,33 @@ function TeamPage() {
               return (
                 <tr key={m.id} className="border-b border-border last:border-0 hover:bg-muted/40">
                   <td className="px-3 py-2">
-                    <span
-                      className={m.is_active ? "font-medium" : "font-medium text-muted-foreground"}
-                    >
-                      {amDisplayName(m)}
-                    </span>
-                    {!m.is_active && (
-                      <span className="ml-2">
-                        <Chip>
-                          deactivated {m.deactivated_at ? formatDate(m.deactivated_at) : ""}
-                        </Chip>
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar
+                        name={amDisplayName(m)}
+                        src={m.avatar_url}
+                        className={m.is_active ? "size-7" : "size-7 opacity-60"}
+                        fallbackClassName="text-[10px]"
+                      />
+                      <div className="min-w-0">
+                        <span
+                          className={
+                            m.is_active ? "font-medium" : "font-medium text-muted-foreground"
+                          }
+                        >
+                          {amDisplayName(m)}
+                        </span>
+                        {!m.is_active && (
+                          <span className="ml-2">
+                            <Chip>
+                              deactivated {m.deactivated_at ? formatDate(m.deactivated_at) : ""}
+                            </Chip>
+                          </span>
+                        )}
+                        {m.job_title && (
+                          <span className="block text-xs text-muted-foreground">{m.job_title}</span>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{m.email ?? "—"}</td>
                   <td className="px-3 py-2">
@@ -288,7 +328,19 @@ function TeamPage() {
                   <td className="px-3 py-2 text-xs text-muted-foreground">
                     {formatDate(m.created_at)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs">
+                  <td className="px-3 py-2 text-right text-xs whitespace-nowrap">
+                    {canTransfer && m.is_active && !pending && memberClientCount > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          className="text-muted-foreground hover:text-foreground hover:underline"
+                          onClick={() => setTransferring(m)}
+                        >
+                          Transfer clients
+                        </button>
+                        <span className="mx-1 text-border">·</span>
+                      </>
+                    )}
                     {m.id === currentProfile?.id ? (
                       <span className="text-muted-foreground">Current account</span>
                     ) : pending ? (
@@ -472,145 +524,6 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
       <Button type="submit" size="sm" disabled={saving}>
         {saving ? "Sending..." : "Send invite"}
       </Button>
-    </form>
-  );
-}
-
-function OffboardForm({
-  member,
-  colleagues,
-  clientCount,
-  clientNames,
-  groupNames,
-  groupImpactUnavailable,
-  onDone,
-  onCancel,
-}: {
-  member: AccountManager;
-  colleagues: AccountManager[];
-  clientCount: number;
-  clientNames: string[];
-  groupNames: string[];
-  groupImpactUnavailable: boolean;
-  onDone: () => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [reassignTo, setReassignTo] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (clientCount > 0 && !reassignTo) {
-      toast.error("Choose who will receive this portfolio");
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await deactivateAccountManager({
-        data: { profileId: member.id, reassignToId: reassignTo || null },
-      });
-      toast.success(`${amDisplayName(member)} offboarded`, {
-        description: res.moved ? `${res.moved} client(s) handed over` : "No clients to hand over",
-      });
-      await onDone();
-    } catch (err) {
-      toast.error("Couldn't offboard", { description: (err as Error).message });
-    }
-    setSaving(false);
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      className="space-y-3 rounded-lg border border-destructive/40 bg-card p-4"
-    >
-      <div>
-        <h2 className="text-sm font-semibold">Offboard {amDisplayName(member)}</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Review the impact before confirming. Nothing is deleted and historical authorship remains
-          intact.
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Access</p>
-          <p className="mt-1 text-sm font-medium">Blocked immediately</p>
-        </div>
-        <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Portfolio</p>
-          <p className="mt-1 text-sm font-medium">
-            {clientCount} client{clientCount === 1 ? "" : "s"} transferred
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Groups</p>
-          <p className="mt-1 text-sm font-medium">
-            {groupImpactUnavailable
-              ? "Memberships will be removed"
-              : `${groupNames.length} membership${groupNames.length === 1 ? "" : "s"} removed`}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Future restore</p>
-          <p className="mt-1 text-sm font-medium">Returns as Client Partner</p>
-        </div>
-      </div>
-      {groupImpactUnavailable && (
-        <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
-          Group details could not be loaded. Offboarding will still remove every operational group
-          membership safely.
-        </p>
-      )}
-      {(clientNames.length > 0 || groupNames.length > 0) && (
-        <div className="grid gap-3 text-xs sm:grid-cols-2">
-          {clientNames.length > 0 && (
-            <div className="rounded-lg bg-muted/50 p-3">
-              <p className="font-semibold text-foreground">Affected clients</p>
-              <p className="mt-1 text-muted-foreground">
-                {clientNames.slice(0, 6).join(", ")}
-                {clientNames.length > 6 ? ` and ${clientNames.length - 6} more` : ""}
-              </p>
-            </div>
-          )}
-          {groupNames.length > 0 && (
-            <div className="rounded-lg bg-muted/50 p-3">
-              <p className="font-semibold text-foreground">Operational groups</p>
-              <p className="mt-1 text-muted-foreground">{groupNames.join(", ")}</p>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label>Hand the portfolio to{clientCount > 0 ? " *" : ""}</Label>
-          <select
-            value={reassignTo}
-            onChange={(e) => setReassignTo(e.target.value)}
-            className="h-9 w-56 rounded-md border border-input bg-background px-2 text-sm"
-            required={clientCount > 0}
-          >
-            <option value="">
-              {clientCount > 0 ? "Select a new owner" : "No portfolio transfer"}
-            </option>
-            {colleagues.map((c) => (
-              <option key={c.id} value={c.id}>
-                {amDisplayName(c)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button
-          type="submit"
-          size="sm"
-          variant="destructive"
-          disabled={saving || (clientCount > 0 && !reassignTo)}
-        >
-          {saving ? "Offboarding..." : "Confirm offboarding"}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
     </form>
   );
 }
