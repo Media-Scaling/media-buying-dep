@@ -40,6 +40,33 @@ async function assertAdmin(context: Ctx) {
     throw new Error("Only active administrators can change roles.");
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_CLIENT_ASSIGNMENTS = 1000;
+
+export type ClientAssignment = { clientId: string; toProfileId: string };
+
+/**
+ * Shape check only. Who may own a client (active, not Tech or Viewer), duplicates and
+ * existence are enforced by the database in private.apply_client_assignments.
+ */
+function parseClientAssignments(value: unknown): ClientAssignment[] {
+  if (!Array.isArray(value)) throw new Error("Client assignments must be a list.");
+  if (value.length > MAX_CLIENT_ASSIGNMENTS)
+    throw new Error(`Move at most ${MAX_CLIENT_ASSIGNMENTS} clients at a time.`);
+  return value.map((item: unknown) => {
+    const entry = (item ?? {}) as Partial<ClientAssignment>;
+    const clientId = typeof entry.clientId === "string" ? entry.clientId.trim() : "";
+    const toProfileId = typeof entry.toProfileId === "string" ? entry.toProfileId.trim() : "";
+    if (!UUID_PATTERN.test(clientId)) throw new Error("Each assignment needs a valid client.");
+    if (!UUID_PATTERN.test(toProfileId)) throw new Error("Choose a new owner for each client.");
+    return { clientId, toProfileId };
+  });
+}
+
+function toRpcAssignments(assignments: ClientAssignment[]) {
+  return assignments.map((a) => ({ client_id: a.clientId, to_profile_id: a.toProfileId }));
+}
+
 export const inviteAccountManager = createServerFn({ method: "POST" })
   .middleware([requireActiveSupabaseAuth])
   .validator((data: { email: string; fullName: string }) => {
@@ -216,12 +243,29 @@ export const setTeamMemberRole = createServerFn({ method: "POST" })
 
 export const deactivateAccountManager = createServerFn({ method: "POST" })
   .middleware([requireActiveSupabaseAuth])
-  .validator((data: { profileId: string; reassignToId: string | null }) => {
-    if (!data.profileId) throw new Error("Pick who is leaving.");
-    if (data.profileId === data.reassignToId)
-      throw new Error("The portfolio must be assigned to someone else.");
-    return { profileId: data.profileId, reassignToId: data.reassignToId || null };
-  })
+  .validator(
+    (data: {
+      profileId: string;
+      reassignToId: string | null;
+      /** Optional split of the portfolio; clients not listed go to reassignToId. */
+      assignments?: ClientAssignment[];
+    }) => {
+      if (!data.profileId) throw new Error("Pick who is leaving.");
+      if (data.profileId === data.reassignToId)
+        throw new Error("The portfolio must be assigned to someone else.");
+      const assignments =
+        data.assignments === undefined || data.assignments === null
+          ? null
+          : parseClientAssignments(data.assignments);
+      if (assignments?.some((a) => a.toProfileId === data.profileId))
+        throw new Error("Choose someone other than the person leaving for every client.");
+      return {
+        profileId: data.profileId,
+        reassignToId: data.reassignToId || null,
+        assignments,
+      };
+    },
+  )
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
     await assertManager(ctx);
@@ -247,6 +291,7 @@ export const deactivateAccountManager = createServerFn({ method: "POST" })
     const { data: moved, error: offboardError } = await ctx.supabase.rpc("offboard_team_member", {
       target_user_id: data.profileId,
       ...(data.reassignToId ? { reassign_to_id: data.reassignToId } : {}),
+      ...(data.assignments ? { client_assignments: toRpcAssignments(data.assignments) } : {}),
     });
     if (offboardError) {
       const { error: rollbackError } = await supabaseAdmin.auth.admin.updateUserById(
@@ -260,6 +305,35 @@ export const deactivateAccountManager = createServerFn({ method: "POST" })
       }
       throw new Error(`Offboarding was rolled back: ${offboardError.message}`);
     }
+
+    return { ok: true as const, moved: Number(moved ?? 0) };
+  });
+
+/**
+ * Moves clients to new owners without offboarding anyone. All or nothing; returns how many
+ * clients actually changed owner (rows already owned by the target are skipped).
+ */
+export const transferClients = createServerFn({ method: "POST" })
+  .middleware([requireActiveSupabaseAuth])
+  .validator((data: { assignments: ClientAssignment[] }) => {
+    const assignments = parseClientAssignments(data?.assignments);
+    if (assignments.length === 0) throw new Error("Choose at least one client to transfer.");
+    const seen = new Set<string>();
+    for (const a of assignments) {
+      const key = a.clientId.toLowerCase();
+      if (seen.has(key)) throw new Error("Each client can appear only once.");
+      seen.add(key);
+    }
+    return { assignments };
+  })
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as Ctx;
+    await assertManager(ctx);
+
+    const { data: moved, error } = await ctx.supabase.rpc("transfer_clients", {
+      assignments: toRpcAssignments(data.assignments),
+    });
+    if (error) throw new Error(`Couldn't transfer the clients: ${error.message}`);
 
     return { ok: true as const, moved: Number(moved ?? 0) };
   });

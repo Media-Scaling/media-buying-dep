@@ -126,6 +126,9 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
   `last_update` and `activity_events`. Both run in a transaction that always rolls back.
 - Access: `supabase/tests/viewer_read_only.sql` (section 8) creates throwaway auth users,
   checks the viewer and foreign-domain rules and the auth hook, and always rolls back.
+- Profile and client transfer: `supabase/tests/client_transfer.sql` (section 11) checks own-profile
+  editing, the avatars bucket, `transfer_clients` and split offboarding on throwaway users and
+  clients, and always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -162,7 +165,7 @@ team-invite server function still sets invited people to `account_manager` expli
 | `manager`         | everything                     | everything except role changes                                         |
 | `account_manager` | own clients (`assigned_am_id`) | own clients, their assets, ad tests and reports                        |
 | `tech`            | own clients (none in practice) | same rules as account_manager; cannot own clients                      |
-| `viewer`          | every client, like a manager   | nothing; only its own `full_name` and its own notifications' `read_at` |
+| `viewer`          | every client, like a manager   | nothing; only its own profile (section 11) and its own notifications' `read_at` |
 
 Helpers (all `private`, `SECURITY DEFINER`): `can_read_all()` (active admin, manager or viewer),
 `can_write()` (active and not viewer), `accessible_client_ids()` (read scope),
@@ -320,3 +323,57 @@ its state changed: phase, status and behavior, CP, niche, the `client_overview` 
   `client_overview` flag rules because past states are not in the view.
 - Optional safety net: `public.capture_client_daily_snapshots()` (service role only)
   re-captures every client; it can be scheduled with pg_cron but is not required.
+
+## 11. Own profile and client transfer (migration `0011`)
+
+**Profile fields.** `profiles` gains `job_title`, `phone` and `avatar_url` (all nullable).
+Every signed-in active user, viewers included, can update `full_name`, `job_title`, `phone`
+and `avatar_url` on their own row and nothing else (column grant + policy
+`profiles_update_own`, which does not use `can_write()`). `role`, `is_active` and the other
+columns stay out of reach. `trg_05_normalize_profile_fields` trims the values (empty becomes
+`NULL` for the three new fields; names and titles get single spaces) and rejects bad input
+with a readable message (`23514`); CHECK constraints `profiles_*_format` keep the same rules:
+
+| Column       | Rule                                                                          | Error message                                                                     |
+| ------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `full_name`  | 1 to 120 characters; once set it cannot become blank or `NULL`                | `Name cannot be blank.` / `Name must be 120 characters or fewer.`                 |
+| `job_title`  | 1 to 80 characters                                                            | `Job title must be 80 characters or fewer.`                                       |
+| `phone`      | up to 32 characters; digits, spaces and `+ ( ) - .` only; at least one digit  | `Phone must be 32 characters or fewer.` / `Phone can only contain digits, spaces and + ( ) - .` |
+| `avatar_url` | up to 1024 characters, `https://` only                                        | `Picture URL must be 1024 characters or fewer.` / `Picture URL must start with https://.` |
+
+**Avatars bucket.** Storage bucket `avatars`: public (pictures are served by their public URL),
+2 MB per file, `image/png`, `image/jpeg`, `image/webp`. Path convention:
+`<auth.uid()>/<file name>` (for example `<uid>/avatar.webp`). Policies on `storage.objects`
+(`avatars_*_own`) let an active user select, insert, update and delete only objects whose
+first folder is their own id; nobody can list another person's folder through the API.
+The app stores the public URL in `profiles.avatar_url`.
+
+**Moving clients.** One rule set, `private.apply_client_assignments(assignments, required_owner)`
+(not callable by API roles): `assignments` is a JSON array of
+`{"client_id": uuid, "to_profile_id": uuid}`; every client must exist and appear once; every
+new owner must be active and not `tech` or `viewer` (same rule as `import_clients`); rows whose
+owner does not change are skipped; all or nothing. Each moved client is logged by the existing
+assignment trigger (`client.reassigned` / `client.assigned`, which also notifies the new owner);
+no other event is written for the move.
+
+- `transfer_clients(assignments jsonb) RETURNS integer`: active admins and managers only
+  (`42501`); at least one row (`22023`), at most 1000. Returns how many clients changed owner.
+- `offboard_team_member(target_user_id, reassign_to_id DEFAULT NULL, client_assignments jsonb
+  DEFAULT NULL)` replaces the two-argument version. `client_assignments` splits the portfolio
+  (every listed client must belong to the person leaving and go to someone else);
+  `reassign_to_id` is the owner of every client not listed. Every client must get an owner and
+  the person must own zero clients afterwards. Since `0011` a viewer can no longer receive a
+  portfolio. Self, admin and last-admin rules, group membership removal and the
+  `user.offboarded` event are unchanged; the event payload adds `assignments`:
+  `[{to_profile_id, clients, client_ids}]` (client ids are dropped, counts kept, if the payload
+  would exceed the event size limit).
+
+Errors the app should expect (all `RAISE` messages, shown as-is):
+
+| Code    | Message                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------- |
+| `42501` | `Only active managers can transfer clients.` / `Only active managers can offboard team members.` |
+| `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.` |
+| `P0002` | `Assignment N: client not found.`                                                        |
+| `23514` | `Choose an active Client Partner for client "X".` / `Tech and Viewer users cannot own clients (client "X").` |
+| `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Client Partner to receive this portfolio.` / `Choose an active Client Partner for the portfolio.` / `Tech and Viewer users cannot own a client portfolio.` / `This person still owns clients. Choose a new owner for every client before deactivating.` |

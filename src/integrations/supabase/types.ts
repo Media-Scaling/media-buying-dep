@@ -842,6 +842,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_url: string | null
           created_at: string
           deactivated_at: string | null
           email: string | null
@@ -849,9 +850,12 @@ export type Database = {
           id: string
           is_active: boolean
           is_manager: boolean | null
+          job_title: string | null
+          phone: string | null
           role: Database["public"]["Enums"]["user_role"]
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           deactivated_at?: string | null
           email?: string | null
@@ -859,9 +863,12 @@ export type Database = {
           id: string
           is_active?: boolean
           is_manager?: boolean | null
+          job_title?: string | null
+          phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           deactivated_at?: string | null
           email?: string | null
@@ -869,6 +876,8 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_manager?: boolean | null
+          job_title?: string | null
+          phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
         }
         Relationships: []
@@ -1177,7 +1186,11 @@ export type Database = {
         }[]
       }
       offboard_team_member: {
-        Args: { reassign_to_id?: string; target_user_id: string }
+        Args: {
+          client_assignments?: Json
+          reassign_to_id?: string
+          target_user_id: string
+        }
         Returns: number
       }
       performance_by_client: {
@@ -1379,6 +1392,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      transfer_clients: { Args: { assignments: Json }; Returns: number }
     }
     Enums: {
       ad_format: "Video" | "Image" | "Carousel"
