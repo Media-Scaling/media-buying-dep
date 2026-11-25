@@ -312,6 +312,9 @@ function ClientsPage() {
 
   function selectClient(clientId: string | null) {
     void navigate({
+      // Opening or closing the inspector only changes the search params; keep the
+      // list where it is instead of the router's default jump to the top.
+      resetScroll: false,
       search: (previous) => {
         const next = { ...previous };
         if (clientId) next.client = clientId;
