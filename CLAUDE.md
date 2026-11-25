@@ -1,42 +1,52 @@
 # Media Buying Hub
 
-Plataforma interna do setor Media Buying da Media Scaling: clientes de ads, peças, pipeline, resultados e relatórios. Dono: Jesiel Marins.
+Internal platform of the Media Scaling Media Buying department: ad clients, assets, pipeline, results and reports. Owner: Jesiel Marins.
 
-- Stack, branches, commits e checagens antes do push: `CONTRIBUTING.md`.
-- Modelo de dados e regras de negócio (views, estágios, "needs attention"): `docs/DATA_MODEL.md`. Regra de negócio fica no banco, não na tela.
-- Produção: https://media-buying-dep-media-scaling.vercel.app (Vercel, deploy a cada push na `main`). Supabase `xbixyeviiivzfbtbswsk`.
-- Login: Google, só contas @mediascaling.com; quem entra pela primeira vez é `viewer` (só leitura).
-- Interface em inglês (a liderança é americana). Sem itálico em textos.
-- Trabalhar **uma fase por vez**. Commit, push, deploy e mudança destrutiva no banco só com o OK do Jesiel.
+- Stack, branches, commits, versions and pre-push checks: `CONTRIBUTING.md`.
+- Data model and business rules (views, stages, "needs attention"): `docs/DATA_MODEL.md`. Business rules live in the database, not in the UI.
+- Production: https://media-buying-dep-media-scaling.vercel.app (Vercel, deploys on every push to `main`). Supabase `xbixyeviiivzfbtbswsk`.
+- Login: Google, @mediascaling.com accounts only; first-time users are `viewer` (read-only).
+- UI in English (leadership is American). No italics in text.
+- **All system documentation must be in English** (this file, `docs/`, README, code comments, commit messages). Anything still in Portuguese gets translated the next time that file is touched, not in a separate pass.
+- **Every commit gets a version** (`v1.0.000`, `v1.0.001`, …): footer `Version: vX.Y.ZZZ` plus an annotated git tag. Rules in `CONTRIBUTING.md`.
+- Work **one phase at a time**. Commit, push, deploy and destructive database changes only with Jesiel's OK.
 
-## Backlog de features e correções
+## Feature and fix backlog
 
-Fonte única do que falta fazer no Hub. Todo agente que trabalhar aqui lê esta seção antes de começar e a atualiza ao terminar: muda o status, põe a data e o commit. Item novo entra com o próximo número da sua lista (F para feature, C para correção), sem renumerar os outros.
+Single source of what is left to do in the Hub. Every agent working here reads this section before starting and updates it when done: change the status and add the date and version. A new item takes the next number in its list (F for feature, C for fix), without renumbering the others.
 
-Status: `Ideia` (registrado, sem definição) · `A definir` (precisa de decisão do Jesiel antes de codar) · `Planejado` (definido, pronto para pegar) · `Em andamento` · `Feito` (data + commit).
+Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision before coding) · `Planned` (defined, ready to pick up) · `In progress` · `Done` (date + version).
 
-### Correções
+### Phase plan (agreed 2026-11-25)
+1. C2, F8, F9: done.
+2. Option menus: C4, C5, C3, then C6.
+3. Structure and access: F4, F5.
+4. Design review: C1.
+5. Live data: F1 (blocked by the new Meta BM), F3 (can start on existing data), F2.
+6. CP content and processes: F10, F6, F7.
 
-| # | Item | Status | Notas |
+### Fixes
+
+| # | Item | Status | Notes |
 |---|---|---|---|
-| C1 | Revisão de design e de todas as telas (fase 4) | Planejado | Referência visual em `C:\Projetos\Media Scaling\contexto\design-media-buying-hub.md`. Pode absorver C2. |
-| C2 | Clicar no nome do cliente na lista Clients joga a tela para cima | Planejado | Bug de scroll ao abrir o cliente. |
-| C3 | Next step vira opção fixa por etapa; o campo Missing from client deixa de existir | A definir | O Jesiel define as opções de cada etapa. Colunas atuais: `clients.next_step` e `clients.missing_from_client`. A remoção precisa de migration e de revisar a view `client_overview`. |
-| C4 | Close Model com menu de opções (como Niche) | A definir | Definir os tipos de fechamento. |
-| C5 | CRM com menu de opções (como Niche) | A definir | Definir a lista de CRMs. |
-| C6 | Estágios das peças com menu de opções (como Niche), e esses estágios definem as fases do processo | A definir | Pode levar a uma revisão completa do processo (7 etapas, regras da `client_overview`). Fazer depois de C3. |
+| C1 | Design review of every screen (phase 4) | Planned | Visual reference in `C:\Projetos\Media Scaling\contexto\design-media-buying-hub.md`. |
+| C2 | Clicking a client name in the Clients list scrolls the page to the top | Done 2026-11-25 (v1.0.001) | Opening/closing the inspector no longer resets scroll. |
+| C3 | Next step becomes a fixed option per stage; the Missing from client field goes away | To define | Jesiel defines each stage's options. Current columns: `clients.next_step` and `clients.missing_from_client`. Removal needs a migration and a review of the `client_overview` view. |
+| C4 | Close Model as an option menu (like Niche) | To define | Define the close types. |
+| C5 | CRM as an option menu (like Niche) | To define | Define the CRM list. |
+| C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | To define | May lead to a full process review (7 stages, `client_overview` rules). Do after C3. |
 
 ### Features
 
-| # | Item | Status | Notas |
+| # | Item | Status | Notes |
 |---|---|---|---|
-| F1 | Conexão automática com o Meta (dados de campanhas ao vivo) | Ideia | Depende do BM novo do Meta e de as contas dos clientes estarem nele. Base para F2 e F3. |
-| F2 | CPs consultam os dados do funil (GHL + Meta) em tempo real | Ideia | O Jesiel prometeu à liderança abrir o Hub à empresa toda, principalmente aos CPs. Depende de F1 e de uma integração com o GHL. |
-| F3 | Forecasting de resultados + cálculo de premissas | Ideia | Previsão do funil a partir da verba e das taxas (CPL, comparecimento, fechamento). |
-| F4 | Hierarquia de usuários | A definir | Papéis atuais: admin, manager, account_manager, tech, viewer. Definir quem vê e edita o quê. |
-| F5 | Reorganizar a barra lateral (seções da plataforma) | A definir | Menus aprovados em 23/11: Overview, Pipeline, My queue, Clients, Assets, Ad ideas, Reports, Settings. |
-| F6 | Seção com o fluxo do setor (estilo mindmap) para os CPs entenderem como funciona a mídia paga | Ideia | |
-| F7 | Página Academy para os CPs estudarem e tirarem dúvidas de Paid Ads | Ideia | Pode conter F6. |
-| F8 | Usuário altera os dados do próprio perfil | Planejado | |
-| F9 | Desativar usuário e transferir os clientes dele | Planejado | Desativar e reativar já existem na tela Team, mas precisam da `SUPABASE_SERVICE_ROLE_KEY` na Vercel. Falta transferir os clientes. |
-| F10 | Desenhar o processo de offboarding de clientes | A definir | O Logan pediu (24/11) junto com a publicação dos funis em subcontas do GHL da MS. Primeiro processo, depois tela. |
+| F1 | Automatic Meta connection (live campaign data) | Idea | Depends on the new Meta BM and on client accounts being in it. Base for F2 and F3. |
+| F2 | CPs see funnel data (GHL + Meta) in real time | Idea | Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Depends on F1, a GHL integration and F4. |
+| F3 | Results forecasting + assumptions calculator | Idea | Funnel forecast from budget and rates (CPL, show-up, close). |
+| F4 | User hierarchy | To define | Current roles: admin, manager, account_manager, tech, viewer. Define who sees and edits what. |
+| F5 | Reorganize the sidebar (platform sections) | To define | Menus approved 2026-11-23: Overview, Pipeline, My queue, Clients, Assets, Ad ideas, Reports, Settings. |
+| F6 | Section with the department flow (mindmap style) so CPs understand how paid media works | Idea | |
+| F7 | Academy page for CPs to study and ask Paid Ads questions | Idea | May contain F6. |
+| F8 | Users edit their own profile | Done 2026-11-25 (v1.0.002, v1.0.003) | Account page: picture (`avatars` bucket), name, job title, phone. Migration 0011. |
+| F9 | Deactivate a user and transfer their clients | Done 2026-11-25 (v1.0.002, v1.0.004) | Team: "Transfer clients" without deactivating, per-client split on offboarding; viewers/tech can no longer receive a portfolio. Migration 0011. |
+| F10 | Design the client offboarding process | To define | Logan asked (2026-11-24) together with publishing funnels in MS GHL sub-accounts. Process first, then screen. |

@@ -34,6 +34,14 @@ Examples:
 
 Keep one logical change per commit. Summary line up to 72 characters.
 
+## Versions
+Every commit on `main` gets a version in the format `vMAJOR.MINOR.PATCH`, with a three-digit patch: `v1.0.000`, `v1.0.001`, …
+- Each commit adds 1 to the patch (`v1.0.007` → `v1.0.008`).
+- Minor and major change only when Jesiel decides (e.g. a big release); the patch then restarts at `000`.
+- The version goes in the commit footer as `Version: v1.0.008` and as an annotated git tag on that commit (`git tag -a v1.0.008 -m "<commit summary>"`), pushed with `git push --follow-tags`.
+- To find the next version: `git describe --tags --abbrev=0`.
+- `v1.0.000` marks the state of `main` before this rule (commit `e1010fc`).
+
 ## Database changes
 - Every schema change is a forward migration in `drizzle/migrations/NNNN_short_name.sql`, numbered in order. Never edit a migration that is already applied.
 - Apply it to Supabase, then regenerate `src/integrations/supabase/types.ts`.
