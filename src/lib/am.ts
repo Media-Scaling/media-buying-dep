@@ -35,6 +35,10 @@ export type AccountManager = {
   is_active: boolean;
   deactivated_at: string | null;
   created_at: string;
+  /** Self-service profile fields (0011). Optional so partial selects still type-check. */
+  job_title?: string | null;
+  phone?: string | null;
+  avatar_url?: string | null;
 };
 
 /** UI name of each role. account_manager is always shown as "Client Partner". */

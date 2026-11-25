@@ -2,31 +2,47 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordUpdateCard } from "@/components/auth/password-update-card";
+import { PageHeader } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { useCurrentProfile } from "@/features/management/queries";
+import { ProfileCard } from "@/features/management/components/profile-card";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "Account security | Media Buying Hub" },
+      { title: "Account | Media Buying Hub" },
       {
         name: "description",
-        content: "Manage your Media Buying Hub password.",
+        content: "Edit your Media Buying Hub profile and change your password.",
       },
     ],
   }),
-  component: AccountSecurityPage,
+  component: AccountPage,
 });
 
-function AccountSecurityPage() {
+function AccountPage() {
   const [version, setVersion] = useState(0);
+  const profileQuery = useCurrentProfile();
+  const profile = profileQuery.data;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
-          Account security
-        </h1>
-        <p className="text-sm text-muted-foreground">Update the password used to sign in.</p>
-      </div>
+      <PageHeader title="Account" description="Your profile and the password used to sign in." />
+
+      {profile ? (
+        <ProfileCard key={profile.id} profile={profile} />
+      ) : (
+        <div className="w-full max-w-2xl">
+          <QueryFeedback
+            error={profileQuery.isError || (profileQuery.isSuccess && !profile)}
+            loadingLabel="Loading your profile..."
+            errorLabel="We couldn't load your profile."
+            onRetry={() => void profileQuery.refetch()}
+            retrying={profileQuery.isFetching}
+          />
+        </div>
+      )}
+
       <PasswordUpdateCard
         key={version}
         title="Change password"

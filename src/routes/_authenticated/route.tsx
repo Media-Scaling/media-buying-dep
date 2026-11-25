@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
+import { LogOut, UserRound, Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
 import { useRealtimeSync } from "@/features/data-sync";
@@ -17,6 +17,7 @@ import { ROLE_LABEL, amDisplayName } from "@/lib/am";
 import { AppNavigation } from "@/components/app/app-navigation";
 import { canAccess, canWrite } from "@/features/management/access-control";
 import { GlobalSearch } from "@/components/app/global-search";
+import { UserAvatar } from "@/components/app/user-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,7 +84,7 @@ function AuthedLayout() {
   const [navCollapsed, setNavCollapsed] = useState(readCollapsedNavigation);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const profileName = amDisplayName(profile);
-  const profileInitials = initialsOf(profileName === "Unassigned" ? "Account" : profileName);
+  const avatarName = profileName === "Unassigned" ? "Account" : profileName;
   const profileRole = profile?.role ? ROLE_LABEL[profile.role] : "Account";
   const canViewPortfolio = canAccess(profile?.role, "portfolio.view");
   // Same rule as the Overview: writers who can see the portfolio may add clients.
@@ -223,7 +224,8 @@ function AuthedLayout() {
               <AccountMenu
                 name={profileName}
                 role={profileRole}
-                initials={profileInitials}
+                avatarName={avatarName}
+                avatarUrl={profile?.avatar_url ?? null}
                 onSignOut={() => void signOut()}
               />
             </div>
@@ -277,11 +279,6 @@ function AuthedLayout() {
   );
 }
 
-function initialsOf(name: string) {
-  const words = name.split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] ?? "A") + (words[1]?.[0] ?? "")).toUpperCase();
-}
-
 /**
  * Home button: the Media Scaling mark plus the "MEDIA SCALING" lockup
  * (Montserrat 800, the only Montserrat in the UI) over "Media Buying Hub".
@@ -318,16 +315,18 @@ function HomeButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   );
 }
 
-/** Avatar button that opens the account menu: account security and sign out. */
+/** Avatar button that opens the account menu: profile and password, and sign out. */
 function AccountMenu({
   name,
   role,
-  initials,
+  avatarName,
+  avatarUrl,
   onSignOut,
 }: {
   name: string;
   role: string;
-  initials: string;
+  avatarName: string;
+  avatarUrl: string | null;
   onSignOut: () => void;
 }) {
   return (
@@ -337,9 +336,9 @@ function AccountMenu({
           type="button"
           aria-label={`Account: ${name}`}
           title={name}
-          className="ml-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#8e8e93] to-[#636366] text-[11px] font-semibold text-white transition-shadow focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none data-[state=open]:ring-[3px] data-[state=open]:ring-ring dark:to-[#48484a]"
+          className="ml-0.5 grid size-8 shrink-0 place-items-center rounded-full transition-shadow focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none data-[state=open]:ring-[3px] data-[state=open]:ring-ring"
         >
-          {initials}
+          <UserAvatar name={avatarName} src={avatarUrl} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -350,7 +349,7 @@ function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/account">
-            <KeyRound /> Account security
+            <UserRound /> Account
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
