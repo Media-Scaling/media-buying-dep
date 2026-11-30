@@ -12,6 +12,8 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`. |
 | Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
 | Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                            |
+| Close model                                  | `clients.close_model_id` → `close_models`                         | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                 |
+| CRM                                          | `clients.crm_id` → `crms`                                         | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                         |
 | Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                           |
 | Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                 |
 | Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                      |
@@ -129,6 +131,9 @@ The app maps reason keys to labels in `src/features/portfolio/client-overview.ts
 - Profile and client transfer: `supabase/tests/client_transfer.sql` (section 11) checks own-profile
   editing, the avatars bucket, `transfer_clients` and split offboarding on throwaway users and
   clients, and always rolls back.
+- Close model and CRM lists: `supabase/tests/close_model_crm_lists.sql` (section 12) checks the
+  seeds, manager create/rename/import/reorder/archive, viewer read-only, the archived-entry rule,
+  history labels, the `client_overview` names and `import_clients`, and always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -377,3 +382,54 @@ Errors the app should expect (all `RAISE` messages, shown as-is):
 | `P0002` | `Assignment N: client not found.`                                                        |
 | `23514` | `Choose an active Client Partner for client "X".` / `Tech and Viewer users cannot own clients (client "X").` |
 | `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Client Partner to receive this portfolio.` / `Choose an active Client Partner for the portfolio.` / `Tech and Viewer users cannot own a client portfolio.` / `This person still owns clients. Choose a new owner for every client before deactivating.` |
+
+## 12. Close model and CRM lists (migration `0012`)
+
+**Canonical columns.** `clients.close_model_id` → `public.close_models` and `clients.crm_id` →
+`public.crms` (both nullable, indexed, `ON DELETE RESTRICT`). Both tables have the same shape
+and rules as `niches` (section 9): `name` (1 to 120 characters, unique case-insensitively among
+non-archived rows, stored trimmed with single spaces), `sort_order`, `archived_at`,
+`created_at`, `updated_at`. Every active user (viewers too) reads; only admins and managers
+(`private.is_manager()`) insert, rename, reorder and archive. Nothing is deleted. Both tables are
+in the `supabase_realtime` publication.
+
+Seeds (sort order 10, 20, ...):
+
+- `close_models`: Application, Webinar, VSL, Challenge, Workshop, DM / Chat
+- `crms`: GoHighLevel, HubSpot, Salesforce, Close
+
+Backfill: the one client with `crm = 'Hubspot'` got the HubSpot `crm_id` (no `last_update`
+change, no history event). No client had a `close_model`.
+
+**Archived entries.** `trg_01_check_client_lookups` now also fires on `close_model_id` and
+`crm_id`: an archived entry stays on the clients that already have it but cannot be newly
+assigned (`23514`, `Close model "X" is archived and cannot be newly assigned.` /
+`CRM "X" is archived and cannot be newly assigned.`).
+
+**History.** `client.updated` events record `close_model_id` / `crm_id` with `from` / `to`
+(ids) and `from_label` / `to_label` (names), like `niche_id`.
+
+**RPCs (managers only, `42501` otherwise; run as the caller):**
+
+- `import_close_models(names text[])` / `import_crms(names text[])` → `TABLE (id uuid, name
+  text, outcome text)`. Upsert a pasted list by case-insensitive name; outcome `created`,
+  `restored` (an archived match is un-archived) or `existing`. 1 to 500 names (`22023`); blank
+  names ignored, repeats counted once; names over 120 characters rejected (`22001`).
+- `reorder_close_models(ids uuid[])` / `reorder_crms(ids uuid[])` → `void`. Set `sort_order`
+  10, 20, 30... in the given order; ids not listed keep their order.
+
+**Reads.** `client_overview` appends `close_model_id` (uuid), `close_model_name` (text),
+`crm_id` (uuid) and `crm_name` (text). Every existing column keeps its name, type and
+position; `close_model` and `crm` still return the deprecated values. The view was replaced in
+place (`CREATE OR REPLACE`), so `am_operation_overview`, `portfolio_performance_month_to_date`
+and the grants did not change.
+
+**Import.** `import_clients(jsonb)` accepts `close_model_id` and `crm_id` per row (uuid, must
+exist and not be archived; otherwise `23503`, `Row N: close model is not in the list or is
+archived.` / `Row N: CRM is not in the list or is archived.`). The legacy `close_model` (enum
+label) and `crm` (text) keys are still accepted and written to the deprecated columns.
+
+**Deprecated columns.** `clients.close_model` (enum `public.close_model`) and `clients.crm`
+(text) stay untouched and are not synced with the ids. New code reads and writes only
+`close_model_id` / `crm_id`. A later destructive migration drops them (and the enum), only with
+Jesiel's OK.

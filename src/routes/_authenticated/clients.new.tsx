@@ -138,6 +138,8 @@ function NewClientPage() {
           accountManagers={accountManagers ?? []}
           clientPartnerField={lookupFields.clientPartner}
           nicheField={lookupFields.niche}
+          closeModelField={lookupFields.closeModel}
+          crmField={lookupFields.crm}
           canAssignOwner={Boolean(profile?.is_manager)}
           ownerLockedName={amDisplayName(profile)}
           ownerLockedHint="New clients you create are owned by you."

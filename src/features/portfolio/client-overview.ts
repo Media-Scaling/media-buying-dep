@@ -28,8 +28,10 @@ export type ClientOverviewRow = {
   niche_name: string | null;
   onboarding_form: Enums["onboarding_form_status"] | null;
   ticket: number | null;
+  /** Deprecated (0012): use close_model_id / close_model_name. Dropped later. */
   close_model: Enums["close_model"] | null;
   monthly_ad_budget: number | null;
+  /** Deprecated (0012): use crm_id / crm_name. Dropped later. */
   crm: string | null;
   website_platform: string | null;
   ad_account_id: string | null;
@@ -97,6 +99,12 @@ export type ClientOverviewRow = {
   mtd_booking_rate: number | null;
   /** Percent (0009): sales / bookings of the reports that have sales. */
   mtd_close_rate: number | null;
+  close_model_id: string | null;
+  /** Close model name from close_models (0012). */
+  close_model_name: string | null;
+  crm_id: string | null;
+  /** CRM name from crms (0012). */
+  crm_name: string | null;
 };
 
 /**
@@ -107,6 +115,10 @@ export type ClientOverviewRow = {
 export type ClientRecord = Tables<"clients"> & {
   /** CP name from client_partners (display only; edit client_partner_id). */
   client_partner: string | null;
+  /** Close model name from close_models (display only; edit close_model_id). */
+  close_model_name: string | null;
+  /** CRM name from crms (display only; edit crm_id). */
+  crm_name: string | null;
 };
 
 /** Reason keys produced by client_overview.attention_reasons, in urgency order. */
@@ -230,8 +242,12 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     onboarding_form: row.onboarding_form,
     ticket: row.ticket,
     close_model: row.close_model,
+    close_model_id: row.close_model_id ?? null,
+    close_model_name: row.close_model_name ?? null,
     monthly_ad_budget: row.monthly_ad_budget,
     crm: row.crm,
+    crm_id: row.crm_id ?? null,
+    crm_name: row.crm_name ?? null,
     website_platform: row.website_platform,
     ad_account_id: row.ad_account_id,
     phase: row.phase,

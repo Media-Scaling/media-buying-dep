@@ -40,6 +40,10 @@ export function ClientForm({ client }: { client: Client }) {
     clientPartnerId: client.client_partner_id,
     clientPartnerName: client.client_partner,
     nicheId: client.niche_id,
+    closeModelId: client.close_model_id,
+    closeModelName: client.close_model_name,
+    crmId: client.crm_id,
+    crmName: client.crm_name,
   });
   const statusOptions = useMemo(() => {
     const active = activeClientStatuses(clientStatuses);
@@ -107,6 +111,8 @@ export function ClientForm({ client }: { client: Client }) {
           accountManagers={accountManagers ?? []}
           clientPartnerField={lookupFields.clientPartner}
           nicheField={lookupFields.niche}
+          closeModelField={lookupFields.closeModel}
+          crmField={lookupFields.crm}
           canAssignOwner={Boolean(profile?.is_manager)}
           ownerLockedName={amDisplayName(
             (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null,

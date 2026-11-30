@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { lookupSelectOptions, type LookupOption } from "@/features/portfolio/client-fields";
 import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useCloseModels } from "@/features/portfolio/close-models";
+import { useCrms } from "@/features/portfolio/crms";
 import { useNiches } from "@/features/portfolio/niches";
 
 export type LookupFieldState = {
@@ -29,19 +31,30 @@ function fieldState(
 }
 
 /**
- * Options for the Client Partner and Niche pickers of a client form. `current`
- * is the saved client's value, kept selectable (labelled archived) when archived.
+ * Options for the Client Partner, Niche, Close model and CRM pickers of a client
+ * form. `current` is the saved client's value, kept selectable (labelled
+ * archived) when archived.
  */
 export function useClientLookupOptions(current?: {
   clientPartnerId: string | null;
   clientPartnerName: string | null;
   nicheId: string | null;
+  closeModelId: string | null;
+  closeModelName: string | null;
+  crmId: string | null;
+  crmName: string | null;
 }) {
   const partnersQuery = useClientPartners();
   const nichesQuery = useNiches();
+  const closeModelsQuery = useCloseModels();
+  const crmsQuery = useCrms();
   const currentCpId = current?.clientPartnerId ?? null;
   const currentCpName = current?.clientPartnerName ?? null;
   const currentNicheId = current?.nicheId ?? null;
+  const currentCloseModelId = current?.closeModelId ?? null;
+  const currentCloseModelName = current?.closeModelName ?? null;
+  const currentCrmId = current?.crmId ?? null;
+  const currentCrmName = current?.crmName ?? null;
 
   const clientPartnerOptions = useMemo(
     () => lookupSelectOptions(partnersQuery.data, currentCpId, currentCpName),
@@ -51,9 +64,19 @@ export function useClientLookupOptions(current?: {
     () => lookupSelectOptions(nichesQuery.data, currentNicheId),
     [nichesQuery.data, currentNicheId],
   );
+  const closeModelOptions = useMemo(
+    () => lookupSelectOptions(closeModelsQuery.data, currentCloseModelId, currentCloseModelName),
+    [closeModelsQuery.data, currentCloseModelId, currentCloseModelName],
+  );
+  const crmOptions = useMemo(
+    () => lookupSelectOptions(crmsQuery.data, currentCrmId, currentCrmName),
+    [crmsQuery.data, currentCrmId, currentCrmName],
+  );
 
   return {
     clientPartner: fieldState(partnersQuery, clientPartnerOptions, "Client Partner"),
     niche: fieldState(nichesQuery, nicheOptions, "niche"),
+    closeModel: fieldState(closeModelsQuery, closeModelOptions, "close model"),
+    crm: fieldState(crmsQuery, crmOptions, "CRM"),
   };
 }

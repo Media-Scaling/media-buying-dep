@@ -1,17 +1,10 @@
 import type { TablesUpdate } from "@/integrations/supabase/types";
-import {
-  CLIENT_OFFERS,
-  CLIENT_PHASES,
-  CLOSE_MODELS,
-  ONBOARDING_FORM_STATUS,
-  type Client,
-} from "@/lib/am";
+import { CLIENT_OFFERS, CLIENT_PHASES, ONBOARDING_FORM_STATUS, type Client } from "@/lib/am";
 
 /** Free-text client fields, in form order. */
 export const CLIENT_TEXT_FIELDS = [
   ["name", "Client name"],
   ["business", "Business"],
-  ["crm", "CRM"],
   ["website_platform", "Website platform"],
   ["ad_account_id", "Ad account ID"],
 ] as const;
@@ -20,19 +13,21 @@ export const CLIENT_TEXT_FIELDS = [
 export const CLIENT_ENUM_FIELDS = [
   ["offer", "Offer", CLIENT_OFFERS],
   ["onboarding_form", "Onboarding form", ONBOARDING_FORM_STATUS],
-  ["close_model", "Close model", CLOSE_MODELS],
 ] as const;
 
 /**
- * Fields that point at an admin-managed list by id (migration 0007). Empty = not set.
- * The old text / enum mirrors (client_partner, niche) were dropped in 0010.
+ * Fields that point at an admin-managed list by id (0007, 0012). Empty = not set.
+ * The old text / enum mirrors (client_partner, niche) were dropped in 0010; the
+ * deprecated close_model / crm columns are no longer read or written (0012).
  */
 export const CLIENT_LOOKUP_FIELDS = [
   ["client_partner_id", "Client Partner"],
   ["niche_id", "Niche"],
+  ["close_model_id", "Close model"],
+  ["crm_id", "CRM"],
 ] as const;
 
-/** One option of a list picker (Client Partner or niche). */
+/** One option of a list picker (Client Partner, niche, close model or CRM). */
 export type LookupOption = { id: string; label: string };
 
 /**
@@ -101,8 +96,9 @@ export function clientPayloadFromForm(values: ClientFormValues) {
   payload.offer = (values["offer"] || null) as Client["offer"];
   payload.client_partner_id = values["client_partner_id"] || null;
   payload.niche_id = values["niche_id"] || null;
+  payload.close_model_id = values["close_model_id"] || null;
+  payload.crm_id = values["crm_id"] || null;
   payload.onboarding_form = (values["onboarding_form"] || null) as Client["onboarding_form"];
-  payload.close_model = (values["close_model"] || null) as Client["close_model"];
   for (const [key] of CLIENT_AMOUNT_FIELDS) {
     const raw = values[key]?.trim().replace(/[$,\s]/g, "") ?? "";
     payload[key] = raw === "" ? null : Number(raw);

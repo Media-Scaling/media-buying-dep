@@ -4,6 +4,8 @@ import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
 import { clientPartnerKeys } from "./portfolio/client-partner-keys.ts";
+import { closeModelKeys } from "./portfolio/close-model-keys.ts";
+import { crmKeys } from "./portfolio/crm-keys.ts";
 import { clientStatusKeys } from "./portfolio/client-status-keys.ts";
 import { nicheKeys } from "./portfolio/niche-keys.ts";
 import { portfolioKeys } from "./portfolio/query-keys.ts";
@@ -44,6 +46,8 @@ const screens = {
   statusCatalog: clientStatusKeys.all,
   clientPartnerList: clientPartnerKeys.all,
   nicheList: nicheKeys.all,
+  closeModelList: closeModelKeys.all,
+  crmList: crmKeys.all,
   team: managementKeys.team(),
   periodSummary: mediaBuyingKeys.performanceSummary({ p_from: "2026-11-01", p_to: "2026-11-23" }),
   periodByClient: mediaBuyingKeys.performanceByClient({ p_from: "2026-11-01", p_to: "2026-11-23" }),
@@ -88,11 +92,13 @@ for (const key of [
 ]) {
   assert.ok(covered("client_statuses", key));
 }
-// Client Partner and niche list edits (rename, archive, import) refresh the list
-// itself and every screen that shows a client's CP or niche.
+// Client Partner, niche, close model and CRM list edits (rename, archive, import)
+// refresh the list itself and every screen that shows a client's value.
 for (const [source, list] of [
   ["client_partners", screens.clientPartnerList],
   ["niches", screens.nicheList],
+  ["close_models", screens.closeModelList],
+  ["crms", screens.crmList],
 ] as const) {
   for (const key of [
     list,
@@ -108,6 +114,8 @@ assert.ok(
   !covered("clients", screens.clientPartnerList),
   "client edits do not refetch the CP list",
 );
+assert.ok(!covered("clients", screens.closeModelList), "client edits do not refetch lists");
+assert.ok(!covered("clients", screens.crmList), "client edits do not refetch lists");
 assert.ok(covered("team", screens.team));
 assert.ok(!covered("team", screens.clientMonthToDate), "team changes do not refetch reports");
 

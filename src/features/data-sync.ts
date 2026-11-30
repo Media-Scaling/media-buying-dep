@@ -26,6 +26,8 @@ const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
   "client_statuses",
   "client_partners",
   "niches",
+  "close_models",
+  "crms",
 ];
 
 /**

@@ -3,7 +3,6 @@ import {
   CLIENT_OFFERS,
   CLIENT_PHASES,
   CLIENT_STATUS,
-  CLOSE_MODELS,
   ONBOARDING_FORM_STATUS,
   type AccountManager,
   type ClientStatus,
@@ -38,9 +37,10 @@ type ClientInsert = TablesInsert<"clients">;
 
 // `status` is not a clients column (0004): import_clients maps this behavior to its
 // default catalog status (status_id).
-// Client Partner and niche are sent as ids from their lists (0007). client_partner
-// is the canonical CP name, for display only: it is not a clients column (0010) and
-// import_clients ignores it when client_partner_id is set.
+// Client Partner and niche (0007), close model and CRM (0012) are sent as ids from
+// their lists. client_partner is the canonical CP name, for display only: it is not
+// a clients column (0010) and import_clients ignores it when client_partner_id is set.
+// The deprecated close_model / crm columns are never sent.
 export type ClientImportPayload = { status: ClientStatus; client_partner: string | null } & Pick<
   ClientInsert,
   | "name"
@@ -51,9 +51,9 @@ export type ClientImportPayload = { status: ClientStatus; client_partner: string
   | "offer"
   | "onboarding_form"
   | "ticket"
-  | "close_model"
+  | "close_model_id"
   | "monthly_ad_budget"
-  | "crm"
+  | "crm_id"
   | "website_platform"
   | "ad_account_id"
   | "phase"
@@ -89,7 +89,7 @@ export type ClientImportPreview = {
 
 type ImportAccountManager = Pick<AccountManager, "id" | "email" | "is_active" | "is_manager">;
 
-/** An entry of the Client Partner or niche list (client_partners / niches). */
+/** An entry of an admin-managed list (client_partners, niches, close_models, crms). */
 export type ClientImportLookupEntry = { id: string; name: string; archived_at: string | null };
 
 export type ClientImportContext = {
@@ -99,6 +99,10 @@ export type ClientImportContext = {
   clientPartners: readonly ClientImportLookupEntry[];
   /** The niche list (useNiches). Unknown or archived names are rejected. */
   niches: readonly ClientImportLookupEntry[];
+  /** The close model list (useCloseModels). Unknown or archived names are rejected. */
+  closeModels: readonly ClientImportLookupEntry[];
+  /** The CRM list (useCrms). Unknown or archived names are rejected. */
+  crms: readonly ClientImportLookupEntry[];
   defaultAssignedAmId?: string | null;
   /** Identity keys (clientIdentityKey) of clients already visible to the user. */
   existingIdentityKeys?: Iterable<string>;
@@ -264,6 +268,15 @@ function validateRow(
     issues,
   );
   const niche = resolveLookup(raw.niche, context.niches, "niche", "niche", record.line, issues);
+  const closeModel = resolveLookup(
+    raw.close_model,
+    context.closeModels,
+    "close_model",
+    "close model",
+    record.line,
+    issues,
+  );
+  const crm = resolveLookup(raw.crm, context.crms, "crm", "CRM", record.line, issues);
 
   const payload: ClientImportPayload = {
     name,
@@ -282,15 +295,9 @@ function validateRow(
       issues,
     ),
     ticket: parseAmount(raw.ticket, "ticket", record.line, issues),
-    close_model: parseOptionalEnum(
-      raw.close_model,
-      CLOSE_MODELS,
-      "close_model",
-      record.line,
-      issues,
-    ),
+    close_model_id: closeModel?.id ?? null,
     monthly_ad_budget: parseAmount(raw.monthly_ad_budget, "monthly_ad_budget", record.line, issues),
-    crm: nullableText(raw.crm),
+    crm_id: crm?.id ?? null,
     website_platform: nullableText(raw.website_platform),
     ad_account_id: nullableText(raw.ad_account_id),
     phase: parseEnum(raw.phase, CLIENT_PHASES, "Onboarding", "phase", record.line, issues),

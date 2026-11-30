@@ -7,7 +7,6 @@ type Enums = Database["public"]["Enums"];
 export const CLIENT_STATUS = ["Active", "Onboarding", "Paused", "Churn"] as const;
 export const CLIENT_OFFERS = ["OSS", "VSS", "ISS"] as const;
 export const ONBOARDING_FORM_STATUS = ["Filled", "Sent", "Missing Info"] as const;
-export const CLOSE_MODELS = ["1 Call", "2 Calls"] as const;
 /** The 7 delivery stages in order, plus Paused (outside the sequence). */
 export const CLIENT_PHASES = [
   "Onboarding",

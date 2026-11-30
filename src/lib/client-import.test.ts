@@ -35,12 +35,22 @@ const niches = [
   { id: "niche-real-estate", name: "Real Estate", archived_at: null },
   { id: "niche-apparel", name: "Apparel", archived_at: "2026-11-01T00:00:00Z" },
 ];
-const lists = { clientPartners, niches };
+const closeModels = [
+  { id: "cm-application", name: "Application", archived_at: null },
+  { id: "cm-dm", name: "DM / Chat", archived_at: null },
+  { id: "cm-old", name: "Two Calls", archived_at: "2026-11-01T00:00:00Z" },
+];
+const crms = [
+  { id: "crm-ghl", name: "GoHighLevel", archived_at: null },
+  { id: "crm-hubspot", name: "HubSpot", archived_at: null },
+  { id: "crm-old", name: "Pipedrive", archived_at: "2026-11-01T00:00:00Z" },
+];
+const lists = { clientPartners, niches, closeModels, crms };
 
 const valid = validateClientImportCsv(
   [
-    "name,business,client_partner,status,offer,niche,ticket,close_model,phase,notes",
-    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000",2 calls,go live,"A ""quoted"" note"',
+    "name,business,client_partner,status,offer,niche,ticket,close_model,crm,phase,notes",
+    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000", dm  /  chat ,hubspot,go live,"A ""quoted"" note"',
   ].join("\n"),
   { actor: manager, accountManagers, defaultAssignedAmId: cp.id, ...lists },
 );
@@ -58,7 +68,14 @@ assert.equal(
   "the deprecated niche enum is not sent",
 );
 assert.equal(valid.rows[0]?.payload?.ticket, 5000);
-assert.equal(valid.rows[0]?.payload?.close_model, "2 Calls");
+assert.equal(valid.rows[0]?.payload?.close_model_id, "cm-dm");
+assert.equal(valid.rows[0]?.payload?.crm_id, "crm-hubspot");
+assert.equal(
+  "close_model" in (valid.rows[0]?.payload ?? {}),
+  false,
+  "the deprecated close_model enum is not sent",
+);
+assert.equal("crm" in (valid.rows[0]?.payload ?? {}), false, "the deprecated crm text is not sent");
 assert.equal(valid.rows[0]?.payload?.phase, "Go live");
 assert.equal(valid.rows[0]?.payload?.assigned_am_id, cp.id);
 assert.equal(valid.rows[0]?.payload?.client_partner, "Andy Flores");
@@ -78,6 +95,8 @@ assert.equal(defaults.rows[0]?.payload?.assigned_am_id, cp.id);
 assert.equal(defaults.rows[0]?.payload?.client_partner, null);
 assert.equal(defaults.rows[0]?.payload?.client_partner_id, null);
 assert.equal(defaults.rows[0]?.payload?.niche_id, null);
+assert.equal(defaults.rows[0]?.payload?.close_model_id, null);
+assert.equal(defaults.rows[0]?.payload?.crm_id, null);
 
 const unowned = validateClientImportCsv("name,client_partner\nSolo,Erick Abramson", {
   actor: manager,
@@ -124,6 +143,30 @@ assert.match(
 assert.match(
   unknownLookups.rows[1]?.issues.find((issue) => issue.field === "niche")?.message ?? "",
   /^Niche "Apparel" is archived\./,
+);
+
+// Unknown or archived close model / CRM: rejected with the valid options.
+const unknownCloseCrm = validateClientImportCsv(
+  "name,close_model,crm\nOne,1 Call,Zoho\nTwo,two calls,pipedrive",
+  { actor: manager, accountManagers, ...lists },
+);
+assert.equal(unknownCloseCrm.canImport, false);
+assert.equal(unknownCloseCrm.invalidCount, 2);
+assert.equal(
+  unknownCloseCrm.rows[0]?.issues.find((issue) => issue.field === "close_model")?.message,
+  'Unknown close model "1 Call". Use one of: Application, DM / Chat.',
+);
+assert.equal(
+  unknownCloseCrm.rows[0]?.issues.find((issue) => issue.field === "crm")?.message,
+  'Unknown CRM "Zoho". Use one of: GoHighLevel, HubSpot.',
+);
+assert.match(
+  unknownCloseCrm.rows[1]?.issues.find((issue) => issue.field === "close_model")?.message ?? "",
+  /^Close model "two calls" is archived\. Use one of: Application, DM \/ Chat\.$/,
+);
+assert.match(
+  unknownCloseCrm.rows[1]?.issues.find((issue) => issue.field === "crm")?.message ?? "",
+  /^CRM "pipedrive" is archived\./,
 );
 
 const multiline = validateClientImportCsv(

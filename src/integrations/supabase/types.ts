@@ -363,8 +363,10 @@ export type Database = {
           business: string | null
           client_partner_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
+          close_model_id: string | null
           created_at: string
           crm: string | null
+          crm_id: string | null
           id: string
           last_update: string
           links: string | null
@@ -389,8 +391,10 @@ export type Database = {
           business?: string | null
           client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
+          close_model_id?: string | null
           created_at?: string
           crm?: string | null
+          crm_id?: string | null
           id?: string
           last_update?: string
           links?: string | null
@@ -415,8 +419,10 @@ export type Database = {
           business?: string | null
           client_partner_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
+          close_model_id?: string | null
           created_at?: string
           crm?: string | null
+          crm_id?: string | null
           id?: string
           last_update?: string
           links?: string | null
@@ -451,6 +457,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "clients_close_model_id_fkey"
+            columns: ["close_model_id"]
+            isOneToOne: false
+            referencedRelation: "close_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_crm_id_fkey"
+            columns: ["crm_id"]
+            isOneToOne: false
+            referencedRelation: "crms"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "clients_niche_id_fkey"
             columns: ["niche_id"]
             isOneToOne: false
@@ -465,6 +485,60 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      close_models: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      crms: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       niches: {
         Row: {
@@ -647,9 +721,13 @@ export type Database = {
       performance_report_campaigns: {
         Row: {
           booked_calls: number | null
+          booking_rate: number | null
           campaign_name: string
           clicks: number | null
+          close_rate: number | null
+          connect_rate: number | null
           cost_per_booked_call: number | null
+          cost_per_sale: number | null
           cpc: number | null
           cpl: number | null
           created_at: string
@@ -657,23 +735,23 @@ export type Database = {
           id: string
           impressions: number | null
           leads: number | null
-          report_id: string
-          spend: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
           opt_in_rate: number | null
-          cost_per_sale: number | null
           page_views: number | null
+          report_id: string
           revenue: number | null
           roas: number | null
           sales: number | null
+          spend: number | null
         }
         Insert: {
           booked_calls?: number | null
+          booking_rate?: number | null
           campaign_name: string
           clicks?: number | null
+          close_rate?: number | null
+          connect_rate?: number | null
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
@@ -681,23 +759,23 @@ export type Database = {
           id?: string
           impressions?: number | null
           leads?: number | null
-          report_id: string
-          spend?: number | null
-          connect_rate?: number | null
-          booking_rate?: number | null
-          close_rate?: number | null
           opt_in_rate?: number | null
-          cost_per_sale?: number | null
           page_views?: number | null
+          report_id: string
           revenue?: number | null
           roas?: number | null
           sales?: number | null
+          spend?: number | null
         }
         Update: {
           booked_calls?: number | null
+          booking_rate?: number | null
           campaign_name?: string
           clicks?: number | null
+          close_rate?: number | null
+          connect_rate?: number | null
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
@@ -705,17 +783,13 @@ export type Database = {
           id?: string
           impressions?: number | null
           leads?: number | null
-          report_id?: string
-          spend?: number | null
-          connect_rate?: number | null
-          booking_rate?: number | null
-          close_rate?: number | null
           opt_in_rate?: number | null
-          cost_per_sale?: number | null
           page_views?: number | null
+          report_id?: string
           revenue?: number | null
           roas?: number | null
           sales?: number | null
+          spend?: number | null
         }
         Relationships: [
           {
@@ -730,9 +804,13 @@ export type Database = {
       performance_reports: {
         Row: {
           booked_calls: number | null
+          booking_rate: number | null
           clicks: number | null
           client_id: string
+          close_rate: number | null
+          connect_rate: number | null
           cost_per_booked_call: number | null
+          cost_per_sale: number | null
           cpc: number | null
           cpl: number | null
           created_at: string
@@ -741,25 +819,25 @@ export type Database = {
           impressions: number | null
           leads: number | null
           notes: string | null
+          opt_in_rate: number | null
+          page_views: number | null
           period: string
           period_end: string
-          spend: number | null
-          updated_at: string
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cost_per_sale: number | null
-          page_views: number | null
           revenue: number | null
           roas: number | null
           sales: number | null
+          spend: number | null
+          updated_at: string
         }
         Insert: {
           booked_calls?: number | null
+          booking_rate?: number | null
           clicks?: number | null
           client_id: string
+          close_rate?: number | null
+          connect_rate?: number | null
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
@@ -768,25 +846,25 @@ export type Database = {
           impressions?: number | null
           leads?: number | null
           notes?: string | null
+          opt_in_rate?: number | null
+          page_views?: number | null
           period: string
           period_end: string
-          spend?: number | null
-          updated_at?: string
-          connect_rate?: number | null
-          booking_rate?: number | null
-          close_rate?: number | null
-          opt_in_rate?: number | null
-          cost_per_sale?: number | null
-          page_views?: number | null
           revenue?: number | null
           roas?: number | null
           sales?: number | null
+          spend?: number | null
+          updated_at?: string
         }
         Update: {
           booked_calls?: number | null
+          booking_rate?: number | null
           clicks?: number | null
           client_id?: string
+          close_rate?: number | null
+          connect_rate?: number | null
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
@@ -795,19 +873,15 @@ export type Database = {
           impressions?: number | null
           leads?: number | null
           notes?: string | null
+          opt_in_rate?: number | null
+          page_views?: number | null
           period?: string
           period_end?: string
-          spend?: number | null
-          updated_at?: string
-          connect_rate?: number | null
-          booking_rate?: number | null
-          close_rate?: number | null
-          opt_in_rate?: number | null
-          cost_per_sale?: number | null
-          page_views?: number | null
           revenue?: number | null
           roas?: number | null
           sales?: number | null
+          spend?: number | null
+          updated_at?: string
         }
         Relationships: [
           {
@@ -939,8 +1013,12 @@ export type Database = {
           client_partner: string | null
           client_partner_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
+          close_model_id: string | null
+          close_model_name: string | null
           created_at: string | null
           crm: string | null
+          crm_id: string | null
+          crm_name: string | null
           days_since_update: number | null
           in_pipeline: boolean | null
           is_building: boolean | null
@@ -954,8 +1032,12 @@ export type Database = {
           missing_from_client: string | null
           monthly_ad_budget: number | null
           mtd_booked_calls: number | null
+          mtd_booking_rate: number | null
           mtd_clicks: number | null
+          mtd_close_rate: number | null
+          mtd_connect_rate: number | null
           mtd_cost_per_booked_call: number | null
+          mtd_cost_per_sale: number | null
           mtd_covered_days: number | null
           mtd_covered_from: string | null
           mtd_covered_to: string | null
@@ -964,7 +1046,12 @@ export type Database = {
           mtd_ctr: number | null
           mtd_impressions: number | null
           mtd_leads: number | null
+          mtd_opt_in_rate: number | null
+          mtd_page_views: number | null
           mtd_report_count: number | null
+          mtd_revenue: number | null
+          mtd_roas: number | null
+          mtd_sales: number | null
           mtd_spend: number | null
           name: string | null
           needs_attention: boolean | null
@@ -990,15 +1077,6 @@ export type Database = {
           updated_at: string | null
           vsl_recorded: boolean | null
           website_platform: string | null
-          mtd_page_views: number | null
-          mtd_sales: number | null
-          mtd_revenue: number | null
-          mtd_connect_rate: number | null
-          mtd_booking_rate: number | null
-          mtd_close_rate: number | null
-          mtd_opt_in_rate: number | null
-          mtd_cost_per_sale: number | null
-          mtd_roas: number | null
         }
         Relationships: [
           {
@@ -1013,6 +1091,20 @@ export type Database = {
             columns: ["client_partner_id"]
             isOneToOne: false
             referencedRelation: "client_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_close_model_id_fkey"
+            columns: ["close_model_id"]
+            isOneToOne: false
+            referencedRelation: "close_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_crm_id_fkey"
+            columns: ["crm_id"]
+            isOneToOne: false
+            referencedRelation: "crms"
             referencedColumns: ["id"]
           },
           {
@@ -1034,9 +1126,13 @@ export type Database = {
       client_performance_month_to_date: {
         Row: {
           booked_calls: number | null
+          booking_rate: number | null
           clicks: number | null
           client_id: string | null
+          close_rate: number | null
+          connect_rate: number | null
           cost_per_booked_call: number | null
+          cost_per_sale: number | null
           covered_days: number | null
           covered_from: string | null
           covered_to: string | null
@@ -1045,37 +1141,33 @@ export type Database = {
           ctr: number | null
           impressions: number | null
           leads: number | null
+          opt_in_rate: number | null
+          page_views: number | null
           previous_booked_calls: number | null
+          previous_booking_rate: number | null
+          previous_clicks: number | null
+          previous_close_rate: number | null
+          previous_connect_rate: number | null
+          previous_cost_per_booked_call: number | null
           previous_covered_days: number | null
           previous_cpl: number | null
           previous_leads: number | null
+          previous_opt_in_rate: number | null
+          previous_page_views: number | null
+          previous_report_count: number | null
+          previous_revenue: number | null
+          previous_roas: number | null
+          previous_sales: number | null
           previous_spend: number | null
           previous_window_end: string | null
           previous_window_start: string | null
           report_count: number | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
           spend: number | null
           window_end: string | null
           window_start: string | null
-          page_views: number | null
-          sales: number | null
-          revenue: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cost_per_sale: number | null
-          roas: number | null
-          previous_report_count: number | null
-          previous_clicks: number | null
-          previous_page_views: number | null
-          previous_sales: number | null
-          previous_revenue: number | null
-          previous_connect_rate: number | null
-          previous_booking_rate: number | null
-          previous_close_rate: number | null
-          previous_opt_in_rate: number | null
-          previous_cost_per_booked_call: number | null
-          previous_roas: number | null
         }
         Relationships: []
       }
@@ -1132,26 +1224,26 @@ export type Database = {
         Row: {
           active_clients: number | null
           booked_calls: number | null
+          booking_rate: number | null
           clicks: number | null
           clients_with_data: number | null
+          close_rate: number | null
+          connect_rate: number | null
           cost_per_booked_call: number | null
+          cost_per_sale: number | null
           cpc: number | null
           cpl: number | null
           ctr: number | null
           impressions: number | null
           leads: number | null
+          opt_in_rate: number | null
+          page_views: number | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
           spend: number | null
           window_end: string | null
           window_start: string | null
-          page_views: number | null
-          sales: number | null
-          revenue: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cost_per_sale: number | null
-          roas: number | null
         }
         Relationships: []
       }
@@ -1159,6 +1251,14 @@ export type Database = {
     Functions: {
       capture_client_daily_snapshots: { Args: never; Returns: number }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
+      import_client_partners: {
+        Args: { names: string[] }
+        Returns: {
+          id: string
+          name: string
+          outcome: string
+        }[]
+      }
       import_clients: {
         Args: { batch: Json }
         Returns: {
@@ -1169,7 +1269,15 @@ export type Database = {
           source_row: number
         }[]
       }
-      import_client_partners: {
+      import_close_models: {
+        Args: { names: string[] }
+        Returns: {
+          id: string
+          name: string
+          outcome: string
+        }[]
+      }
+      import_crms: {
         Args: { names: string[] }
         Returns: {
           id: string
@@ -1205,53 +1313,53 @@ export type Database = {
           p_to: string
         }
         Returns: {
+          booked_calls: number
+          booking_rate: number
+          clicks: number
           client_id: string
-          period_days: number
-          compare_days: number | null
-          report_count: number
+          close_rate: number
+          compare_booked_calls: number
+          compare_booking_rate: number
+          compare_clicks: number
+          compare_close_rate: number
+          compare_connect_rate: number
+          compare_cost_per_booking: number
+          compare_cost_per_sale: number
+          compare_covered_days: number
+          compare_covered_from: string
+          compare_covered_to: string
+          compare_cpc: number
+          compare_cpl: number
+          compare_ctr: number
+          compare_days: number
+          compare_impressions: number
+          compare_leads: number
+          compare_opt_in_rate: number
+          compare_page_views: number
+          compare_report_count: number
+          compare_revenue: number
+          compare_roas: number
+          compare_sales: number
+          compare_spend: number
+          connect_rate: number
+          cost_per_booking: number
+          cost_per_sale: number
           covered_days: number
-          covered_from: string | null
-          covered_to: string | null
-          spend: number | null
-          impressions: number | null
-          clicks: number | null
-          page_views: number | null
-          leads: number | null
-          booked_calls: number | null
-          sales: number | null
-          revenue: number | null
-          ctr: number | null
-          cpc: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cpl: number | null
-          cost_per_booking: number | null
-          cost_per_sale: number | null
-          roas: number | null
-          compare_report_count: number | null
-          compare_covered_days: number | null
-          compare_covered_from: string | null
-          compare_covered_to: string | null
-          compare_spend: number | null
-          compare_impressions: number | null
-          compare_clicks: number | null
-          compare_page_views: number | null
-          compare_leads: number | null
-          compare_booked_calls: number | null
-          compare_sales: number | null
-          compare_revenue: number | null
-          compare_ctr: number | null
-          compare_cpc: number | null
-          compare_connect_rate: number | null
-          compare_booking_rate: number | null
-          compare_close_rate: number | null
-          compare_opt_in_rate: number | null
-          compare_cpl: number | null
-          compare_cost_per_booking: number | null
-          compare_cost_per_sale: number | null
-          compare_roas: number | null
+          covered_from: string
+          covered_to: string
+          cpc: number
+          cpl: number
+          ctr: number
+          impressions: number
+          leads: number
+          opt_in_rate: number
+          page_views: number
+          period_days: number
+          report_count: number
+          revenue: number
+          roas: number
+          sales: number
+          spend: number
         }[]
       }
       performance_series: {
@@ -1265,27 +1373,27 @@ export type Database = {
           p_to: string
         }
         Returns: {
-          day: string
-          client_id: string | null
+          booked_calls: number
+          booking_rate: number
+          clicks: number
+          client_id: string
           clients_with_data: number
-          spend: number | null
-          impressions: number | null
-          clicks: number | null
-          page_views: number | null
-          leads: number | null
-          booked_calls: number | null
-          sales: number | null
-          revenue: number | null
-          ctr: number | null
-          cpc: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cpl: number | null
-          cost_per_booking: number | null
-          cost_per_sale: number | null
-          roas: number | null
+          close_rate: number
+          connect_rate: number
+          cost_per_booking: number
+          cost_per_sale: number
+          cpc: number
+          cpl: number
+          ctr: number
+          day: string
+          impressions: number
+          leads: number
+          opt_in_rate: number
+          page_views: number
+          revenue: number
+          roas: number
+          sales: number
+          spend: number
         }[]
       }
       performance_summary: {
@@ -1300,61 +1408,61 @@ export type Database = {
           p_to: string
         }
         Returns: {
+          booked_calls: number
+          booking_rate: number
+          clicks: number
+          clients_in_scope: number
+          clients_with_data: number
+          close_rate: number
+          compare_booked_calls: number
+          compare_booking_rate: number
+          compare_clicks: number
+          compare_clients_with_data: number
+          compare_close_rate: number
+          compare_connect_rate: number
+          compare_cost_per_booking: number
+          compare_cost_per_sale: number
+          compare_covered_client_days: number
+          compare_covered_days: number
+          compare_covered_from: string
+          compare_covered_to: string
+          compare_cpc: number
+          compare_cpl: number
+          compare_ctr: number
+          compare_days: number
+          compare_from: string
+          compare_impressions: number
+          compare_leads: number
+          compare_opt_in_rate: number
+          compare_page_views: number
+          compare_report_count: number
+          compare_revenue: number
+          compare_roas: number
+          compare_sales: number
+          compare_spend: number
+          compare_to: string
+          connect_rate: number
+          cost_per_booking: number
+          cost_per_sale: number
+          covered_client_days: number
+          covered_days: number
+          covered_from: string
+          covered_to: string
+          cpc: number
+          cpl: number
+          ctr: number
+          impressions: number
+          leads: number
+          opt_in_rate: number
+          page_views: number
+          period_days: number
           period_from: string
           period_to: string
-          period_days: number
-          compare_from: string | null
-          compare_to: string | null
-          compare_days: number | null
-          clients_in_scope: number
           report_count: number
-          clients_with_data: number
-          covered_days: number
-          covered_client_days: number
-          covered_from: string | null
-          covered_to: string | null
-          spend: number | null
-          impressions: number | null
-          clicks: number | null
-          page_views: number | null
-          leads: number | null
-          booked_calls: number | null
-          sales: number | null
-          revenue: number | null
-          ctr: number | null
-          cpc: number | null
-          connect_rate: number | null
-          booking_rate: number | null
-          close_rate: number | null
-          opt_in_rate: number | null
-          cpl: number | null
-          cost_per_booking: number | null
-          cost_per_sale: number | null
-          roas: number | null
-          compare_report_count: number | null
-          compare_clients_with_data: number | null
-          compare_covered_days: number | null
-          compare_covered_client_days: number | null
-          compare_covered_from: string | null
-          compare_covered_to: string | null
-          compare_spend: number | null
-          compare_impressions: number | null
-          compare_clicks: number | null
-          compare_page_views: number | null
-          compare_leads: number | null
-          compare_booked_calls: number | null
-          compare_sales: number | null
-          compare_revenue: number | null
-          compare_ctr: number | null
-          compare_cpc: number | null
-          compare_connect_rate: number | null
-          compare_booking_rate: number | null
-          compare_close_rate: number | null
-          compare_opt_in_rate: number | null
-          compare_cpl: number | null
-          compare_cost_per_booking: number | null
-          compare_cost_per_sale: number | null
-          compare_roas: number | null
+          revenue: number
+          roas: number
+          sales: number
+          spend: number
         }[]
       }
       pipeline_series: {
@@ -1366,17 +1474,17 @@ export type Database = {
           p_to: string
         }
         Returns: {
+          ads_live: number
+          building: number
+          churned: number
+          clients: number
           day: string
           has_data: boolean
-          clients: number | null
-          in_pipeline: number | null
-          building: number | null
-          onboarding: number | null
-          ads_live: number | null
-          paused: number | null
-          churned: number | null
-          vsl_recorded: number | null
-          stage_counts: Json | null
+          in_pipeline: number
+          onboarding: number
+          paused: number
+          stage_counts: Json
+          vsl_recorded: number
         }[]
       }
       reactivate_team_member: {
@@ -1384,6 +1492,8 @@ export type Database = {
         Returns: undefined
       }
       reorder_client_partners: { Args: { ids: string[] }; Returns: undefined }
+      reorder_close_models: { Args: { ids: string[] }; Returns: undefined }
+      reorder_crms: { Args: { ids: string[] }; Returns: undefined }
       reorder_niches: { Args: { ids: string[] }; Returns: undefined }
       set_user_role: {
         Args: {

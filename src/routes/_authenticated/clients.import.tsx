@@ -8,6 +8,8 @@ import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { useClientImportIdentities } from "@/features/portfolio/queries";
 import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useCloseModels } from "@/features/portfolio/close-models";
+import { useCrms } from "@/features/portfolio/crms";
 import { useNiches } from "@/features/portfolio/niches";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { operationsKeys } from "@/features/operations";
@@ -68,6 +70,12 @@ function ClientImportPage() {
     error: clientPartnersError,
   } = useClientPartners();
   const { data: niches, isLoading: nichesLoading, error: nichesError } = useNiches();
+  const {
+    data: closeModels,
+    isLoading: closeModelsLoading,
+    error: closeModelsError,
+  } = useCloseModels();
+  const { data: crms, isLoading: crmsLoading, error: crmsError } = useCrms();
   const [defaultAssignedAmId, setDefaultAssignedAmId] = useState("");
   const [fileName, setFileName] = useState("");
   const [csv, setCsv] = useState("");
@@ -83,17 +91,22 @@ function ClientImportPage() {
 
   const preview = useMemo<ClientImportPreview | null>(() => {
     if (!csv || !profile || !accountManagers || !clientPartners || !niches) return null;
+    if (!closeModels || !crms) return null;
     return validateClientImportCsv(csv, {
       actor: profile,
       accountManagers,
       clientPartners,
       niches,
+      closeModels,
+      crms,
       defaultAssignedAmId: profile.is_manager ? defaultAssignedAmId : profile.id,
       existingIdentityKeys,
     });
   }, [
     accountManagers,
     clientPartners,
+    closeModels,
+    crms,
     csv,
     defaultAssignedAmId,
     existingIdentityKeys,
@@ -106,15 +119,25 @@ function ClientImportPage() {
     managersLoading ||
     identitiesLoading ||
     clientPartnersLoading ||
-    nichesLoading;
+    nichesLoading ||
+    closeModelsLoading ||
+    crmsLoading;
   const contextUnavailable = Boolean(
     profileError ||
     managersError ||
     identitiesError ||
     clientPartnersError ||
     nichesError ||
+    closeModelsError ||
+    crmsError ||
     (!loadingContext &&
-      (!profile || !accountManagers || !identities || !clientPartners || !niches)),
+      (!profile ||
+        !accountManagers ||
+        !identities ||
+        !clientPartners ||
+        !niches ||
+        !closeModels ||
+        !crms)),
   );
   const amNames = useMemo(
     () => new Map((accountManagers ?? []).map((am) => [am.id, amDisplayName(am)])),
@@ -216,9 +239,9 @@ function ClientImportPage() {
         <div>
           <h2 className="text-sm font-semibold">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            The client_partner and niche columns must match names in Settings → Partners & niches.
-            owner_email is optional and sets the internal owner, the app user who can access the
-            client.
+            The client_partner, niche, close_model and crm columns must match names in Settings →
+            Client lists. owner_email is optional and sets the internal owner, the app user who can
+            access the client.
           </p>
         </div>
 

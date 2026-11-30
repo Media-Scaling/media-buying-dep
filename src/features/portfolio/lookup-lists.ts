@@ -4,15 +4,17 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 /**
- * Admin-managed lists that clients point at by id (migration 0007):
- * client_partners (clients.client_partner_id) and niches (clients.niche_id).
+ * Admin-managed lists that clients point at by id: client_partners
+ * (clients.client_partner_id) and niches (clients.niche_id) from migration 0007,
+ * close_models (clients.close_model_id) and crms (clients.crm_id) from 0012.
  * Everyone signed in reads them; only admins and managers (capability
  * process.manage) write. Entries are archived, never deleted.
  */
-export type LookupTable = "client_partners" | "niches";
-export type LookupEntry = Tables<"client_partners"> | Tables<"niches">;
+export type LookupTable = "client_partners" | "niches" | "close_models" | "crms";
+export type LookupEntry =
+  Tables<"client_partners"> | Tables<"niches"> | Tables<"close_models"> | Tables<"crms">;
 
-/** Row returned by import_client_partners / import_niches. */
+/** Row returned by import_client_partners / import_niches / import_close_models / import_crms. */
 export type LookupImportResult = {
   id: string;
   name: string;
@@ -35,16 +37,22 @@ type DbError = { message: string; code?: string | null };
 const LIST_LABEL: Record<LookupTable, { one: string }> = {
   client_partners: { one: "Client Partner" },
   niches: { one: "niche" },
+  close_models: { one: "close model" },
+  crms: { one: "CRM" },
 };
 
 const IMPORT_RPC = {
   client_partners: "import_client_partners",
   niches: "import_niches",
+  close_models: "import_close_models",
+  crms: "import_crms",
 } as const;
 
 const REORDER_RPC = {
   client_partners: "reorder_client_partners",
   niches: "reorder_niches",
+  close_models: "reorder_close_models",
+  crms: "reorder_crms",
 } as const;
 
 export const LOOKUP_NAME_MAX_LENGTH = 120;

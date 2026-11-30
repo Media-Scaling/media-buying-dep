@@ -3,6 +3,8 @@ import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
 import { clientPartnerKeys } from "./portfolio/client-partner-keys.ts";
+import { closeModelKeys } from "./portfolio/close-model-keys.ts";
+import { crmKeys } from "./portfolio/crm-keys.ts";
 import { clientStatusKeys } from "./portfolio/client-status-keys.ts";
 import { nicheKeys } from "./portfolio/niche-keys.ts";
 import { portfolioKeys } from "./portfolio/query-keys.ts";
@@ -18,6 +20,8 @@ export const queryKeys = {
   clientStatuses: clientStatusKeys,
   clientPartners: clientPartnerKeys,
   niches: nicheKeys,
+  closeModels: closeModelKeys,
+  crms: crmKeys,
   management: managementKeys,
   notifications: notificationKeys,
 } as const;
@@ -31,6 +35,8 @@ export type DataSource =
   | "client_statuses"
   | "client_partners"
   | "niches"
+  | "close_models"
+  | "crms"
   | "team";
 
 /**
@@ -41,8 +47,9 @@ export type DataSource =
  *   month-to-date reports, so every client-side change refreshes it.
  * - The Assets grid and client tabs live under operations.
  * - Reports and the client Performance tab live under media-buying.
- * - Client Partner and niche names come from their lists (0007) through
- *   client_overview, so a rename refreshes every screen that shows clients.
+ * - Client Partner and niche names (0007), close model and CRM names (0012)
+ *   come from their lists through client_overview, so a rename refreshes every
+ *   screen that shows clients.
  */
 export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[]>> = {
   clients: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
@@ -62,6 +69,8 @@ export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[
     mediaBuyingKeys.all,
   ],
   niches: [nicheKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
+  close_models: [closeModelKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
+  crms: [crmKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   team: [managementKeys.all, portfolioKeys.all],
 };
 

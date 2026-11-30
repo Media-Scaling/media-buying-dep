@@ -7,7 +7,6 @@ import type { LookupFieldState } from "@/components/client/use-client-lookup-opt
 import {
   CLIENT_OFFERS,
   CLIENT_PHASES,
-  CLOSE_MODELS,
   ONBOARDING_FORM_STATUS,
   type AccountManager,
   amDisplayName,
@@ -73,6 +72,8 @@ export function ClientFieldsSections({
   accountManagers,
   clientPartnerField,
   nicheField,
+  closeModelField,
+  crmField,
   canAssignOwner,
   ownerLockedName,
   ownerLockedHint,
@@ -85,6 +86,10 @@ export function ClientFieldsSections({
   clientPartnerField: LookupFieldState;
   /** Niche picker: active niches from the list (plus the client's own, if archived). */
   nicheField: LookupFieldState;
+  /** Close model picker: active entries from the list (plus the client's own, if archived). */
+  closeModelField: LookupFieldState;
+  /** CRM picker: active entries from the list (plus the client's own, if archived). */
+  crmField: LookupFieldState;
   /** Managers pick the internal owner (an app user); everyone else sees it read-only. */
   canAssignOwner: boolean;
   ownerLockedName: string;
@@ -146,7 +151,7 @@ export function ClientFieldsSections({
     </Field>
   );
 
-  /** A list field (Client Partner, Niche): stores the entry id, empty = none. */
+  /** A list field (Client Partner, Niche, Close model, CRM): stores the entry id, empty = none. */
   const lookup = (key: string, label: string, field: LookupFieldState, hint?: string) => (
     <Field id={`client-${key}`} label={label} hint={field.problem ?? hint}>
       <select
@@ -262,10 +267,10 @@ export function ClientFieldsSections({
       <Section eyebrow="03" title="Offer and media">
         {select("offer", "Offer", CLIENT_OFFERS)}
         {amount("ticket", "Ticket (USD)")}
-        {select("close_model", "Close model", CLOSE_MODELS)}
+        {lookup("close_model_id", "Close model", closeModelField)}
         {amount("monthly_ad_budget", "Monthly ad budget (USD)")}
         {text("ad_account_id", "Ad account ID")}
-        {text("crm", "CRM")}
+        {lookup("crm_id", "CRM", crmField)}
         {text("website_platform", "Website platform")}
       </Section>
 

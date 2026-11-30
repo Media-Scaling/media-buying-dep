@@ -31,6 +31,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClientPartnerMutations, useClientPartners } from "@/features/portfolio/client-partners";
+import { useCloseModelMutations, useCloseModels } from "@/features/portfolio/close-models";
+import { useCrmMutations, useCrms } from "@/features/portfolio/crms";
 import {
   LOOKUP_NAME_MAX_LENGTH,
   parseLookupNames,
@@ -45,10 +47,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/client-lists")({
   head: () => ({
     meta: [
-      { title: "Client Partners & niches | Media Buying Hub" },
+      { title: "Client lists | Media Buying Hub" },
       {
         name: "description",
-        content: "Manage the Client Partner and niche lists used on every client.",
+        content:
+          "Manage the Client Partner, niche, close model and CRM lists used on every client.",
       },
     ],
   }),
@@ -56,7 +59,7 @@ export const Route = createFileRoute("/_authenticated/client-lists")({
   component: ClientListsPage,
 });
 
-type ListKind = "client_partners" | "niches";
+type ListKind = "client_partners" | "niches" | "close_models" | "crms";
 
 type ListCopy = {
   /** "Client Partner" / "Niche" */
@@ -88,9 +91,25 @@ const COPY: Record<ListKind, ListCopy> = {
     placeholder: "e.g. Home services",
     importExample: "Finance\nHealth\nHome services",
   },
+  close_models: {
+    one: "Close model",
+    many: "Close models",
+    oneLower: "close model",
+    manyLower: "close models",
+    placeholder: "e.g. Application",
+    importExample: "Application\nWebinar\nVSL",
+  },
+  crms: {
+    one: "CRM",
+    many: "CRMs",
+    oneLower: "CRM",
+    manyLower: "CRMs",
+    placeholder: "e.g. GoHighLevel",
+    importExample: "GoHighLevel\nHubSpot\nSalesforce",
+  },
 };
 
-/** Max names per import call (import_client_partners / import_niches). */
+/** Max names per import call (import_client_partners, _niches, _close_models, _crms). */
 const IMPORT_MAX = 500;
 
 type ListQuery = { data: LookupEntry[] | undefined; isPending: boolean; error: Error | null };
@@ -111,29 +130,43 @@ function ClientListsPage() {
   const nichesQuery = useNiches();
   const partnerMutations = useClientPartnerMutations();
   const nicheMutations = useNicheMutations();
+  const closeModelsQuery = useCloseModels();
+  const crmsQuery = useCrms();
+  const closeModelMutations = useCloseModelMutations();
+  const crmMutations = useCrmMutations();
 
   const usage = useMemo(() => {
-    const partners = new Map<string, number>();
-    const niches = new Map<string, number>();
+    const counts: Record<ListKind, Map<string, number>> = {
+      client_partners: new Map(),
+      niches: new Map(),
+      close_models: new Map(),
+      crms: new Map(),
+    };
+    const add = (kind: ListKind, id: string | null) => {
+      if (id) counts[kind].set(id, (counts[kind].get(id) ?? 0) + 1);
+    };
     for (const { client } of clientsQuery.data ?? []) {
-      if (client.client_partner_id)
-        partners.set(client.client_partner_id, (partners.get(client.client_partner_id) ?? 0) + 1);
-      if (client.niche_id) niches.set(client.niche_id, (niches.get(client.niche_id) ?? 0) + 1);
+      add("client_partners", client.client_partner_id);
+      add("niches", client.niche_id);
+      add("close_models", client.close_model_id);
+      add("crms", client.crm_id);
     }
-    return { client_partners: partners, niches };
+    return counts;
   }, [clientsQuery.data]);
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Client Partners & niches"
+        title="Client lists"
         description="The lists offered on every client. Archive entries you no longer use: clients that have them keep them."
       />
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as ListKind)} className="space-y-5">
-        <TabsList aria-label="Lists">
+        <TabsList aria-label="Lists" className="max-w-full flex-wrap">
           <TabsTrigger value="client_partners">Client Partners</TabsTrigger>
           <TabsTrigger value="niches">Niches</TabsTrigger>
+          <TabsTrigger value="close_models">Close models</TabsTrigger>
+          <TabsTrigger value="crms">CRMs</TabsTrigger>
         </TabsList>
         <TabsContent value="client_partners" className="mt-0">
           <LookupListPanel
@@ -150,6 +183,24 @@ function ClientListsPage() {
             query={nichesQuery}
             mutations={nicheMutations}
             usage={usage.niches}
+            usageLoading={clientsQuery.isPending}
+          />
+        </TabsContent>
+        <TabsContent value="close_models" className="mt-0">
+          <LookupListPanel
+            kind="close_models"
+            query={closeModelsQuery}
+            mutations={closeModelMutations}
+            usage={usage.close_models}
+            usageLoading={clientsQuery.isPending}
+          />
+        </TabsContent>
+        <TabsContent value="crms" className="mt-0">
+          <LookupListPanel
+            kind="crms"
+            query={crmsQuery}
+            mutations={crmMutations}
+            usage={usage.crms}
             usageLoading={clientsQuery.isPending}
           />
         </TabsContent>

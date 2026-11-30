@@ -96,7 +96,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         capability: "process.manage",
       },
       {
-        label: "Partners & niches",
+        label: "Client lists",
         to: "/client-lists",
         icon: ListOrdered,
         capability: "process.manage",

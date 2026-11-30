@@ -112,6 +112,8 @@ const lookupChange = toClientActivityEvent({
     changes: {
       client_partner_id: { from: "cp-1", to: "cp-2", from_label: "Andy", to_label: "Maria" },
       niche_id: { from: null, to: "n-1", from_label: null, to_label: "Home services" },
+      close_model_id: { from: null, to: "cm-1", from_label: null, to_label: "Webinar" },
+      crm_id: { from: "crm-1", to: null, from_label: "HubSpot", to_label: null },
     },
   },
   created_at: "2026-11-23T12:00:00.000Z",
@@ -120,6 +122,8 @@ assert.ok(lookupChange && "changes" in lookupChange);
 assert.deepEqual(lookupChange.changes, [
   { field: "client_partner_id", label: "Client Partner", from: "Andy", to: "Maria" },
   { field: "niche_id", label: "Niche", from: "empty", to: "Home services" },
+  { field: "close_model_id", label: "Close model", from: "empty", to: "Webinar" },
+  { field: "crm_id", label: "CRM", from: "HubSpot", to: "empty" },
 ]);
 
 const legacyPhase = toClientActivityEvent({
