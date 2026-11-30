@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/app/chip";
 import { InitialsAvatar } from "@/components/app/grouped-list";
 import { MetricRow } from "@/components/app/metric-delta";
 import { compareLabel, type PeriodState } from "@/components/app/use-period-state";
 import { StageBar } from "@/components/app/progress-bars";
-import { toneClass } from "@/components/app/status-tone";
 import { useClientSetupChecks } from "@/features/operations";
 import {
   SETUP_STEPS,
@@ -19,7 +17,7 @@ import { formatRangeLabel } from "@/features/media-buying/period-display";
 import { PERIOD_OPTIONS } from "@/features/media-buying/period-search";
 import { DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
 import { cn } from "@/lib/utils";
-import { attentionReasons, type ClientOverviewRow } from "../client-overview";
+import type { ClientOverviewRow } from "../client-overview";
 
 const INSPECTOR_METRICS = ["spend", "leads", "cpl", "booked_calls", "sales", "roas"] as const;
 
@@ -30,8 +28,8 @@ function updatedLabel(days: number) {
 }
 
 /**
- * Details of the selected client on the Clients list: stage, attention,
- * period metrics with changes, assets, next step and actions. Rendered in the
+ * Details of the selected client on the Clients list: stage, period metrics
+ * with changes, assets and actions. Rendered in the
  * right column on desktop and inside a Sheet on phones (the caller decides).
  */
 export function ClientInspector({
@@ -49,7 +47,6 @@ export function ClientInspector({
   titleId?: string | undefined;
 }) {
   const title = row.business || row.name;
-  const reasons = attentionReasons(row);
   const stage = row.stage_number;
 
   return (
@@ -95,29 +92,12 @@ export function ClientInspector({
         />
       </div>
 
-      {reasons.length > 0 && (
-        <ul aria-label="Needs attention" className="flex flex-wrap gap-1.5">
-          {reasons.map((reason) => (
-            <li key={reason.key} className="max-w-full">
-              <Chip tone={toneClass.amber}>{reason.label}</Chip>
-            </li>
-          ))}
-        </ul>
-      )}
-
       <InspectorMetrics clientId={row.client_id} period={period} canWrite={canWrite} />
       <InspectorAssets
         clientId={row.client_id}
         approved={row.assets_done}
         total={row.assets_total}
       />
-
-      {row.next_step?.trim() && (
-        <section aria-label="Next step" className="rounded-xl bg-sunk px-3.5 py-3 dark:bg-fill">
-          <p className="text-xs font-semibold text-muted-foreground">Next step</p>
-          <p className="mt-1 text-[13px]">{row.next_step}</p>
-        </section>
-      )}
 
       <div className="flex gap-2.5">
         <Button asChild className="flex-1">

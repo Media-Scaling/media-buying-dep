@@ -57,12 +57,7 @@ export const CLIENT_AMOUNT_FIELDS = [
   ["monthly_ad_budget", "Monthly ad budget (USD)"],
 ] as const;
 
-export const CLIENT_LONG_TEXT_FIELDS = [
-  ["missing_from_client", "Missing from client"],
-  ["next_step", "Next step"],
-  ["links", "Links"],
-  ["notes", "Notes"],
-] as const;
+export const CLIENT_LONG_TEXT_FIELDS = [["links", "Links"]] as const;
 
 export { CLIENT_PHASES };
 

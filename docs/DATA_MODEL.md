@@ -6,20 +6,20 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 
 ## 1. Where each piece of data lives
 
-| Data                                         | Single home                                                       | Notes                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                              |
-| Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`. |
+| Data                                         | Single home                                                       | Notes                                                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                                 |
+| Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.    |
 | Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
-| Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                            |
-| Close model                                  | `clients.close_model_id` → `close_models`                         | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                 |
-| CRM                                          | `clients.crm_id` → `crms`                                         | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                         |
-| Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                           |
-| Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                 |
-| Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                      |
-| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                              |
-| History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                  |
-| Pipeline state per day                       | `client_daily_snapshots`                                          | Written only by triggers (section 10)                                                                     |
+| Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                               |
+| Close model                                  | `clients.close_model_id` → `close_models`                         | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                    |
+| CRM                                          | `clients.crm_id` → `crms`                                         | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                            |
+| Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                              |
+| Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                    |
+| Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                         |
+| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                                 |
+| History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                     |
+| Pipeline state per day                       | `client_daily_snapshots`                                          | Written only by triggers (section 10)                                                                        |
 
 ## 2. Canonical rules (all in `public.client_overview`)
 
@@ -28,29 +28,55 @@ client with the client's own columns plus every derived indicator. All screens r
 Overview, Pipeline, Clients list, client page, Assets grid counts, Reports rows, the
 action queue and `am_operation_overview`.
 
-| Rule                 | Column(s)                                   | Definition                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage n/7            | `stage_number`, `stage_total`, `stage_pct`  | Position of `phase` in the 7 stages; `NULL` when phase is `Paused`. `stage_pct = round(n × 100 / 7)`                                                                                                                                                                                                                                                                                         |
-| Assets approved of 9 | `assets_done`, `assets_total`, `assets_pct` | Count of assets with status `Approved` / count of asset rows (9); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started`                                                                                                                                                                                            |
-| VSL recorded         | `vsl_recorded`                              | The `vsl_recorded` asset is `Approved`                                                                                                                                                                                                                                                                                                                                                       |
-| Paused               | `is_paused`                                 | `phase = 'Paused'` **or** status behavior `Paused`                                                                                                                                                                                                                                                                                                                                           |
-| Churned              | `is_churned`                                | Status behavior `Churn`                                                                                                                                                                                                                                                                                                                                                                      |
-| Inactive             | `is_inactive`                               | `is_paused OR is_churned`. Inactive clients are excluded from every indicator, attention list and total                                                                                                                                                                                                                                                                                      |
-| In pipeline          | `in_pipeline`, `pipeline_column`            | Not churned. Column = `Paused` when paused, otherwise the phase; `NULL` when churned                                                                                                                                                                                                                                                                                                         |
-| Ads live             | `ads_live`                                  | `stage_number ≥ 5` (Go live, Optimize, Scale) and not inactive                                                                                                                                                                                                                                                                                                                               |
-| Building             | `is_building`                               | In pipeline, not paused, not ads live (stages 1–4)                                                                                                                                                                                                                                                                                                                                           |
-| Days since update    | `days_since_update`                         | Business-calendar days between today and `last_update` (section 3)                                                                                                                                                                                                                                                                                                                           |
-| Stalled              | `is_stalled`                                | Not inactive and `days_since_update ≥ 7` (`private.stall_days()`)                                                                                                                                                                                                                                                                                                                            |
-| Needs attention      | `attention_reasons`, `needs_attention`      | Ordered reason keys, empty for inactive clients: `not_approved` (an asset is Not approved), `waiting_on_client` (missing from client is filled), `onboarding_incomplete` (form = Missing Info), `no_report` (ads live and no report this month), `no_next_step` (next step empty), `next_step_waiting` (next step mentions wait/waiting/awaiting/pending/blocked/chase/follow up), `stalled` |
-| Risk score           | `risk_score`                                | Weights of the same reasons: 2 per not-approved asset, waiting on client 2, onboarding 1, no report 2, no next step 1, next step waiting 1, stalled 2. Used only to sort the action queue                                                                                                                                                                                                    |
-| Month to date        | `mtd_*`                                     | From `client_performance_month_to_date` (section 3)                                                                                                                                                                                                                                                                                                                                          |
+| Rule                 | Column(s)                                   | Definition                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stage n/7            | `stage_number`, `stage_total`, `stage_pct`  | Position of `phase` in the 7 stages; `NULL` when phase is `Paused`. `stage_pct = round(n × 100 / 7)`                                                                                              |
+| Assets approved of 9 | `assets_done`, `assets_total`, `assets_pct` | Count of assets with status `Approved` / count of asset rows (9); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started` |
+| VSL recorded         | `vsl_recorded`                              | The `vsl_recorded` asset is `Approved`                                                                                                                                                            |
+| Paused               | `is_paused`                                 | `phase = 'Paused'` **or** status behavior `Paused`                                                                                                                                                |
+| Churned              | `is_churned`                                | Status behavior `Churn`                                                                                                                                                                           |
+| Inactive             | `is_inactive`                               | `is_paused OR is_churned`. Inactive clients are excluded from every indicator, attention list and total                                                                                           |
+| In pipeline          | `in_pipeline`, `pipeline_column`            | Not churned. Column = `Paused` when paused, otherwise the phase; `NULL` when churned                                                                                                              |
+| Ads live             | `ads_live`                                  | `stage_number ≥ 5` (Go live, Optimize, Scale) and not inactive                                                                                                                                    |
+| Building             | `is_building`                               | In pipeline, not paused, not ads live (stages 1–4)                                                                                                                                                |
+| Days since update    | `days_since_update`                         | Business-calendar days between today and `last_update` (section 3)                                                                                                                                |
+| Stalled              | `is_stalled`                                | Not inactive and `days_since_update ≥ 7` (`private.stall_days()`)                                                                                                                                 |
+| Needs attention      | `attention_reasons`, `needs_attention`      | **Disabled since `0013` (backlog C9)**: `attention_reasons` is always an empty `text[]` and `needs_attention` always `false`. Previous rule below                                                 |
+| Risk score           | `risk_score`                                | **Disabled since `0013` (backlog C9)**: always `0`. Previous rule below                                                                                                                           |
+| Month to date        | `mtd_*`                                     | From `client_performance_month_to_date` (section 3)                                                                                                                                               |
 
 Portfolio totals: `public.portfolio_performance_month_to_date` sums `client_overview.mtd_*`
 over active clients (`NOT is_inactive`) and computes blended CTR, CPC, CPL and cost per
 booked call from the sums.
 
-The app maps reason keys to labels in `src/features/portfolio/client-overview.ts`
-(`attentionReasonLabel`); it never decides whether a reason applies.
+### Needs attention: disabled since `0013`
+
+Decision of 2026-11-30: Needs attention is off until the logic is redesigned (backlog C9).
+`0013_needs_attention_off.sql` keeps the columns with the same names, types and positions,
+so nothing that reads them breaks, but they no longer carry a signal:
+
+- `attention_reasons` = `'{}'::text[]`, `needs_attention` = `false`, `risk_score` = `0`.
+- `am_operation_overview.clients_missing_info` and `clients_no_report` count reasons, so
+  they are now always `0`.
+- Not disabled: `is_stalled` is still computed (rule above) and
+  `am_operation_overview.clients_stale` still counts it. Only its use as a reason is off.
+- `clients.next_step`, `clients.missing_from_client` and `clients.notes` are still stored,
+  exposed by `client_overview`, written by `import_clients` and logged in history; they just
+  no longer feed any rule.
+
+Previous behaviour (`0002` to `0012`), kept as the starting point for the redesign:
+
+- **Needs attention** (`attention_reasons`, `needs_attention`): ordered reason keys, empty
+  for inactive clients: `not_approved` (an asset is Not approved), `waiting_on_client`
+  (missing from client is filled), `onboarding_incomplete` (form = Missing Info),
+  `no_report` (ads live and no report this month), `no_next_step` (next step empty),
+  `next_step_waiting` (next step mentions wait/waiting/awaiting/pending/blocked/chase/follow
+  up), `stalled`. `needs_attention = cardinality(attention_reasons) > 0`.
+- **Risk score** (`risk_score`): weights of the same reasons: 2 per not-approved asset,
+  waiting on client 2, onboarding 1, no report 2, no next step 1, next step waiting 1,
+  stalled 2. Used only to sort the action queue.
+- The app mapped reason keys to labels in `src/features/portfolio/client-overview.ts`
+  (`attentionReasonLabel`); it never decided whether a reason applied.
 
 ## 3. Metrics, periods, dates
 
@@ -164,12 +190,12 @@ team-invite server function still sets invited people to `account_manager` expli
 
 **Roles** (`public.user_role`):
 
-| Role              | Reads                          | Writes                                                                 |
-| ----------------- | ------------------------------ | ---------------------------------------------------------------------- |
-| `admin`           | everything                     | everything, plus `set_user_role`                                       |
-| `manager`         | everything                     | everything except role changes                                         |
-| `account_manager` | own clients (`assigned_am_id`) | own clients, their assets, ad tests and reports                        |
-| `tech`            | own clients (none in practice) | same rules as account_manager; cannot own clients                      |
+| Role              | Reads                          | Writes                                                                          |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------- |
+| `admin`           | everything                     | everything, plus `set_user_role`                                                |
+| `manager`         | everything                     | everything except role changes                                                  |
+| `account_manager` | own clients (`assigned_am_id`) | own clients, their assets, ad tests and reports                                 |
+| `tech`            | own clients (none in practice) | same rules as account_manager; cannot own clients                               |
 | `viewer`          | every client, like a manager   | nothing; only its own profile (section 11) and its own notifications' `read_at` |
 
 Helpers (all `private`, `SECURITY DEFINER`): `can_read_all()` (active admin, manager or viewer),
@@ -339,12 +365,12 @@ columns stay out of reach. `trg_05_normalize_profile_fields` trims the values (e
 `NULL` for the three new fields; names and titles get single spaces) and rejects bad input
 with a readable message (`23514`); CHECK constraints `profiles_*_format` keep the same rules:
 
-| Column       | Rule                                                                          | Error message                                                                     |
-| ------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `full_name`  | 1 to 120 characters; once set it cannot become blank or `NULL`                | `Name cannot be blank.` / `Name must be 120 characters or fewer.`                 |
-| `job_title`  | 1 to 80 characters                                                            | `Job title must be 80 characters or fewer.`                                       |
-| `phone`      | up to 32 characters; digits, spaces and `+ ( ) - .` only; at least one digit  | `Phone must be 32 characters or fewer.` / `Phone can only contain digits, spaces and + ( ) - .` |
-| `avatar_url` | up to 1024 characters, `https://` only                                        | `Picture URL must be 1024 characters or fewer.` / `Picture URL must start with https://.` |
+| Column       | Rule                                                                         | Error message                                                                                   |
+| ------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `full_name`  | 1 to 120 characters; once set it cannot become blank or `NULL`               | `Name cannot be blank.` / `Name must be 120 characters or fewer.`                               |
+| `job_title`  | 1 to 80 characters                                                           | `Job title must be 80 characters or fewer.`                                                     |
+| `phone`      | up to 32 characters; digits, spaces and `+ ( ) - .` only; at least one digit | `Phone must be 32 characters or fewer.` / `Phone can only contain digits, spaces and + ( ) - .` |
+| `avatar_url` | up to 1024 characters, `https://` only                                       | `Picture URL must be 1024 characters or fewer.` / `Picture URL must start with https://.`       |
 
 **Avatars bucket.** Storage bucket `avatars`: public (pictures are served by their public URL),
 2 MB per file, `image/png`, `image/jpeg`, `image/webp`. Path convention:
@@ -364,7 +390,7 @@ no other event is written for the move.
 - `transfer_clients(assignments jsonb) RETURNS integer`: active admins and managers only
   (`42501`); at least one row (`22023`), at most 1000. Returns how many clients changed owner.
 - `offboard_team_member(target_user_id, reassign_to_id DEFAULT NULL, client_assignments jsonb
-  DEFAULT NULL)` replaces the two-argument version. `client_assignments` splits the portfolio
+DEFAULT NULL)` replaces the two-argument version. `client_assignments` splits the portfolio
   (every listed client must belong to the person leaving and go to someone else);
   `reassign_to_id` is the owner of every client not listed. Every client must get an owner and
   the person must own zero clients afterwards. Since `0011` a viewer can no longer receive a
@@ -375,12 +401,12 @@ no other event is written for the move.
 
 Errors the app should expect (all `RAISE` messages, shown as-is):
 
-| Code    | Message                                                                                  |
-| ------- | ---------------------------------------------------------------------------------------- |
-| `42501` | `Only active managers can transfer clients.` / `Only active managers can offboard team members.` |
-| `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.` |
-| `P0002` | `Assignment N: client not found.`                                                        |
-| `23514` | `Choose an active Client Partner for client "X".` / `Tech and Viewer users cannot own clients (client "X").` |
+| Code    | Message                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `42501` | `Only active managers can transfer clients.` / `Only active managers can offboard team members.`                                                                                                                                                                                                                                                                                                                                                                                       |
+| `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.`                                                                                                                                          |
+| `P0002` | `Assignment N: client not found.`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `23514` | `Choose an active Client Partner for client "X".` / `Tech and Viewer users cannot own clients (client "X").`                                                                                                                                                                                                                                                                                                                                                                           |
 | `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Client Partner to receive this portfolio.` / `Choose an active Client Partner for the portfolio.` / `Tech and Viewer users cannot own a client portfolio.` / `This person still owns clients. Choose a new owner for every client before deactivating.` |
 
 ## 12. Close model and CRM lists (migration `0012`)
@@ -412,7 +438,7 @@ assigned (`23514`, `Close model "X" is archived and cannot be newly assigned.` /
 **RPCs (managers only, `42501` otherwise; run as the caller):**
 
 - `import_close_models(names text[])` / `import_crms(names text[])` → `TABLE (id uuid, name
-  text, outcome text)`. Upsert a pasted list by case-insensitive name; outcome `created`,
+text, outcome text)`. Upsert a pasted list by case-insensitive name; outcome `created`,
   `restored` (an archived match is un-archived) or `existing`. 1 to 500 names (`22023`); blank
   names ignored, repeats counted once; names over 120 characters rejected (`22001`).
 - `reorder_close_models(ids uuid[])` / `reorder_crms(ids uuid[])` → `void`. Set `sort_order`

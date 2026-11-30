@@ -194,9 +194,6 @@ export type AmOperationRow = {
   assets_total: number;
   assets_awaiting_approval: number;
   assets_not_approved: number;
-  clients_missing_info: number;
-  clients_stale: number;
-  clients_no_report: number;
   ad_tests_live: number;
   spend: number;
   leads: number;

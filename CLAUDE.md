@@ -31,12 +31,14 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 |---|---|---|---|
 | C1 | Design review of every screen (phase 4) | Planned | Visual reference in `C:\Projetos\Media Scaling\contexto\design-media-buying-hub.md`. |
 | C2 | Clicking a client name in the Clients list scrolls the page to the top | Done 2026-11-25 (v1.0.001) | Opening/closing the inspector no longer resets scroll. |
-| C3 | Next step becomes a fixed option per stage; the Missing from client field goes away | To define | Jesiel defines each stage's options. Current columns: `clients.next_step` and `clients.missing_from_client`. Removal needs a migration and a review of the `client_overview` view. |
+| C3 | No free text in the client process: the flow is the fixed, linear stage sequence | Done 2026-11-30 (v1.0.008) | Decided 2026-11-30: Next step, Missing from client and Notes leave the UI (no per-stage options, no "waiting on client" flag). Columns stay in the database until C10. Needs attention turned off entirely (migration 0013) until C9. |
 | C4 | Close Model as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: Application, Webinar, VSL, Challenge, Workshop, DM / Chat (replaces 1 Call / 2 Calls). Managed in Settings > Client lists. Migration 0012. Old `clients.close_model` column still to drop (destructive, needs OK). |
 | C5 | CRM as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: GoHighLevel, HubSpot, Salesforce, Close. Managed in Settings > Client lists. Migration 0012. Old `clients.crm` column still to drop (destructive, needs OK). |
 | C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | To define | May lead to a full process review (7 stages, `client_overview` rules). Do after C3. |
 | C7 | One Users screen for everyone in the system; whether a user is a CP or anything else comes from the role or title assigned to them | To define | Added 2026-11-30. The type is `profiles.role` (decided 2026-11-30), not the job title. Ties in with F4. |
 | C8 | Clients tab: column header spacing is too tight | Planned | Added 2026-11-30. Can go in with C1. |
+| C9 | Redesign the Needs attention logic | To define | Added 2026-11-30. Turned off in 0013; the previous rules are kept in `docs/DATA_MODEL.md` as a starting point. |
+| C10 | Database cleanup sprint | To define | Added 2026-11-30. Drop the columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, and the disabled attention columns once C9 is decided. Destructive: needs Jesiel's OK. |
 
 ### Features
 

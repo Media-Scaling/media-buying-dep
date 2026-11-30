@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       {
         name: "description",
         content:
-          "Every ads client's progress: clients per delivery stage, VSLs recorded, ads live and who needs attention.",
+          "Every ads client's progress: clients per delivery stage, VSLs recorded and ads live.",
       },
       { property: "og:title", content: "Overview | Media Buying Hub" },
       { property: "og:description", content: "Every ads client's progress at a glance." },

@@ -5,8 +5,8 @@ type Enums = Database["public"]["Enums"];
 /**
  * One row of public.client_overview: the canonical read model every screen and
  * report uses for client indicators. Each rule (stage n/7, assets approved of 9,
- * VSL recorded, paused, inactive, ads live, building, stalled, needs attention,
- * risk score, month to date) is computed once, in that view. The app only
+ * VSL recorded, paused, inactive, ads live, building, stalled, risk score,
+ * month to date) is computed once, in that view. The app only
  * renders these values; it never recomputes them. See docs/DATA_MODEL.md.
  */
 export type ClientOverviewRow = {
@@ -36,10 +36,7 @@ export type ClientOverviewRow = {
   website_platform: string | null;
   ad_account_id: string | null;
   phase: Enums["client_phase"];
-  missing_from_client: string | null;
-  next_step: string | null;
   links: string | null;
-  notes: string | null;
   last_update: string;
   created_at: string;
   updated_at: string;
@@ -69,8 +66,6 @@ export type ClientOverviewRow = {
   is_building: boolean;
   days_since_update: number;
   is_stalled: boolean;
-  attention_reasons: AttentionReasonKey[];
-  needs_attention: boolean;
   risk_score: number;
   mtd_report_count: number;
   mtd_covered_from: string | null;
@@ -108,11 +103,37 @@ export type ClientOverviewRow = {
 };
 
 /**
- * A client record as edited in forms: the clients table columns plus the CP
- * name from client_overview for display (clients.client_partner, the old text
- * mirror, was dropped in 0010; the name is never written back).
+ * A client record as edited in forms: the clients table columns the app reads
+ * and writes, plus the CP name from client_overview for display
+ * (clients.client_partner, the old text mirror, was dropped in 0010; the name
+ * is never written back). The free-text process fields still in the table are
+ * no longer part of the app, so they are left out on purpose.
  */
-export type ClientRecord = Tables<"clients"> & {
+export type ClientRecord = Pick<
+  Tables<"clients">,
+  | "id"
+  | "name"
+  | "business"
+  | "client_partner_id"
+  | "assigned_am_id"
+  | "status_id"
+  | "offer"
+  | "niche_id"
+  | "onboarding_form"
+  | "ticket"
+  | "close_model"
+  | "close_model_id"
+  | "monthly_ad_budget"
+  | "crm"
+  | "crm_id"
+  | "website_platform"
+  | "ad_account_id"
+  | "phase"
+  | "links"
+  | "last_update"
+  | "created_at"
+  | "updated_at"
+> & {
   /** CP name from client_partners (display only; edit client_partner_id). */
   client_partner: string | null;
   /** Close model name from close_models (display only; edit close_model_id). */
@@ -120,69 +141,6 @@ export type ClientRecord = Tables<"clients"> & {
   /** CRM name from crms (display only; edit crm_id). */
   crm_name: string | null;
 };
-
-/** Reason keys produced by client_overview.attention_reasons, in urgency order. */
-export const ATTENTION_REASON_KEYS = [
-  "not_approved",
-  "waiting_on_client",
-  "onboarding_incomplete",
-  "no_report",
-  "no_next_step",
-  "next_step_waiting",
-  "stalled",
-] as const;
-export type AttentionReasonKey = (typeof ATTENTION_REASON_KEYS)[number];
-
-export type AttentionReason = {
-  key: AttentionReasonKey;
-  label: string;
-  tone: "critical" | "warning";
-};
-
-type ReasonRow = Pick<
-  ClientOverviewRow,
-  | "attention_reasons"
-  | "assets_not_approved"
-  | "missing_from_client"
-  | "next_step"
-  | "days_since_update"
->;
-
-/** Display label of one reason. The rule itself lives in the database. */
-export function attentionReasonLabel(key: AttentionReasonKey, row: ReasonRow): string {
-  switch (key) {
-    case "not_approved":
-      return `${row.assets_not_approved} asset${row.assets_not_approved === 1 ? "" : "s"} not approved`;
-    case "waiting_on_client":
-      return `Waiting on client: ${row.missing_from_client?.trim() ?? ""}`;
-    case "onboarding_incomplete":
-      return "Onboarding form incomplete";
-    case "no_report":
-      return "No report this month";
-    case "no_next_step":
-      return "Next step missing";
-    case "next_step_waiting":
-      return `Next step waiting: ${row.next_step?.trim() ?? ""}`;
-    case "stalled":
-      return `No update in ${row.days_since_update} days`;
-  }
-}
-
-/** The client's attention reasons with labels, in the order the database ranks them. */
-export function attentionReasons(row: ReasonRow): AttentionReason[] {
-  return row.attention_reasons.map((key) => ({
-    key,
-    label: attentionReasonLabel(key, row),
-    tone: key === "not_approved" ? "critical" : "warning",
-  }));
-}
-
-export function hasReason(
-  row: Pick<ClientOverviewRow, "attention_reasons">,
-  key: AttentionReasonKey,
-) {
-  return row.attention_reasons.includes(key);
-}
 
 const NUMERIC_FIELDS = [
   "ticket",
@@ -210,7 +168,7 @@ const NUMERIC_FIELDS = [
 /**
  * Normalizes a raw view row: PostgREST returns numeric columns as numbers or
  * strings depending on size, and every view column is nullable in the
- * generated types. Unknown reason keys are dropped instead of crashing.
+ * generated types.
  */
 export function toClientOverviewRow(raw: Record<string, unknown>): ClientOverviewRow {
   const row = { ...raw } as Record<string, unknown>;
@@ -218,12 +176,6 @@ export function toClientOverviewRow(raw: Record<string, unknown>): ClientOvervie
     const value = row[field];
     row[field] = value === null || value === undefined || value === "" ? null : Number(value);
   }
-  const reasons = Array.isArray(row["attention_reasons"])
-    ? (row["attention_reasons"] as string[])
-    : [];
-  row["attention_reasons"] = reasons.filter((key): key is AttentionReasonKey =>
-    (ATTENTION_REASON_KEYS as readonly string[]).includes(key),
-  );
   return row as unknown as ClientOverviewRow;
 }
 
@@ -251,10 +203,7 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     website_platform: row.website_platform,
     ad_account_id: row.ad_account_id,
     phase: row.phase,
-    missing_from_client: row.missing_from_client,
-    next_step: row.next_step,
     links: row.links,
-    notes: row.notes,
     last_update: row.last_update,
     created_at: row.created_at,
     updated_at: row.updated_at,

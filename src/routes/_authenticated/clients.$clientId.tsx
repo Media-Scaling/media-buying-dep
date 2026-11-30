@@ -214,12 +214,6 @@ function ClientDetailPage() {
             {stage ? `Stage ${stage} of ${DELIVERY_STAGE_COUNT} · ${client.phase}` : "Paused"}
           </p>
           <StageBar phase={client.phase} stage={stage} showLabel={false} />
-          {client.next_step?.trim() && (
-            <div className="mt-3.5 rounded-lg bg-background px-3.5 py-3">
-              <p className="text-xs font-semibold text-muted-foreground">Next step</p>
-              <p className="mt-0.5 text-[13px]">{client.next_step}</p>
-            </div>
-          )}
         </div>
       </PageBand>
 

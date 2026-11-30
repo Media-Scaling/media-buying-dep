@@ -62,7 +62,8 @@ BEGIN
       format('%s/%s %s%%', o.assets_done, o.assets_total, o.assets_pct)),
     ('asset buckets', o.assets_sent = 1 AND o.assets_not_approved = 1 AND o.assets_not_started = 4, ''),
     ('VSL recorded = vsl_recorded asset Approved', o.vsl_recorded, ''),
-    ('not approved => attention + risk 2 per asset', 'not_approved' = ANY (o.attention_reasons) AND o.risk_score = 2,
+    ('not approved asset: attention off since 0013 (no reason, risk 0)',
+      o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention AND o.risk_score = 0,
       format('%s risk=%s', o.attention_reasons, o.risk_score));
   UPDATE public.client_assets SET status = 'Sent' WHERE client_id = c AND asset = 'vsl_recorded';
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
@@ -79,26 +80,30 @@ BEGIN
   UPDATE public.clients SET last_update = now() - interval '7 days' WHERE id = c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
-    ('7 days: stalled, needs attention, risk 2', o.is_stalled AND o.attention_reasons = ARRAY['stalled'] AND o.risk_score = 2,
+    ('7 days: stalled, but attention off since 0013 (no reason, risk 0)',
+      o.is_stalled AND o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention AND o.risk_score = 0,
       format('%s risk=%s', o.attention_reasons, o.risk_score)),
     ('days counted on the business calendar', o.days_since_update = today - private.business_date(now() - interval '7 days'), '');
 
-  -- Each attention reason, in urgency order.
+  -- Needs attention is disabled since 0013 (backlog C9): the inputs of every
+  -- previous reason (waiting on client, onboarding, no report, no next step,
+  -- next step waiting) yield no reason, needs_attention false and risk 0.
   INSERT INTO public.clients (name, business, phase, status_id, missing_from_client, onboarding_form, next_step)
   VALUES ('Rule reasons', 'Rules', 'Go live', active_status, 'Logo', 'Missing Info', NULL) RETURNING id INTO c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
-    ('reasons: waiting on client, onboarding, no report, no next step',
-      o.attention_reasons = ARRAY['waiting_on_client', 'onboarding_incomplete', 'no_report', 'no_next_step']
-      AND o.risk_score = 2 + 1 + 2 + 1, format('%s risk=%s', o.attention_reasons, o.risk_score));
+    ('attention off: missing from client, onboarding Missing Info, no report, no next step',
+      o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention AND o.risk_score = 0,
+      format('%s risk=%s', o.attention_reasons, o.risk_score));
   UPDATE public.clients SET missing_from_client = '  ', onboarding_form = 'Filled',
     next_step = 'Follow up with CP' WHERE id = c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
-    ('blank missing is not waiting; follow-up next step is waiting',
-      o.attention_reasons = ARRAY['no_report', 'next_step_waiting'], o.attention_reasons::text);
+    ('attention off: follow-up next step',
+      o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention AND o.risk_score = 0,
+      o.attention_reasons::text);
 
-  -- Paused (by status or by phase) and churned: inactive, never attention.
+  -- Paused (by status or by phase) and churned: inactive.
   UPDATE public.clients SET status_id = paused_status, phase = 'Scale' WHERE id = c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
@@ -134,7 +139,7 @@ BEGIN
     ('month to date uses the business calendar window',
       (SELECT window_start = date_trunc('month', today)::date AND window_end = today
        FROM public.client_performance_month_to_date WHERE client_id = c), ''),
-    ('MTD: report found, live client no longer flagged no_report', o.mtd_report_count = 2 AND NOT ('no_report' = ANY (o.attention_reasons)),
+    ('MTD: report found, no attention reason', o.mtd_report_count = 2 AND o.attention_reasons = ARRAY[]::text[],
       format('reports=%s reasons=%s', o.mtd_report_count, o.attention_reasons)),
     ('MTD CPL = MTD spend / MTD leads', o.mtd_cpl = round(o.mtd_spend / o.mtd_leads, 2),
       format('spend=%s leads=%s cpl=%s', o.mtd_spend, o.mtd_leads, o.mtd_cpl));

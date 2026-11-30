@@ -35,8 +35,6 @@ DECLARE
   events_before integer;
   ev public.activity_events%ROWTYPE;
   lu timestamptz;
-  progress_done integer;
-  risk_done integer;
   grid_status public.asset_status;
 
 BEGIN
@@ -56,7 +54,7 @@ BEGIN
   UPDATE public.clients SET last_update = now() - interval '10 days' WHERE id = test_id;
   SELECT * INTO o FROM public.client_overview WHERE client_id = test_id;
   INSERT INTO e2e_checks (check_name, passed, detail) VALUES
-    ('stalled after 10 days', o.is_stalled AND 'stalled' = ANY (o.attention_reasons) AND o.needs_attention,
+    ('stalled after 10 days, attention off since 0013', o.is_stalled AND o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention,
       format('days=%s reasons=%s', o.days_since_update, o.attention_reasons)),
     ('bookkeeping-only change logs nothing', NOT EXISTS (SELECT 1 FROM public.activity_events WHERE client_id = test_id AND event_type = 'client.updated'), '');
 
@@ -68,8 +66,6 @@ BEGIN
 
   SELECT last_update INTO lu FROM public.clients WHERE id = test_id;
   SELECT * INTO o FROM public.client_overview WHERE client_id = test_id;
-  SELECT assets_done INTO progress_done FROM public.client_progress WHERE client_id = test_id;
-  SELECT assets_done INTO risk_done FROM public.client_risk_overview WHERE client_id = test_id;
   SELECT status INTO grid_status FROM public.client_assets WHERE client_id = test_id AND asset = 'vsl_recorded';
   SELECT coalesce(sum(assets_done), 0) INTO assets_after FROM public.am_operation_overview;
   SELECT * INTO ev FROM public.activity_events
@@ -79,11 +75,9 @@ BEGIN
     ('last_update moved to now()', lu = now(), lu::text),
     ('Overview/Pipeline/client page (client_overview): 1/9 approved, VSL recorded, 11%', o.assets_done = 1 AND o.vsl_recorded AND o.assets_pct = 11,
       format('done=%s vsl=%s pct=%s', o.assets_done, o.vsl_recorded, o.assets_pct)),
-    ('no longer stalled', NOT o.is_stalled AND o.days_since_update = 0 AND NOT ('stalled' = ANY (o.attention_reasons)),
+    ('no longer stalled', NOT o.is_stalled AND o.days_since_update = 0 AND o.attention_reasons = ARRAY[]::text[],
       format('days=%s reasons=%s', o.days_since_update, o.attention_reasons)),
     ('Assets grid cell (client_assets)', grid_status = 'Approved', grid_status::text),
-    ('compat client_progress', progress_done = 1, progress_done::text),
-    ('compat client_risk_overview', risk_done = 1, risk_done::text),
     ('manager aggregate (am_operation_overview) +1', assets_after = assets_before + 1, format('%s -> %s', assets_before, assets_after)),
     ('asset.updated event: who / what / old -> new', ev.actor_id = actor
        AND ev.payload->>'asset' = 'vsl_recorded'
@@ -111,9 +105,10 @@ BEGIN
     ('client.updated event with from/to', ev.payload #>> '{changes,phase,from}' = 'Build'
        AND ev.payload #>> '{changes,phase,to}' = 'Go live'
        AND ev.payload #>> '{changes,next_step,to}' = 'Waiting on CP for ad account', ev.payload::text),
-    ('Go live: ads live, stage 5/7, no report this month, next step waiting', o.ads_live AND o.stage_number = 5
-       AND o.pipeline_column = 'Go live' AND 'no_report' = ANY (o.attention_reasons)
-       AND 'next_step_waiting' = ANY (o.attention_reasons), format('reasons=%s', o.attention_reasons));
+    ('Go live: ads live, stage 5/7, no report and waiting next step raise no attention (0013)',
+       o.ads_live AND o.stage_number = 5 AND o.pipeline_column = 'Go live'
+       AND o.attention_reasons = ARRAY[]::text[] AND NOT o.needs_attention AND o.risk_score = 0,
+       format('reasons=%s', o.attention_reasons));
 
   -- 6. Paused by phase with an Active status: paused everywhere, no attention
   UPDATE public.clients SET phase = 'Paused' WHERE id = test_id;

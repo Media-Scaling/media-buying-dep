@@ -25,10 +25,7 @@ export const CLIENT_IMPORT_HEADERS = [
   "website_platform",
   "ad_account_id",
   "phase",
-  "missing_from_client",
-  "next_step",
   "links",
-  "notes",
 ] as const;
 
 export type ClientImportHeader = (typeof CLIENT_IMPORT_HEADERS)[number];
@@ -57,10 +54,7 @@ export type ClientImportPayload = { status: ClientStatus; client_partner: string
   | "website_platform"
   | "ad_account_id"
   | "phase"
-  | "missing_from_client"
-  | "next_step"
   | "links"
-  | "notes"
 >;
 
 export type ClientImportIssue = {
@@ -113,6 +107,12 @@ type CsvRecord = { line: number; cells: string[] };
 
 const REQUIRED_HEADERS = ["name"] as const;
 const HEADER_SET = new Set<string>(CLIENT_IMPORT_HEADERS);
+/**
+ * Columns of older templates that the app no longer reads (the process is a fixed
+ * sequence of stages, so there is no free-text next step, missing item or note).
+ * A file that still has them imports normally; their values are dropped.
+ */
+const RETIRED_HEADERS = new Set<string>(["missing_from_client", "next_step", "notes"]);
 const DEFAULT_MAX_ROWS = 500;
 
 export const CLIENT_IMPORT_TEMPLATE_FILENAME = "media-buying-client-import.csv";
@@ -143,6 +143,7 @@ export function validateClientImportCsv(
   const seenHeaders = new Set<string>();
 
   normalizedHeaders.forEach((header, index) => {
+    if (RETIRED_HEADERS.has(header)) return;
     if (!header) {
       documentIssues.push({
         rowNumber: headerRecord.line,
@@ -301,10 +302,7 @@ function validateRow(
     website_platform: nullableText(raw.website_platform),
     ad_account_id: nullableText(raw.ad_account_id),
     phase: parseEnum(raw.phase, CLIENT_PHASES, "Onboarding", "phase", record.line, issues),
-    missing_from_client: nullableText(raw.missing_from_client),
-    next_step: nullableText(raw.next_step),
     links: nullableText(raw.links),
-    notes: nullableText(raw.notes),
   };
 
   return {

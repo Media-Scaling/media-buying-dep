@@ -10,57 +10,13 @@ import {
   PIPELINE_STAGES,
   compareOperationalRows,
   isInactiveAccount,
-  isMissingNextAction,
-  isMissingReport,
-  isStaleAccount,
-  isWaitingOnClient,
-  needsActionReasons,
-  needsOperationalAction,
-  nextActionFor,
   operationStageTone,
   operationalStage,
   pipelineStageFor,
   type PipelineStageKey,
 } from "@/features/operations/model/account-operation";
 
-type UrgencyFilter =
-  "needs-action" | "not-approved" | "waiting-client" | "no-report" | "missing-action" | "stale";
-
-type QueueFilter = UrgencyFilter | `stage:${PipelineStageKey}` | "inactive" | "all";
-
-const URGENCY_CARDS: Array<{
-  filter: UrgencyFilter;
-  label: string;
-  tone?: "critical" | "attention";
-  hint: string;
-}> = [
-  {
-    filter: "needs-action",
-    label: "Needs action",
-    tone: "attention",
-    hint: "Any reason below",
-  },
-  {
-    filter: "not-approved",
-    label: "Not approved",
-    tone: "critical",
-    hint: "Asset rejected by the client",
-  },
-  {
-    filter: "waiting-client",
-    label: "Waiting on client",
-    tone: "attention",
-    hint: "Missing from client",
-  },
-  { filter: "no-report", label: "No report", tone: "attention", hint: "Live, nothing this month" },
-  {
-    filter: "missing-action",
-    label: "Missing next step",
-    tone: "attention",
-    hint: "Nothing defined",
-  },
-  { filter: "stale", label: "Stalled 7d+", tone: "attention", hint: "No update" },
-];
+type QueueFilter = "active" | `stage:${PipelineStageKey}` | "inactive" | "all";
 
 export function AccountOperationQueue({
   risks,
@@ -73,14 +29,14 @@ export function AccountOperationQueue({
 }) {
   const [amFilter, setAmFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [queueFilter, setQueueFilter] = useState<QueueFilter>("needs-action");
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("active");
 
   const amName = useMemo(() => {
     const map = new Map(accountManagers.map((am) => [am.id, amDisplayName(am)]));
     return (id: string | null) => (id ? (map.get(id) ?? "Unassigned") : "Unassigned");
   }, [accountManagers]);
 
-  // Cards and table read the same scoped list, so the numbers always match the rows.
+  // Stage cards and table read the same scoped list, so the numbers always match the rows.
   const scoped = useMemo(() => {
     const term = search.trim().toLowerCase();
     return risks
@@ -92,7 +48,6 @@ export function AccountOperationQueue({
     const count = (filter: QueueFilter) =>
       scoped.filter((row) => matchesQueueFilter(row, filter)).length;
     const map = new Map<QueueFilter, number>();
-    for (const card of URGENCY_CARDS) map.set(card.filter, count(card.filter));
     for (const stage of PIPELINE_STAGES) map.set(`stage:${stage.key}`, count(`stage:${stage.key}`));
     map.set("inactive", count("inactive"));
     return map;
@@ -111,23 +66,8 @@ export function AccountOperationQueue({
           {isManager ? "Account operations" : "My action queue"}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Use this queue to decide what needs to move today. Click a card to filter the accounts
-          below.
+          Every account and the stage it is in. Click a stage to filter the accounts below.
         </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {URGENCY_CARDS.map((card) => (
-          <QueueFilterCard
-            key={card.filter}
-            label={card.label}
-            hint={card.hint}
-            value={counts.get(card.filter) ?? 0}
-            active={queueFilter === card.filter}
-            tone={card.tone}
-            onClick={() => setQueueFilter(card.filter)}
-          />
-        ))}
       </div>
 
       <div className="rounded-xl bg-card shadow-card p-3">
@@ -190,11 +130,7 @@ export function AccountOperationQueue({
           onChange={(event) => setQueueFilter(event.target.value as QueueFilter)}
           className="h-9 rounded-md border border-input bg-background px-2 text-sm"
         >
-          {URGENCY_CARDS.map((card) => (
-            <option key={card.filter} value={card.filter}>
-              {card.label}
-            </option>
-          ))}
+          <option value="active">Active accounts</option>
           {PIPELINE_STAGES.map((stage) => (
             <option key={stage.key} value={`stage:${stage.key}`}>
               Stage: {stage.label}
@@ -210,13 +146,11 @@ export function AccountOperationQueue({
       </div>
 
       <div className="overflow-x-auto rounded-xl bg-card shadow-card">
-        <table className={cn("w-full text-sm", isManager ? "min-w-[1120px]" : "min-w-[980px]")}>
+        <table className={cn("w-full text-sm", isManager ? "min-w-[760px]" : "min-w-[640px]")}>
           <thead className="border-b border-border text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Client</th>
               <th className="px-3 py-2 font-medium">Stage</th>
-              <th className="px-3 py-2 font-medium">Missing from client</th>
-              <th className="px-3 py-2 font-medium">Next step</th>
               <th className="px-3 py-2 font-medium">Assets</th>
               <th className="px-3 py-2 font-medium">Last update</th>
               <th className="px-3 py-2 font-medium">Idle for</th>
@@ -227,7 +161,7 @@ export function AccountOperationQueue({
             {rows.length === 0 && (
               <tr>
                 <td
-                  colSpan={isManager ? 8 : 7}
+                  colSpan={isManager ? 6 : 5}
                   className="px-3 py-8 text-center text-muted-foreground"
                 >
                   No accounts match this view.
@@ -255,62 +189,9 @@ function matchesQueueFilter(row: ClientOverviewRow, filter: QueueFilter) {
   // Inactive accounts never count toward a queue indicator; they have their own view.
   if (filter === "inactive") return isInactiveAccount(row);
   if (isInactiveAccount(row)) return false;
-  if (filter === "needs-action") return needsOperationalAction(row);
-  if (filter === "not-approved") return row.assets_not_approved > 0;
-  if (filter === "waiting-client") return isWaitingOnClient(row);
-  if (filter === "no-report") return isMissingReport(row);
-  if (filter === "missing-action") return isMissingNextAction(row);
-  if (filter === "stale") return isStaleAccount(row);
+  if (filter === "active") return true;
   if (filter.startsWith("stage:")) return `stage:${pipelineStageFor(row)}` === filter;
   return true;
-}
-
-function QueueFilterCard({
-  label,
-  hint,
-  value,
-  active,
-  tone,
-  onClick,
-}: {
-  label: string;
-  hint?: string | undefined;
-  value: number;
-  active: boolean;
-  tone?: "critical" | "attention" | undefined;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-xl bg-card p-3 text-left shadow-card transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
-        active && "bg-primary-soft shadow-[0_0_0_1px_var(--primary)] hover:bg-primary-soft",
-      )}
-    >
-      <p
-        className={cn(
-          "text-xs font-semibold text-muted-foreground",
-          tone === "critical" && "text-destructive",
-          tone === "attention" && "text-warning",
-        )}
-      >
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-2 text-2xl font-bold leading-none tabular-nums",
-          tone === "critical" && "text-destructive",
-          tone === "attention" && "text-warning",
-        )}
-      >
-        {value}
-      </p>
-      {hint && <p className="mt-1.5 truncate text-[11px] text-muted-foreground">{hint}</p>}
-    </button>
-  );
 }
 
 function AccountOperationRow({
@@ -326,8 +207,6 @@ function AccountOperationRow({
 }) {
   const inactive = isInactiveAccount(row);
   const stage = inactive ? statusName : operationalStage(row);
-  const nextAction = nextActionFor(row);
-  const reasons = needsActionReasons(row);
 
   return (
     <tr className="border-b border-border align-top last:border-0 hover:bg-muted/35">
@@ -340,42 +219,9 @@ function AccountOperationRow({
           {row.name}
         </Link>
         {row.business && <p className="text-[11px] text-muted-foreground">{row.business}</p>}
-        {reasons.length > 0 && (
-          <div className="mt-1.5 flex max-w-[260px] flex-wrap gap-1">
-            {reasons.map((reason) => (
-              <span
-                key={reason.label}
-                className={cn(
-                  "rounded px-1.5 py-0.5 text-[11px] font-medium",
-                  reason.tone === "critical" && "bg-destructive-soft text-destructive",
-                  reason.tone === "warning" && "bg-warning-soft text-warning",
-                  reason.tone === "neutral" && "bg-muted text-muted-foreground",
-                )}
-              >
-                {reason.label}
-              </span>
-            ))}
-          </div>
-        )}
       </td>
       <td className="px-3 py-3">
         <Chip tone={operationStageTone(row)}>{stage}</Chip>
-      </td>
-      <td className="max-w-[220px] px-3 py-3">
-        {row.missing_from_client?.trim() ? (
-          <p className="line-clamp-2 text-xs text-warning">{row.missing_from_client}</p>
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
-        )}
-      </td>
-      <td className="max-w-[250px] px-3 py-3">
-        {nextAction ? (
-          <p className="line-clamp-2 font-medium">{nextAction}</p>
-        ) : inactive ? (
-          <span className="text-muted-foreground">—</span>
-        ) : (
-          <span className="font-medium text-warning">Define next step</span>
-        )}
       </td>
       <td className="px-3 py-3 text-xs tabular-nums">
         {row.assets_done}/{row.assets_total} approved

@@ -10,12 +10,8 @@ export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries"
 export { operationsKeys } from "./query-keys";
 export {
   compareOperationalRows,
-  needsActionReasons,
-  needsOperationalAction,
-  nextActionFor,
   operationalStage,
   operationStageTone,
-  riskSignals,
 } from "./model/account-operation";
 export {
   SETUP_STATUS,

@@ -36,8 +36,8 @@ export function OperationPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {isManager
-            ? "Prioritize accounts, compare workload, and monitor delivery across the whole team."
-            : "See what needs your attention today and move each account to its next milestone."}
+            ? "See every account by stage, compare workload, and monitor delivery across the whole team."
+            : "See where each of your accounts is and move it to its next stage."}
         </p>
       </div>
 

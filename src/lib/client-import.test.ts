@@ -49,8 +49,8 @@ const lists = { clientPartners, niches, closeModels, crms };
 
 const valid = validateClientImportCsv(
   [
-    "name,business,client_partner,status,offer,niche,ticket,close_model,crm,phase,notes",
-    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000", dm  /  chat ,hubspot,go live,"A ""quoted"" note"',
+    "name,business,client_partner,status,offer,niche,ticket,close_model,crm,phase,links,notes",
+    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000", dm  /  chat ,hubspot,go live,"A ""quoted"" link",old note',
   ].join("\n"),
   { actor: manager, accountManagers, defaultAssignedAmId: cp.id, ...lists },
 );
@@ -80,7 +80,9 @@ assert.equal(valid.rows[0]?.payload?.phase, "Go live");
 assert.equal(valid.rows[0]?.payload?.assigned_am_id, cp.id);
 assert.equal(valid.rows[0]?.payload?.client_partner, "Andy Flores");
 assert.equal(valid.rows[0]?.payload?.client_partner_id, "cp-andy");
-assert.equal(valid.rows[0]?.payload?.notes, 'A "quoted" note');
+assert.equal(valid.rows[0]?.payload?.links, 'A "quoted" link');
+assert.equal(valid.issues.length, 0, "a retired column from an old template is not an error");
+assert.equal("notes" in (valid.rows[0]?.payload ?? {}), false, "a retired column is not sent");
 
 const defaults = validateClientImportCsv("name\nSolo", {
   actor: cp,
@@ -171,7 +173,7 @@ assert.match(
 
 const multiline = validateClientImportCsv(
   [
-    "name,business,owner_email,notes",
+    "name,business,owner_email,links",
     'One,A,other@example.com,"first line',
     'second line"',
     "Two,B,cp@example.com,plain note",
@@ -180,7 +182,7 @@ const multiline = validateClientImportCsv(
 );
 assert.equal(multiline.canImport, true);
 assert.equal(multiline.rows.length, 2);
-assert.equal(multiline.rows[0]?.payload?.notes, "first line\r\nsecond line");
+assert.equal(multiline.rows[0]?.payload?.links, "first line\r\nsecond line");
 assert.equal(multiline.rows[0]?.payload?.assigned_am_id, otherCp.id);
 assert.equal(multiline.rows[1]?.rowNumber, 4);
 

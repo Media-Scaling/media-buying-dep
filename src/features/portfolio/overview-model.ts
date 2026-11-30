@@ -1,14 +1,10 @@
 import { CLIENT_PHASES, type ClientPhase } from "../../lib/am.ts";
-import {
-  attentionReasons as reasonsFor,
-  type AttentionReason,
-  type ClientOverviewRow,
-} from "./client-overview.ts";
+import type { ClientOverviewRow } from "./client-overview.ts";
 
 /**
  * Overview and Pipeline helpers. They only read the flags computed by the
- * client_overview view (in_pipeline, is_paused, pipeline_column, ads_live,
- * attention_reasons); no rule is recomputed here.
+ * client_overview view (in_pipeline, is_paused, pipeline_column, ads_live);
+ * no rule is recomputed here.
  */
 
 /** Pipeline columns: the 7 delivery stages plus Paused. */
@@ -43,29 +39,4 @@ export function stageDistribution<T extends PipelineRow>(rows: readonly T[]) {
     if (column) counts.set(column, (counts.get(column) ?? 0) + 1);
   }
   return PIPELINE_COLUMNS.map((phase) => ({ phase, count: counts.get(phase) ?? 0 }));
-}
-
-type AttentionRow = Pick<
-  ClientOverviewRow,
-  | "attention_reasons"
-  | "assets_not_approved"
-  | "missing_from_client"
-  | "next_step"
-  | "days_since_update"
->;
-
-/** Why a client needs attention (labels for client_overview.attention_reasons). */
-export function attentionReasons(row: AttentionRow): AttentionReason[] {
-  return reasonsFor(row);
-}
-
-/** Clients that need attention, most reasons first, then the longest without update. */
-export function needsAttention<T extends AttentionRow>(rows: readonly T[]) {
-  return rows
-    .map((row) => ({ row, reasons: attentionReasons(row) }))
-    .filter((entry) => entry.reasons.length > 0)
-    .sort(
-      (a, b) =>
-        b.reasons.length - a.reasons.length || b.row.days_since_update - a.row.days_since_update,
-    );
 }

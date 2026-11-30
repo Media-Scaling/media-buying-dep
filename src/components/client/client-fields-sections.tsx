@@ -250,18 +250,6 @@ export function ClientFieldsSections({
 
       <Section eyebrow="02" title="Delivery">
         {select("phase", "Stage", CLIENT_PHASES, null)}
-        {long(
-          "next_step",
-          "Next step",
-          "What happens next, and who owns it",
-          "sm:col-span-2 xl:col-span-1",
-        )}
-        {long(
-          "missing_from_client",
-          "Missing from client",
-          "Logo, photos, ad account access...",
-          "sm:col-span-2 xl:col-span-1",
-        )}
       </Section>
 
       <Section eyebrow="03" title="Offer and media">
@@ -274,9 +262,8 @@ export function ClientFieldsSections({
         {text("website_platform", "Website platform")}
       </Section>
 
-      <Section eyebrow="04" title="Links and notes" columns="sm:grid-cols-2">
+      <Section eyebrow="04" title="Links" columns="sm:grid-cols-2">
         {long("links", "Links", "Drive folder, docs, funnel previews (one per line)")}
-        {long("notes", "Notes", "Anything the team should know")}
       </Section>
     </div>
   );

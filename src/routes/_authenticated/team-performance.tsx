@@ -12,7 +12,7 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { useAmOperationOverview, useClientOverview } from "@/features/portfolio/queries";
-import { isStaleAccount, operationalStage } from "@/features/operations/model/account-operation";
+import { operationalStage } from "@/features/operations/model/account-operation";
 import { amDisplayName, onlyActive, type AmOperationRow } from "@/lib/am";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { formatCurrency } from "@/lib/format";
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/team-performance")({
   component: TeamPerformancePage,
 });
 
-type AttentionFilter = "" | "not-approved" | "no-report" | "missing-info" | "stale";
+type IssueFilter = "" | "not-approved";
 
 type TeamPerformanceRow = AmOperationRow & { name: string };
 
@@ -45,7 +45,7 @@ function TeamPerformancePage() {
   const accountManagersQuery = useAccountManagers();
   const clientStatusesQuery = useClientStatuses();
   const [search, setSearch] = useState("");
-  const [attention, setAttention] = useState<AttentionFilter>("");
+  const [issue, setIssue] = useState<IssueFilter>("");
   const [expandedAmId, setExpandedAmId] = useState<string | null>(null);
 
   // Inactive accounts are left out of every team indicator and client breakdown.
@@ -63,10 +63,7 @@ function TeamPerformancePage() {
       }))
       .filter((row) => !search || row.name.toLowerCase().includes(search.toLowerCase()))
       .filter((row) => {
-        if (attention === "not-approved") return row.assets_not_approved > 0;
-        if (attention === "no-report") return row.clients_no_report > 0;
-        if (attention === "missing-info") return row.clients_missing_info > 0;
-        if (attention === "stale") return row.clients_stale > 0;
+        if (issue === "not-approved") return row.assets_not_approved > 0;
         return true;
       })
       .sort(
@@ -75,7 +72,7 @@ function TeamPerformancePage() {
           second.clients - first.clients ||
           first.name.localeCompare(second.name),
       );
-  }, [accountManagerMap, attention, overviewQuery.data, search]);
+  }, [accountManagerMap, issue, overviewQuery.data, search]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -85,10 +82,9 @@ function TeamPerformancePage() {
         spend: total.spend + Number(row.spend || 0),
         leads: total.leads + Number(row.leads || 0),
         booked: total.booked + Number(row.booked_calls || 0),
-        noReport: total.noReport + row.clients_no_report,
         notApproved: total.notApproved + row.assets_not_approved,
       }),
-      { clients: 0, live: 0, spend: 0, leads: 0, booked: 0, noReport: 0, notApproved: 0 },
+      { clients: 0, live: 0, spend: 0, leads: 0, booked: 0, notApproved: 0 },
     );
   }, [rows]);
 
@@ -139,7 +135,7 @@ function TeamPerformancePage() {
 
       {!isPending && !isError && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <SummaryCard label="Portfolio clients" value={String(totals.clients)} />
             <SummaryCard label="Live clients" value={String(totals.live)} />
             <SummaryCard label="Reported spend" value={formatCurrency(totals.spend, "USD")} />
@@ -148,7 +144,6 @@ function TeamPerformancePage() {
               value={formatCurrency(cpl(totals.spend, totals.leads), "USD")}
               hint={`${totals.leads} leads · ${totals.booked} booked calls`}
             />
-            <SummaryCard label="No report this month" value={String(totals.noReport)} />
             <SummaryCard label="Assets not approved" value={String(totals.notApproved)} />
           </div>
 
@@ -160,22 +155,20 @@ function TeamPerformancePage() {
               className="h-9 w-64"
             />
             <select
-              value={attention}
-              onChange={(event) => setAttention(event.target.value as AttentionFilter)}
+              value={issue}
+              onChange={(event) => setIssue(event.target.value as IssueFilter)}
+              aria-label="Filter Client Partners"
               className="h-9 rounded-md border border-input bg-background px-2 text-sm"
             >
-              <option value="">Attention: all</option>
-              <option value="not-approved">Assets not approved</option>
-              <option value="no-report">Clients without report</option>
-              <option value="missing-info">Waiting on clients</option>
-              <option value="stale">Stalled clients</option>
+              <option value="">All Client Partners</option>
+              <option value="not-approved">With assets not approved</option>
             </select>
-            {(search || attention) && (
+            {(search || issue) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch("");
-                  setAttention("");
+                  setIssue("");
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
@@ -196,15 +189,12 @@ function TeamPerformancePage() {
                   <th className="px-3 py-2 font-medium">CPL</th>
                   <th className="px-3 py-2 font-medium">Booked</th>
                   <th className="px-3 py-2 font-medium">Not approved</th>
-                  <th className="px-3 py-2 font-medium">Waiting on client</th>
-                  <th className="px-3 py-2 font-medium">Stalled</th>
-                  <th className="px-3 py-2 font-medium">No report</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
                       No Client Partners match these filters.
                     </td>
                   </tr>
@@ -277,13 +267,10 @@ function TeamRow({
         </td>
         <Metric value={Number(row.booked_calls)} />
         <Metric value={row.assets_not_approved} alert={row.assets_not_approved > 0} />
-        <Metric value={row.clients_missing_info} alert={row.clients_missing_info > 0} />
-        <Metric value={row.clients_stale} alert={row.clients_stale > 0} />
-        <Metric value={row.clients_no_report} alert={row.clients_no_report > 0} />
       </tr>
       {expanded && (
         <tr className="border-b border-border bg-muted/20">
-          <td colSpan={11} className="px-5 py-4">
+          <td colSpan={8} className="px-5 py-4">
             <ClientBreakdown clients={clients} clientStatuses={clientStatuses} />
           </td>
         </tr>
@@ -320,8 +307,6 @@ function ClientBreakdown({
           <tr>
             <th className="px-3 py-2 font-medium">Client</th>
             <th className="px-3 py-2 font-medium">Stage</th>
-            <th className="px-3 py-2 font-medium">Next step</th>
-            <th className="px-3 py-2 font-medium">Missing from client</th>
             <th className="px-3 py-2 font-medium">Assets</th>
             <th className="px-3 py-2 font-medium">CPL (MTD)</th>
           </tr>
@@ -345,14 +330,6 @@ function ClientBreakdown({
                   </Link>
                 </td>
                 <td className="px-3 py-2 text-muted-foreground">{operationalStage(client)}</td>
-                <td className="max-w-72 truncate px-3 py-2 text-muted-foreground">
-                  {client.next_step || "—"}
-                </td>
-                <td
-                  className={`max-w-60 truncate px-3 py-2 ${isStaleAccount(client) ? "text-warning" : "text-muted-foreground"}`}
-                >
-                  {client.missing_from_client || "—"}
-                </td>
                 <td className="px-3 py-2 tabular-nums text-muted-foreground">
                   {client.assets_done}/{client.assets_total}
                 </td>

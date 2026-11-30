@@ -6,7 +6,7 @@ import { phaseTone, toneFill } from "@/components/app/status-tone";
 import { CLIENT_PHASES, cpDisplayName, type ClientPhase } from "@/lib/am";
 import type { ClientOverviewRow } from "../client-overview";
 import { cn } from "@/lib/utils";
-import { PIPELINE_COLUMNS, attentionReasons, pipelineColumnFor } from "../overview-model";
+import { PIPELINE_COLUMNS, pipelineColumnFor } from "../overview-model";
 
 const offerTone: Record<string, string> = {
   OSS: "bg-info-soft text-info",
@@ -85,15 +85,11 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
 }
 
 function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string }) {
-  const flagged = attentionReasons(row).length > 0;
   return (
     <Link
       to="/clients/$clientId"
       params={{ clientId: row.client_id }}
-      className={cn(
-        "block rounded-xl bg-card p-3 shadow-card transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-elevated",
-        flagged && "shadow-[0_0_0_1px_var(--warning)] hover:shadow-[0_0_0_1px_var(--warning)]",
-      )}
+      className="block rounded-xl bg-card p-3 shadow-card transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-elevated"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -108,14 +104,6 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
       </div>
       <p className="mt-2 truncate text-xs text-muted-foreground">CP · {cpName}</p>
       <AssetBar done={row.assets_done} total={row.assets_total} className="mt-2" />
-      <p
-        className={cn(
-          "mt-2 line-clamp-2 text-xs leading-relaxed",
-          row.next_step?.trim() ? "text-foreground-2" : "text-muted-foreground italic",
-        )}
-      >
-        {row.next_step?.trim() ? row.next_step : "No next step set"}
-      </p>
     </Link>
   );
 }

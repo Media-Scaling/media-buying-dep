@@ -3,13 +3,7 @@ import { SortableTh } from "@/components/app/sortable-th";
 import { SummaryCard } from "@/components/app/summary-card";
 import { amDisplayName, fmtMoney, pct, type AccountManager, type AmOperationRow } from "@/lib/am";
 
-type SortKey = "am" | "clients" | "assets" | "attention" | "spend" | "leads" | "booked";
-
-function attentionCount(row: AmOperationRow) {
-  return (
-    row.assets_not_approved + row.clients_missing_info + row.clients_stale + row.clients_no_report
-  );
-}
+type SortKey = "am" | "clients" | "assets" | "spend" | "leads" | "booked";
 
 /** One row per Client Partner (view am_operation_overview, manager-only). */
 export function TeamOperationOverview({
@@ -19,7 +13,7 @@ export function TeamOperationOverview({
   rows: AmOperationRow[];
   accountManagers: AccountManager[];
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>("attention");
+  const [sortKey, setSortKey] = useState<SortKey>("clients");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const amName = useMemo(() => {
@@ -41,8 +35,6 @@ export function TeamOperationOverview({
       assetsTotal: sum((row) => row.assets_total),
       awaiting: sum((row) => row.assets_awaiting_approval),
       notApproved: sum((row) => row.assets_not_approved),
-      missingInfo: sum((row) => row.clients_missing_info),
-      stale: sum((row) => row.clients_stale),
       unassigned: rows.find((row) => !row.am_id)?.clients ?? 0,
       spend,
       leads,
@@ -59,8 +51,6 @@ export function TeamOperationOverview({
           return row.clients;
         case "assets":
           return pct(row.assets_done, row.assets_total);
-        case "attention":
-          return attentionCount(row);
         case "spend":
           return Number(row.spend);
         case "leads":
@@ -91,7 +81,7 @@ export function TeamOperationOverview({
       <div className="pt-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Team overview</h2>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <SummaryCard
           label="Active clients"
           value={String(totals.clients)}
@@ -111,11 +101,6 @@ export function TeamOperationOverview({
           value={`${pct(totals.assetsDone, totals.assetsTotal)}%`}
           hint={`${totals.awaiting} awaiting · ${totals.notApproved} not approved`}
           tone={totals.notApproved > 0 ? "attention" : undefined}
-        />
-        <SummaryCard
-          label="Waiting on clients"
-          value={String(totals.missingInfo)}
-          hint={`${totals.stale} stalled 14+ days`}
         />
         <SummaryCard label="Spend" value={fmtMoney(totals.spend)} hint="month to date" />
         <SummaryCard
@@ -151,13 +136,6 @@ export function TeamOperationOverview({
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <SortableTh
-                label="Attention"
-                sortKey="attention"
-                currentKey={sortKey}
-                dir={sortDir}
-                onSort={toggleSort}
-              />
               <th className="px-3 py-2 font-medium">Ad tests live</th>
               <SortableTh
                 label="Spend"
@@ -185,52 +163,44 @@ export function TeamOperationOverview({
           <tbody>
             {!sortedRows.length && (
               <tr>
-                <td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">
+                <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">
                   No clients registered yet.
                 </td>
               </tr>
             )}
-            {sortedRows.map((row) => {
-              const attention = attentionCount(row);
-              return (
-                <tr
-                  key={row.am_id ?? "unassigned"}
-                  className="border-b border-border last:border-0 hover:bg-muted/40"
-                >
-                  <td className="px-3 py-2 font-medium">
-                    {row.am_id ? (
-                      amName(row.am_id)
-                    ) : (
-                      <span className="text-muted-foreground">Unassigned</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{row.clients}</td>
-                  <td className="px-3 py-2">
-                    <WorkloadBar row={row} />
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
-                    {row.assets_done}/{row.assets_total}
-                  </td>
-                  <td
-                    className={`px-3 py-2 tabular-nums ${attention > 0 ? "font-medium text-warning" : "text-muted-foreground"}`}
-                  >
-                    {attention}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
-                    {row.ad_tests_live}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
-                    {fmtMoney(Number(row.spend))}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
-                    {Number(row.leads)}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
-                    {Number(row.booked_calls)}
-                  </td>
-                </tr>
-              );
-            })}
+            {sortedRows.map((row) => (
+              <tr
+                key={row.am_id ?? "unassigned"}
+                className="border-b border-border last:border-0 hover:bg-muted/40"
+              >
+                <td className="px-3 py-2 font-medium">
+                  {row.am_id ? (
+                    amName(row.am_id)
+                  ) : (
+                    <span className="text-muted-foreground">Unassigned</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{row.clients}</td>
+                <td className="px-3 py-2">
+                  <WorkloadBar row={row} />
+                </td>
+                <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                  {row.assets_done}/{row.assets_total}
+                </td>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  {row.ad_tests_live}
+                </td>
+                <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                  {fmtMoney(Number(row.spend))}
+                </td>
+                <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                  {Number(row.leads)}
+                </td>
+                <td className="px-3 py-2 tabular-nums text-xs text-muted-foreground">
+                  {Number(row.booked_calls)}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

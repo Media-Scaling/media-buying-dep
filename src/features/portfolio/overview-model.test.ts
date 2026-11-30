@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
 import {
-  ATTENTION_REASON_KEYS,
-  attentionReasonLabel,
   clientFromOverview,
   toClientOverviewRow,
   type ClientOverviewRow,
 } from "./client-overview.ts";
-import {
-  attentionReasons,
-  inPipeline,
-  isAdsLive,
-  needsAttention,
-  pipelineColumnFor,
-  stageDistribution,
-} from "./overview-model.ts";
+import { inPipeline, isAdsLive, pipelineColumnFor, stageDistribution } from "./overview-model.ts";
 
 // The rules are computed by public.client_overview (checked against the live
 // database by supabase/tests/client_overview_rules.sql). These tests pin how
@@ -29,10 +20,7 @@ function row(overrides: Partial<ClientOverviewRow> = {}): ClientOverviewRow {
     phase: "Build",
     stage_number: 2,
     assets_not_approved: 0,
-    missing_from_client: null,
-    next_step: "Write VSL script",
     days_since_update: 0,
-    attention_reasons: [],
     in_pipeline: true,
     pipeline_column: "Build",
     is_paused: false,
@@ -41,51 +29,9 @@ function row(overrides: Partial<ClientOverviewRow> = {}): ClientOverviewRow {
   });
 }
 
-assert.deepEqual(attentionReasons(row()), [], "No reason from the view, nothing shown");
-
-// Reasons come from the view, in the view's order, with labels.
-const flagged = row({
-  attention_reasons: ["not_approved", "waiting_on_client", "stalled"],
-  assets_not_approved: 2,
-  missing_from_client: "Logo",
-  days_since_update: 9,
-});
-assert.deepEqual(
-  attentionReasons(flagged).map((reason) => reason.label),
-  ["2 assets not approved", "Waiting on client: Logo", "No update in 9 days"],
-);
-assert.equal(attentionReasons(flagged)[0]?.tone, "critical");
-
-// The app never adds a reason the view did not send (stalled is the view's call).
-assert.equal(attentionReasons(row({ days_since_update: 30 })).length, 0);
-
-// Every key the view can send has a label; unknown keys are dropped.
-for (const key of ATTENTION_REASON_KEYS) {
-  assert.ok(attentionReasonLabel(key, flagged).length > 0, `label for ${key}`);
-}
-assert.deepEqual(
-  toClientOverviewRow({ attention_reasons: ["stalled", "made_up"] }).attention_reasons,
-  ["stalled"],
-);
-
 // Numeric columns arrive as strings for large numerics; they are normalized.
 assert.equal(toClientOverviewRow({ mtd_cpl: "12.50", ticket: null }).mtd_cpl, 12.5);
 assert.equal(toClientOverviewRow({ ticket: null }).ticket, null);
-
-const ordered = needsAttention([
-  row({ client_id: "a", attention_reasons: ["stalled"], days_since_update: 8 }),
-  row({
-    client_id: "b",
-    attention_reasons: ["not_approved", "waiting_on_client"],
-    assets_not_approved: 1,
-  }),
-  row({ client_id: "c" }),
-]);
-assert.deepEqual(
-  ordered.map((entry) => entry.row.client_id),
-  ["b", "a"],
-  "Most reasons first; healthy clients are left out",
-);
 
 assert.equal(pipelineColumnFor(row({ pipeline_column: "Paused" })), "Paused");
 assert.equal(isAdsLive(row({ ads_live: true })), true);

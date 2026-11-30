@@ -1,11 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { BarChart3, CheckCircle2, Users } from "lucide-react";
+import { BarChart3, Users } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/app/chip";
 import { EmptyState, Legend } from "@/components/app/empty-state";
 import { FunnelChart } from "@/components/app/funnel-chart";
-import { GroupedList, GroupedListRow, InitialsAvatar } from "@/components/app/grouped-list";
 import { MetricRow } from "@/components/app/metric-delta";
 import { PageHeader, SectionTitle } from "@/components/app/page-band";
 import { PeriodControls } from "@/components/app/period-controls";
@@ -14,15 +12,13 @@ import { CoverageNote } from "@/components/app/coverage-note";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { Sparkline } from "@/components/app/sparkline";
 import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
-import { toneClass } from "@/components/app/status-tone";
 import { usePerformanceSummary } from "@/features/media-buying/queries";
 import { formatDayLabel, formatRangeLabel } from "@/features/media-buying/period-display";
 import type { PipelineSeriesPoint } from "@/features/media-buying/performance-model";
-import { DELIVERY_STAGE_COUNT, cpDisplayName } from "@/lib/am";
 import { businessDate } from "@/lib/business-calendar";
 import { cn } from "@/lib/utils";
 import type { ClientOverviewRow } from "../client-overview";
-import { inPipeline, isAdsLive, isPausedClient, needsAttention } from "../overview-model";
+import { inPipeline, isAdsLive, isPausedClient } from "../overview-model";
 import { usePipelineSeries } from "../queries";
 
 function todayLabel() {
@@ -37,16 +33,11 @@ export type OverviewScreenProps = {
   canWrite: boolean;
 };
 
-const sectionLinkClass =
-  "rounded-md text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
-
 /** The dashboard Logan asked for: every ads client's progress at a glance. */
 export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenProps) {
   const period = usePeriodState();
   const scoped = useMemo(() => rows.filter(period.matchesClient), [rows, period]);
   const pipeline = useMemo(() => inPipeline(scoped), [scoped]);
-  const attention = useMemo(() => needsAttention(pipeline), [pipeline]);
-  const filtered = Boolean(period.partner || period.niche);
 
   return (
     <div className="space-y-7">
@@ -61,7 +52,7 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
           <EmptyState
             icon={Users}
             title="No ads clients yet"
-            description="Add the first client or import the Client Management sheet. Progress, stages and attention flags show up here as soon as clients exist."
+            description="Add the first client or import the Client Management sheet. Progress and stages show up here as soon as clients exist."
             action={
               canAddClient && (
                 <div className="flex flex-wrap justify-center gap-2">
@@ -80,72 +71,6 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
         <>
           <PipelineCards period={period} pipeline={pipeline} />
           <FunnelSection period={period} canWrite={canWrite} />
-
-          <section aria-labelledby="overview-attention" className="min-w-0 space-y-2.5">
-            <div id="overview-attention">
-              <SectionTitle
-                title="Needs attention"
-                aside={
-                  attention.length > 0 && (
-                    <Link to="/clients" className={sectionLinkClass}>
-                      Show all clients
-                    </Link>
-                  )
-                }
-              />
-            </div>
-            {attention.length === 0 ? (
-              <div className="rounded-xl bg-card shadow-card">
-                <EmptyState
-                  compact
-                  icon={CheckCircle2}
-                  title="All clear"
-                  description={
-                    filtered
-                      ? "No client in this Partner or Niche needs attention."
-                      : "Nobody is waiting on the client, no asset was rejected and every client moved in the last 7 days."
-                  }
-                />
-              </div>
-            ) : (
-              <GroupedList aria-label="Clients that need attention">
-                {attention.slice(0, 8).map(({ row, reasons }) => {
-                  const title = row.business || row.name;
-                  const stage = row.stage_number
-                    ? `Stage ${row.stage_number} of ${DELIVERY_STAGE_COUNT}`
-                    : "Paused";
-                  return (
-                    <GroupedListRow
-                      key={row.client_id}
-                      asChild
-                      leading={<InitialsAvatar name={title} />}
-                      title={title}
-                      subtitle={`${cpDisplayName(row.client_partner)} · ${stage}`}
-                      trailing={
-                        <span className="flex max-w-[44vw] flex-wrap justify-end gap-1 sm:max-w-[260px]">
-                          {reasons.slice(0, 2).map((reason) => (
-                            <Chip key={reason.key} tone={toneClass.amber}>
-                              {reason.label}
-                            </Chip>
-                          ))}
-                          {reasons.length > 2 && (
-                            <Chip tone={toneClass.amber}>+{reasons.length - 2}</Chip>
-                          )}
-                        </span>
-                      }
-                    >
-                      <Link to="/clients/$clientId" params={{ clientId: row.client_id }} />
-                    </GroupedListRow>
-                  );
-                })}
-              </GroupedList>
-            )}
-            {attention.length > 8 && (
-              <p className="px-1 text-xs text-muted-foreground">
-                +{attention.length - 8} more on the Clients list.
-              </p>
-            )}
-          </section>
         </>
       )}
     </div>
