@@ -33,7 +33,6 @@ export type ClientOverviewRow = {
   monthly_ad_budget: number | null;
   /** Deprecated (0012): use crm_id / crm_name. Dropped later. */
   crm: string | null;
-  website_platform: string | null;
   ad_account_id: string | null;
   phase: Enums["client_phase"];
   links: string | null;
@@ -126,7 +125,6 @@ export type ClientRecord = Pick<
   | "monthly_ad_budget"
   | "crm"
   | "crm_id"
-  | "website_platform"
   | "ad_account_id"
   | "phase"
   | "links"
@@ -200,7 +198,6 @@ export function clientFromOverview(row: ClientOverviewRow): ClientRecord {
     crm: row.crm,
     crm_id: row.crm_id ?? null,
     crm_name: row.crm_name ?? null,
-    website_platform: row.website_platform,
     ad_account_id: row.ad_account_id,
     phase: row.phase,
     links: row.links,

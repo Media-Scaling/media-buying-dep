@@ -128,7 +128,7 @@ export function TeamOperationOverview({
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-3 py-2 font-medium">Workload</th>
+              <th className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">Workload</th>
               <SortableTh
                 label="Assets"
                 sortKey="assets"
@@ -136,7 +136,7 @@ export function TeamOperationOverview({
                 dir={sortDir}
                 onSort={toggleSort}
               />
-              <th className="px-3 py-2 font-medium">Ad tests live</th>
+              <th className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">Ad tests live</th>
               <SortableTh
                 label="Spend"
                 sortKey="spend"

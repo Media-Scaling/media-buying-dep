@@ -22,7 +22,6 @@ export const CLIENT_IMPORT_HEADERS = [
   "close_model",
   "monthly_ad_budget",
   "crm",
-  "website_platform",
   "ad_account_id",
   "phase",
   "links",
@@ -51,7 +50,6 @@ export type ClientImportPayload = { status: ClientStatus; client_partner: string
   | "close_model_id"
   | "monthly_ad_budget"
   | "crm_id"
-  | "website_platform"
   | "ad_account_id"
   | "phase"
   | "links"
@@ -109,10 +107,16 @@ const REQUIRED_HEADERS = ["name"] as const;
 const HEADER_SET = new Set<string>(CLIENT_IMPORT_HEADERS);
 /**
  * Columns of older templates that the app no longer reads (the process is a fixed
- * sequence of stages, so there is no free-text next step, missing item or note).
+ * sequence of stages, so there is no free-text next step, missing item or note;
+ * the website platform field was removed in C12).
  * A file that still has them imports normally; their values are dropped.
  */
-const RETIRED_HEADERS = new Set<string>(["missing_from_client", "next_step", "notes"]);
+const RETIRED_HEADERS = new Set<string>([
+  "missing_from_client",
+  "next_step",
+  "notes",
+  "website_platform",
+]);
 const DEFAULT_MAX_ROWS = 500;
 
 export const CLIENT_IMPORT_TEMPLATE_FILENAME = "media-buying-client-import.csv";
@@ -299,7 +303,6 @@ function validateRow(
     close_model_id: closeModel?.id ?? null,
     monthly_ad_budget: parseAmount(raw.monthly_ad_budget, "monthly_ad_budget", record.line, issues),
     crm_id: crm?.id ?? null,
-    website_platform: nullableText(raw.website_platform),
     ad_account_id: nullableText(raw.ad_account_id),
     phase: parseEnum(raw.phase, CLIENT_PHASES, "Onboarding", "phase", record.line, issues),
     links: nullableText(raw.links),

@@ -5,7 +5,6 @@ import { CLIENT_OFFERS, CLIENT_PHASES, ONBOARDING_FORM_STATUS, type Client } fro
 export const CLIENT_TEXT_FIELDS = [
   ["name", "Client name"],
   ["business", "Business"],
-  ["website_platform", "Website platform"],
   ["ad_account_id", "Ad account ID"],
 ] as const;
 

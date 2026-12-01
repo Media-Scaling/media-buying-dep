@@ -21,10 +21,9 @@ assert.equal(new Set(items.map((item) => item.to)).size, items.length, "No route
 
 assert.deepEqual(
   NAVIGATION_GROUPS.find((group) => group.id === "workspace")?.items.map((item) => item.label),
-  ["Overview", "Pipeline", "Clients", "Assets"],
-  "The four priority screens lead the navigation",
+  ["Overview", "Pipeline", "Action queue", "Clients", "Assets"],
+  "The priority screens lead the navigation",
 );
-assert.ok(!labels.includes("Action queue"), "The action queue is hidden");
 assert.ok(!labels.some((label) => /roadmap|soon/i.test(label)), "No roadmap placeholders");
 assert.ok(!labels.some((label) => /\bAM\b|account manager/i.test(label)), "No AM wording");
 
@@ -47,7 +46,18 @@ assert.equal(
   "process.manage",
   "Only admins and managers manage the client lists (CP, niche, close model, CRM)",
 );
-assert.equal(getActiveNavigation("/operation"), null);
+assert.equal(getActiveNavigation("/operation")?.item.label, "Action queue");
+assert.equal(getActiveNavigation("/team-performance")?.group.id, "media-buying");
+assert.equal(
+  items.find((item) => item.to === "/operation")?.capability,
+  "operations.view",
+  "The action queue shows only to roles that can open it",
+);
+assert.equal(
+  items.find((item) => item.to === "/team-performance")?.capability,
+  "reports.team",
+  "Team performance shows only to roles that can open it",
+);
 assert.equal(getActiveNavigation("/not-a-route"), null);
 
 assert.equal(

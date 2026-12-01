@@ -501,7 +501,7 @@ function ClientsPage() {
             <thead className="border-b border-border text-left">
               <tr>
                 {canWrite && (
-                  <th className="w-10 px-3 py-2">
+                  <th className="w-10 px-3 py-2.5">
                     <Checkbox
                       aria-label="Select all visible clients"
                       checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}

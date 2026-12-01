@@ -49,8 +49,8 @@ const lists = { clientPartners, niches, closeModels, crms };
 
 const valid = validateClientImportCsv(
   [
-    "name,business,client_partner,status,offer,niche,ticket,close_model,crm,phase,links,notes",
-    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000", dm  /  chat ,hubspot,go live,"A ""quoted"" link",old note',
+    "name,business,client_partner,status,offer,niche,ticket,close_model,crm,phase,links,notes,website_platform",
+    '"Doe, Jane",Acme, Andy Flores ,active,oss,finance,"$5,000", dm  /  chat ,hubspot,go live,"A ""quoted"" link",old note,Shopify',
   ].join("\n"),
   { actor: manager, accountManagers, defaultAssignedAmId: cp.id, ...lists },
 );
@@ -83,6 +83,11 @@ assert.equal(valid.rows[0]?.payload?.client_partner_id, "cp-andy");
 assert.equal(valid.rows[0]?.payload?.links, 'A "quoted" link');
 assert.equal(valid.issues.length, 0, "a retired column from an old template is not an error");
 assert.equal("notes" in (valid.rows[0]?.payload ?? {}), false, "a retired column is not sent");
+assert.equal(
+  "website_platform" in (valid.rows[0]?.payload ?? {}),
+  false,
+  "the retired website platform column is not sent",
+);
 
 const defaults = validateClientImportCsv("name\nSolo", {
   actor: cp,

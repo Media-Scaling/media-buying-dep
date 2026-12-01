@@ -287,7 +287,10 @@ function ClientTable({ period }: { period: PeriodState }) {
                     onSort={toggleSort}
                   />
                 ) : (
-                  <th key={column.key} className="px-3 py-2 text-xs font-semibold">
+                  <th
+                    key={column.key}
+                    className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap"
+                  >
                     {label}
                   </th>
                 );

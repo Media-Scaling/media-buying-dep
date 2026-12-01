@@ -17,13 +17,14 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision before coding) · `Planned` (defined, ready to pick up) · `In progress` · `Done` (date + version).
 
-### Phase plan (agreed 2026-11-25)
-1. C2, F8, F9: done.
-2. Option menus: C4, C5, C3, then C6.
-3. Structure and access: F4, F5.
-4. Design review: C1.
-5. Live data: F1 (blocked by the new Meta BM), F3 (can start on existing data), F2.
-6. CP content and processes: F10, F6, F7.
+### Phase plan (revised 2026-11-30: every fix before any new feature)
+1. Done: C2, F8, F9, C4, C5, C3.
+2. Quick fixes: C12, C18, C13 + C8 (done, v1.0.009).
+3. Process: C6, then C16.
+4. Data: C15 together with C11 (one review of the Reports metrics logic), then C17.
+5. Design: C14, then C1.
+6. Pending decisions and cleanup: C7, C9, C10.
+7. Features, only after the fixes: F4, F11, F5, then F1, F3, F2, then F10, F6, F7.
 
 ### Fixes
 
@@ -34,11 +35,19 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 | C3 | No free text in the client process: the flow is the fixed, linear stage sequence | Done 2026-11-30 (v1.0.008) | Decided 2026-11-30: Next step, Missing from client and Notes leave the UI (no per-stage options, no "waiting on client" flag). Columns stay in the database until C10. Needs attention turned off entirely (migration 0013) until C9. |
 | C4 | Close Model as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: Application, Webinar, VSL, Challenge, Workshop, DM / Chat (replaces 1 Call / 2 Calls). Managed in Settings > Client lists. Migration 0012. Old `clients.close_model` column still to drop (destructive, needs OK). |
 | C5 | CRM as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: GoHighLevel, HubSpot, Salesforce, Close. Managed in Settings > Client lists. Migration 0012. Old `clients.crm` column still to drop (destructive, needs OK). |
-| C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | To define | May lead to a full process review (7 stages, `client_overview` rules). Do after C3. |
+| C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | To define | Clarified 2026-11-30: review where each client phase on the Assets screen comes from, and make phases modular: admins add and remove the requirements/tasks of each phase (e.g. Build needs Intro deck and Pages). May lead to a full process review (7 stages, `client_overview` rules). |
 | C7 | One Users screen for everyone in the system; whether a user is a CP or anything else comes from the role or title assigned to them | To define | Added 2026-11-30. The type is `profiles.role` (decided 2026-11-30), not the job title. Ties in with F4. |
-| C8 | Clients tab: column header spacing is too tight | Planned | Added 2026-11-30. Can go in with C1. |
+| C8 | Clients tab: column header spacing is too tight | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Can go in with C1. |
 | C9 | Redesign the Needs attention logic | To define | Added 2026-11-30. Turned off in 0013; the previous rules are kept in `docs/DATA_MODEL.md` as a starting point. |
 | C10 | Database cleanup sprint | To define | Added 2026-11-30. Drop the columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, and the disabled attention columns once C9 is decided. Destructive: needs Jesiel's OK. |
+| C11 | Overview becomes a management dashboard that mirrors Reports | To define | Added 2026-11-30. Metrics: new clients (onboarding started < 30 days), new clients (started < 120 days), total active clients, funnel of all clients, ad spend, revenue, ROAS; keep the current Overview filters; propose other useful indicators. Metrics are defined once in Reports (database) and Overview only mirrors them: no separate metrics or menus per screen. |
+| C12 | Remove the Website Platform field | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. UI only; column `clients.website_platform` goes in C10. |
+| C13 | Reports: the column header row spacing is broken | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Do with C8. |
+| C14 | Redesign the client profile and new client pages (too generic, "AI slop") | Planned | Added 2026-11-30. Follow the Apple-style direction; before C1. |
+| C15 | Reports builder logic breaks with multiple overlapping entries | Planned | Added 2026-11-30. No client results entered yet; review the logic for combining overlapping report periods (today: each day counts once, the most specific report wins) together with C11. |
+| C16 | Pipeline does not show the completed steps of the client's current stage | Planned | Added 2026-11-30. Depends on how C6 defines the steps of each stage. |
+| C17 | Ad tests use the shared client base | To define | Added 2026-11-30. Each activated test has a client field; the test shows on that client's profile. No duplicated client data. |
+| C18 | No way to reach /operation and /team-performance from the UI | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Add them to the sidebar now; the full sidebar reorganization stays in F5. |
 
 ### Features
 

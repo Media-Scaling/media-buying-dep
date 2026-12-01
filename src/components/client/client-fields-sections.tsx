@@ -259,7 +259,6 @@ export function ClientFieldsSections({
         {amount("monthly_ad_budget", "Monthly ad budget (USD)")}
         {text("ad_account_id", "Ad account ID")}
         {lookup("crm_id", "CRM", crmField)}
-        {text("website_platform", "Website platform")}
       </Section>
 
       <Section eyebrow="04" title="Links" columns="sm:grid-cols-2">

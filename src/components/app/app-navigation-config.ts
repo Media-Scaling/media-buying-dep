@@ -2,6 +2,8 @@ import {
   BarChart3,
   Columns3,
   FlaskConical,
+  Gauge,
+  ListChecks,
   LayoutDashboard,
   LayoutGrid,
   ListOrdered,
@@ -22,6 +24,8 @@ export type NavTarget =
   | "/setup"
   | "/test-slots"
   | "/reports"
+  | "/operation"
+  | "/team-performance"
   | "/team"
   | "/client-statuses"
   | "/client-lists";
@@ -44,9 +48,9 @@ export type NavigationGroup = {
   items: NavigationItem[];
 };
 
-// Approved navigation for the Media Buying team: the four priority screens,
-// the media-buying tools and the settings. The action queue and team
-// performance routes still exist but are not listed.
+// Approved navigation for the Media Buying team: the priority screens, the
+// media-buying tools and the settings. Action queue and Team performance are
+// listed for the roles that can open them (C18); F5 reorganizes the sidebar.
 export const NAVIGATION_GROUPS: NavigationGroup[] = [
   {
     id: "workspace",
@@ -59,6 +63,12 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         capability: "dashboard.view",
       },
       { label: "Pipeline", to: "/pipeline", icon: Columns3, capability: "portfolio.view" },
+      {
+        label: "Action queue",
+        to: "/operation",
+        icon: ListChecks,
+        capability: "operations.view",
+      },
       {
         label: "Clients",
         portfolioLabel: "My clients",
@@ -80,6 +90,12 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         capability: "test_slots.view",
       },
       { label: "Reports", to: "/reports", icon: BarChart3, capability: "reports.portfolio" },
+      {
+        label: "Team performance",
+        to: "/team-performance",
+        icon: Gauge,
+        capability: "reports.team",
+      },
     ],
   },
   {
