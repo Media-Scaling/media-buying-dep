@@ -34,6 +34,7 @@ export type DataSource =
   | "client_requirements"
   | "stage_requirements"
   | "ad_tests"
+  | "ad_test_runs"
   | "performance_reports"
   | "client_statuses"
   | "client_partners"
@@ -47,7 +48,8 @@ export type DataSource =
  * keys, so a new query under a domain is covered automatically.
  *
  * - client_overview (portfolio) joins clients, statuses, requirements, ad
- *   tests and month-to-date reports, so every client-side change refreshes it.
+ *   test runs and month-to-date reports, so every client-side change refreshes it.
+ * - Ad test runs (0017) also log the client's activity history (portfolio).
  * - Approving the last requirement of a stage moves the client to the next
  *   stage in the database (0014), so a requirement change refreshes the same
  *   roots as a client change.
@@ -64,6 +66,7 @@ export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[
   client_requirements: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   stage_requirements: [stageRequirementKeys.all, portfolioKeys.all, operationsKeys.all],
   ad_tests: [portfolioKeys.all, operationsKeys.all],
+  ad_test_runs: [portfolioKeys.all, operationsKeys.all],
   performance_reports: [portfolioKeys.all, mediaBuyingKeys.all],
   client_statuses: [
     clientStatusKeys.all,

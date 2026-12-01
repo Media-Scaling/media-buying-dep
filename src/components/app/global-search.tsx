@@ -4,7 +4,7 @@ import { ChartColumn, FileCheck, FlaskConical, Search, X, type LucideIcon } from
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InitialsAvatar } from "@/components/app/grouped-list";
 import { getRequirementGrid } from "@/features/operations/api/requirement-queries";
-import { getTestSlotSummary } from "@/features/operations/api/test-slot-queries";
+import { getAdTestOverview } from "@/features/operations/api/test-slot-queries";
 import { operationsKeys } from "@/features/operations/query-keys";
 import { getClientOverview } from "@/features/portfolio/queries";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
@@ -79,8 +79,8 @@ export function GlobalSearch({
     enabled: load,
   });
   const adTestsQuery = useQuery({
-    queryKey: operationsKeys.testSlotSummary(),
-    queryFn: getTestSlotSummary,
+    queryKey: operationsKeys.adTestOverview(),
+    queryFn: getAdTestOverview,
     enabled: load,
   });
   const reportsQuery = useQuery({
@@ -166,6 +166,10 @@ export function GlobalSearch({
     setOpen(false);
     setTerm("");
     inputRef.current?.blur();
+    if (result.testId || !result.clientId) {
+      void navigate({ to: "/test-slots", search: result.testId ? { test: result.testId } : {} });
+      return;
+    }
     void navigate({
       to: "/clients/$clientId",
       params: { clientId: result.clientId },

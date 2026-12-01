@@ -50,117 +50,194 @@ export type Database = {
         }
         Relationships: []
       }
-      ad_tests: {
+      ad_test_runs: {
         Row: {
           ad_set: string | null
-          angle: string | null
-          awareness_level: Database["public"]["Enums"]["awareness_level"] | null
           booked_calls: number | null
           campaign: string | null
           clicks: number | null
           client_id: string
           cost_per_booked_call: number | null
+          cost_per_sale: number | null
           cpc: number | null
           cpl: number | null
           created_at: string
-          creative_link: string | null
+          created_by: string | null
           ctr: number | null
           end_date: string | null
-          format: Database["public"]["Enums"]["ad_format"] | null
-          hook: string | null
+          finished_at: string | null
           id: string
           impressions: number | null
           leads: number | null
           notes: string | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
           spend: number | null
           start_date: string | null
           status: Database["public"]["Enums"]["ad_test_status"]
+          test_id: string
           updated_at: string
         }
         Insert: {
           ad_set?: string | null
-          angle?: string | null
-          awareness_level?:
-            | Database["public"]["Enums"]["awareness_level"]
-            | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
           client_id: string
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
-          creative_link?: string | null
+          created_by?: string | null
           ctr?: number | null
           end_date?: string | null
-          format?: Database["public"]["Enums"]["ad_format"] | null
-          hook?: string | null
+          finished_at?: string | null
           id?: string
           impressions?: number | null
           leads?: number | null
           notes?: string | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
           spend?: number | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["ad_test_status"]
+          test_id: string
           updated_at?: string
         }
         Update: {
           ad_set?: string | null
-          angle?: string | null
-          awareness_level?:
-            | Database["public"]["Enums"]["awareness_level"]
-            | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
           client_id?: string
           cost_per_booked_call?: number | null
+          cost_per_sale?: number | null
           cpc?: number | null
           cpl?: number | null
           created_at?: string
-          creative_link?: string | null
+          created_by?: string | null
           ctr?: number | null
           end_date?: string | null
-          format?: Database["public"]["Enums"]["ad_format"] | null
-          hook?: string | null
+          finished_at?: string | null
           id?: string
           impressions?: number | null
           leads?: number | null
           notes?: string | null
+          revenue?: number | null
+          roas?: number | null
+          sales?: number | null
           spend?: number | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["ad_test_status"]
+          test_id?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "ad_tests_client_id_fkey"
+            foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "client_overview"
             referencedColumns: ["client_id"]
           },
           {
-            foreignKeyName: "ad_tests_client_id_fkey"
+            foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "client_performance_month_to_date"
             referencedColumns: ["client_id"]
           },
           {
-            foreignKeyName: "ad_tests_client_id_fkey"
+            foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "ad_tests_client_id_fkey"
+            foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "operational_group_portfolio"
             referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "ad_test_overview"
+            referencedColumns: ["test_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "ad_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_tests: {
+        Row: {
+          angle: string
+          archived_at: string | null
+          awareness_level: Database["public"]["Enums"]["awareness_level"] | null
+          created_at: string
+          created_by: string | null
+          creative_link: string | null
+          format: Database["public"]["Enums"]["ad_format"] | null
+          hook: string | null
+          id: string
+          notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          angle: string
+          archived_at?: string | null
+          awareness_level?:
+            | Database["public"]["Enums"]["awareness_level"]
+            | null
+          created_at?: string
+          created_by?: string | null
+          creative_link?: string | null
+          format?: Database["public"]["Enums"]["ad_format"] | null
+          hook?: string | null
+          id?: string
+          notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          angle?: string
+          archived_at?: string | null
+          awareness_level?:
+            | Database["public"]["Enums"]["awareness_level"]
+            | null
+          created_at?: string
+          created_by?: string | null
+          creative_link?: string | null
+          format?: Database["public"]["Enums"]["ad_format"] | null
+          hook?: string | null
+          id?: string
+          notes?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_tests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1074,6 +1151,76 @@ export type Database = {
       }
     }
     Views: {
+      ad_test_overview: {
+        Row: {
+          angle: string | null
+          archived_at: string | null
+          awareness_level: Database["public"]["Enums"]["awareness_level"] | null
+          client_count: number | null
+          created_at: string | null
+          created_by: string | null
+          creative_link: string | null
+          finished_run_count: number | null
+          format: Database["public"]["Enums"]["ad_format"] | null
+          hook: string | null
+          is_archived: boolean | null
+          is_running: boolean | null
+          last_booked_calls: number | null
+          last_cost_per_booked_call: number | null
+          last_cost_per_sale: number | null
+          last_cpl: number | null
+          last_finished_at: string | null
+          last_finished_client_id: string | null
+          last_finished_client_name: string | null
+          last_finished_run_id: string | null
+          last_leads: number | null
+          last_result: Database["public"]["Enums"]["ad_test_status"] | null
+          last_revenue: number | null
+          last_roas: number | null
+          last_sales: number | null
+          last_spend: number | null
+          loser_count: number | null
+          notes: string | null
+          open_run_ad_set: string | null
+          open_run_booked_calls: number | null
+          open_run_campaign: string | null
+          open_run_clicks: number | null
+          open_run_client_id: string | null
+          open_run_client_name: string | null
+          open_run_cost_per_booked_call: number | null
+          open_run_cost_per_sale: number | null
+          open_run_cpc: number | null
+          open_run_cpl: number | null
+          open_run_ctr: number | null
+          open_run_end_date: string | null
+          open_run_id: string | null
+          open_run_impressions: number | null
+          open_run_leads: number | null
+          open_run_notes: string | null
+          open_run_revenue: number | null
+          open_run_roas: number | null
+          open_run_sales: number | null
+          open_run_spend: number | null
+          open_run_start_date: string | null
+          open_run_started_at: string | null
+          open_run_status: Database["public"]["Enums"]["ad_test_status"] | null
+          open_run_updated_at: string | null
+          run_count: number | null
+          status: Database["public"]["Enums"]["ad_test_status"] | null
+          test_id: string | null
+          updated_at: string | null
+          winner_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_tests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       am_operation_overview: {
         Row: {
           ad_tests_live: number | null
@@ -1372,6 +1519,21 @@ export type Database = {
     }
     Functions: {
       capture_client_daily_snapshots: { Args: never; Returns: number }
+      create_ad_test_for_client: {
+        Args: {
+          angle: string
+          awareness_level?: Database["public"]["Enums"]["awareness_level"]
+          client_id: string
+          creative_link?: string
+          format?: Database["public"]["Enums"]["ad_format"]
+          hook?: string
+          notes?: string
+        }
+        Returns: {
+          run_id: string
+          test_id: string
+        }[]
+      }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_client_partners: {
         Args: { names: string[] }
@@ -1696,6 +1858,43 @@ export type Database = {
           target_user_id: string
         }
         Returns: undefined
+      }
+      start_ad_test_run: {
+        Args: { client_id: string; test_id: string }
+        Returns: {
+          ad_set: string | null
+          booked_calls: number | null
+          campaign: string | null
+          clicks: number | null
+          client_id: string
+          cost_per_booked_call: number | null
+          cost_per_sale: number | null
+          cpc: number | null
+          cpl: number | null
+          created_at: string
+          created_by: string | null
+          ctr: number | null
+          end_date: string | null
+          finished_at: string | null
+          id: string
+          impressions: number | null
+          leads: number | null
+          notes: string | null
+          revenue: number | null
+          roas: number | null
+          sales: number | null
+          spend: number | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["ad_test_status"]
+          test_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ad_test_runs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       transfer_clients: { Args: { assignments: Json }; Returns: number }
     }

@@ -19,7 +19,8 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                              |
 | Stage requirements (assets)                  | `stage_requirements` (catalog) + `client_requirements` (per client) | `status`, `link`, `notes` per client and requirement (section 13). `client_assets` is deprecated since `0014` |
 | Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                         |
-| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                                 |
+| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_test_runs` | Ratios are generated columns                                                                             |
+| Ad tests                                     | `ad_tests` (reusable idea) + `ad_test_runs` (one execution per client) | Since `0017` (section 15). A test has at most one open run; runs reference `clients`, never copy client data |
 | History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                     |
 | Pipeline state per day                       | `client_daily_snapshots`                                          | Written only by triggers (section 10)                                                                        |
 
@@ -91,7 +92,8 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   rate** = leads × 100 / page views, **booking rate** = booked calls × 100 / leads, **close
   rate** = sales × 100 / booked calls (all percent). Rounded to 2 decimals,
   `NULL` when the denominator is 0 or a value is missing. Stored as generated columns on
-  `performance_reports` and `performance_report_campaigns` (`ad_tests` has the first four);
+  `performance_reports` and `performance_report_campaigns` (`ad_test_runs` has CTR, CPC, CPL,
+  cost per booked call, cost per sale and ROAS since `0017`);
   recomputed from summed totals in the month-to-date views and the period RPCs (section 10). `calculateReportMetrics` in `report-form.ts` mirrors the formula only
   to preview an unsaved form (pinned by `test:business-calendar`).
 - **Report period**: a report covers `period`..`period_end` (calendar dates, inclusive).
@@ -114,7 +116,9 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
 
 - `clients.last_update` moves to `now()` whenever any client column changes (everything
   except `id`, `created_at`, `updated_at`, `last_update` and the legacy `status` mirror) and
-  whenever one of its assets changes `status`, `link` or `notes`.
+  whenever one of its assets changes `status`, `link` or `notes`. Since `0018` it also moves
+  when an ad test run for the client starts or changes status, and since `0019` when its
+  results change (section 15).
 - Every change is logged to `activity_events` with the actor (`auth.uid()`), the client and
   the old → new values:
   - `client.created` {name, business, phase, status_id, status_name}
@@ -145,7 +149,7 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
 - **Realtime**: `useRealtimeSync()` (mounted in the authenticated layout) subscribes to
   Supabase `postgres_changes` on `clients`, `client_assets`, `ad_tests`,
   `performance_reports`, `client_statuses`, `client_partners` and `niches` (all in the
-  `supabase_realtime` publication)
+  `supabase_realtime` publication; `ad_test_runs` joined it in `0017`)
   and applies the same invalidation map, batched over 250 ms. RLS decides which rows each
   subscriber receives, so other tabs and other users refresh without a reload.
 
@@ -177,6 +181,10 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   three levels, partial overlap, same span rejected, same length shifted, gaps, a week without
   revenue), the dashboard math, filters, comparison, client counts, AM / viewer scope, and
   always rolls back.
+- Ad tests and runs: `supabase/tests/ad_test_runs.sql` (section 15) checks one open run per
+  test, finish and restart with history kept, the reopen rule, `finished_at`, ratios, the
+  client-profile RPC, archive/delete rules, history events, `ad_test_overview`,
+  `client_overview` counts and RLS for manager, account manager and viewer, and always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -218,7 +226,8 @@ team-invite server function still sets invited people to `account_manager` expli
 Helpers (all `private`, `SECURITY DEFINER`): `can_read_all()` (active admin, manager or viewer),
 `can_write()` (active and not viewer), `accessible_client_ids()` (read scope),
 `writable_client_ids()` / `writable_report_ids()` (write scope). Write policies on `clients`
-(insert, update), `client_assets` (update), `ad_tests`, `performance_reports` and
+(insert, update), `client_assets` (update), `ad_test_runs` (since `0017`; `ad_tests` is a shared
+library, section 15), `performance_reports` and
 `performance_report_campaigns` (insert, update, delete) use the write scope; `clients` delete,
 `client_statuses`, `operational_groups` and memberships stay manager-only. `import_clients`
 rejects viewers and never assigns a client to a viewer or tech; `set_user_role` refuses to
@@ -667,3 +676,75 @@ and churned clients are not active). Before the first snapshot (2026-11-20) they
 Results come from `private.performance_totals`, so they always equal `performance_summary`
 for the same arguments. The sales funnel is `leads → booked_calls → sales` summed over every
 client in scope.
+
+## 15. Ad tests and runs (migration `0017`, backlog C17)
+
+Decided 2026-12-01: a test is reusable; each execution (run) belongs to exactly one client;
+a test has at most one open run; after a run finishes the test can start again for any client
+(the same one included) and every run stays as history; a test can be created from a client's
+profile.
+
+**`public.ad_tests`** (the idea, a shared library): `id`, `angle` (required, not blank), `hook`,
+`awareness_level`, `format`, `creative_link`, `notes`, `created_by` (always the caller, set by
+trigger), `created_at`, `updated_at`, `archived_at`. Text is stored trimmed (blank becomes `NULL`).
+Dropped in `0017` (the table had 0 rows): `client_id`, `status`, `campaign`, `ad_set`,
+`start_date`, `end_date`, `spend`, `impressions`, `clicks`, `leads`, `booked_calls`, `ctr`, `cpc`,
+`cpl`, `cost_per_booked_call`, the `ad_tests_date_order` check and the indexes on client and status.
+
+**`public.ad_test_runs`** (one execution for one client): `id`, `test_id` → `ad_tests`,
+`client_id` → `clients`, `status` (`ad_test_status` except `Idea`, default `Briefed`), `campaign`,
+`ad_set`, `start_date`, `end_date`, `spend`, `impressions`, `clicks`, `leads`, `booked_calls`,
+`sales`, `revenue`, generated `ctr`, `cpc`, `cpl`, `cost_per_booked_call`, `cost_per_sale`, `roas`
+(section 3 formulas), `notes`, `finished_at`, `created_by`, `created_at`, `updated_at`.
+
+| Rule | Where |
+| ---- | ----- |
+| Open run = status not `Winner`/`Loser` | everywhere |
+| One open run per test | partial unique index `ad_test_runs_one_open_per_test`; trigger raises a readable `23505` first (names the client when the caller can see it, else "another client") |
+| `finished_at` | trigger only: `now()` when the run becomes `Winner`/`Loser`, kept on `Winner` ↔ `Loser`, cleared on reopen. Check: finished ⇔ `finished_at` set |
+| Reopen a finished run | allowed only while no other run of the test is open (`23505` otherwise) |
+| `test_id`, `client_id` | fixed after insert (`23514`); start a new run instead |
+| Archived test | cannot start a run (`23514`); a test with an open run cannot be archived (`23514`) |
+| Delete | deleting a client deletes its runs; deleting a test that has runs fails (`23503`): archive it |
+| "Idea" | not stored: a test with no open run (see `ad_test_overview.status`) |
+
+**Access.** `ad_tests`: every active user reads; writers (`can_write()`) insert and update;
+delete by a manager or the creator. `ad_test_runs`: read `accessible_client_ids()`, write
+`writable_client_ids()` (the old `ad_tests` scope). Viewers read everything and write nothing.
+
+**RPCs** (both `SECURITY INVOKER`, RLS applies):
+- `start_ad_test_run(test_id uuid, client_id uuid) returns ad_test_runs`: new `Briefed` run.
+  Errors: `42501` viewer or no write access to the client, `P0002` test or client not found
+  (a client outside the caller's scope reads as not found), `23514` archived test, `23505` the
+  test has an open run.
+- `create_ad_test_for_client(client_id, angle, hook, awareness_level, format, creative_link,
+  notes) returns table (test_id, run_id)`: client-profile flow, test and first run in one
+  transaction. Same errors, plus `23514` for a blank angle.
+
+**`public.ad_test_overview`** (`security_invoker`): one row per test (archived included,
+`is_archived`). `is_running` is true when any open run exists, even on a client the caller
+cannot see (`private.ad_test_open_run_test_ids()`). `status` = the open run's status, `Idea`
+when nothing is open, `NULL` when the open run is on a client the caller cannot see.
+`open_run_*` = the open run (client name, status, dates, totals, ratios). `run_count`,
+`finished_run_count`, `winner_count`, `loser_count`, `client_count` count the runs the caller
+can see. `last_*` = the latest finished run (`last_result` is `Winner`/`Loser`, client, totals,
+CPL, cost per booked call, cost per sale, ROAS). A client's runs are `ad_test_runs` filtered by
+`client_id` (embed `ad_tests` through `test_id`).
+
+**`client_overview`**: `ad_tests_total`, `ad_tests_live`, `ad_tests_winners` now count the
+client's runs (any, `Live`, `Winner`). Names and types unchanged, so `am_operation_overview`
+is unchanged.
+
+**History** (`activity_events`, `subject_type = 'ad_test_run'`, `client_id` = the run's client,
+`recipient_id` = its owner): `ad_test_run.started` (`status`), `ad_test_run.updated`
+(`changes.status.from/to`, status changes only) and `ad_test_run.deleted` (not logged when the
+client itself is deleted). Every payload carries `test_id`, `angle` and `client_name` as labels.
+**Client `last_update`** (migrations `0018`, `0019`): `trg_90_touch_client_from_ad_test_run`
+moves `clients.last_update` to `now()` when a run is inserted (started), when its `status`
+changes (`0018`) and when any result changes: `spend`, `impressions`, `clicks`, `leads`,
+`booked_calls`, `sales`, `revenue` (`0019`), like requirement changes do. Editing only campaign,
+ad set, dates or notes, saving the same values again and deleting a run do not touch the
+client. The touch writes only the bookkeeping field `last_update`, so no `client.updated` event
+is logged. The run's own history events still log status changes only.
+
+**Realtime**: `ad_tests` and `ad_test_runs` are in `supabase_realtime`.

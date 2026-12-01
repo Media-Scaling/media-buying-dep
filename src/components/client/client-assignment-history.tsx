@@ -1,5 +1,6 @@
 import { useClientAssignmentHistory } from "@/features/portfolio/queries";
 import {
+  adTestRunEventTitle,
   changeEventTitle,
   type ClientActivityEvent,
 } from "@/features/portfolio/assignment-history";
@@ -25,6 +26,10 @@ function eventDescription(event: ClientActivityEvent, amName: (id: string | null
     case "client.updated":
     case "client.phase_changed":
       return changeEventTitle(event);
+    case "ad_test_run.started":
+    case "ad_test_run.updated":
+    case "ad_test_run.deleted":
+      return adTestRunEventTitle(event);
   }
 }
 
@@ -64,8 +69,8 @@ export function ClientAssignmentHistory({
       <div>
         <h2 className="text-[19px] font-bold tracking-[-0.015em]">Activity history</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Immutable database record of every change to this client and its requirements (who, what,
-          old → new), newest first.
+          Immutable database record of every change to this client, its requirements and ad tests
+          (who, what, old → new), newest first.
         </p>
       </div>
 

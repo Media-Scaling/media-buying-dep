@@ -23,8 +23,13 @@ assert.deepEqual(portfolioKeys.assignmentHistory("client-1"), [
   "client-1",
 ]);
 assert.deepEqual(notificationKeys.list(true), ["notifications", "list", { unreadOnly: true }]);
-assert.deepEqual(operationsKeys.testSlots("client-1"), ["operations", "test-slots", "client-1"]);
-assert.deepEqual(operationsKeys.testSlotSummary(), ["operations", "test-slot-summary"]);
+assert.deepEqual(operationsKeys.clientAdTestRuns("client-1"), [
+  "operations",
+  "client-ad-test-runs",
+  "client-1",
+]);
+assert.deepEqual(operationsKeys.adTestOverview(), ["operations", "ad-test-overview"]);
+assert.deepEqual(operationsKeys.adTestRuns(), ["operations", "ad-test-runs"]);
 assert.deepEqual(mediaBuyingKeys.reports("client-1"), ["media-buying", "reports", "client-1"]);
 
 // Which screens refresh after which change. A key is covered when one of the
@@ -42,7 +47,9 @@ const screens = {
   clientRequirementsTab: operationsKeys.clientRequirements("c1"),
   assetsGridCells: operationsKeys.requirementGrid(),
   requirementCatalog: stageRequirementKeys.all,
-  adTests: operationsKeys.testSlotSummary(),
+  adTests: operationsKeys.adTestOverview(),
+  adTestRuns: operationsKeys.adTestRuns(),
+  clientAdTests: operationsKeys.clientAdTestRuns("c1"),
   clientMonthToDate: mediaBuyingKeys.monthToDate("c1"),
   clientPerformance: mediaBuyingKeys.reports("c1"),
   statusCatalog: clientStatusKeys.all,
@@ -109,6 +116,18 @@ assert.ok(covered("performance_reports", screens.clientPerformance));
 // Ad tests change the client page counts and the Ad tests screen.
 assert.ok(covered("ad_tests", screens.clientPage));
 assert.ok(covered("ad_tests", screens.adTests));
+// A run change (start, status, metrics, delete) reaches the Ad tests page, the
+// client's Ad tests tab, its counts in client_overview and its activity history.
+for (const key of [
+  screens.adTests,
+  screens.adTestRuns,
+  screens.clientAdTests,
+  screens.clientPage,
+  screens.clientActivity,
+  screens.overviewPipelineListAndGrid,
+]) {
+  assert.ok(covered("ad_test_runs", key), `ad_test_runs -> ${key.join("/")}`);
+}
 // Status catalog edits change names/colors everywhere.
 for (const key of [
   screens.statusCatalog,

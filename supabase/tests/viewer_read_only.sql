@@ -55,9 +55,14 @@ BEGIN
   IF n = 0 THEN out := out || E'\nPASS viewer UPDATE client_assets touches 0 rows';
   ELSE fails := fails + 1; out := out || E'\nFAIL viewer updated ' || n || ' assets'; END IF;
   BEGIN
-    INSERT INTO public.ad_tests (client_id) VALUES (any_client);
+    INSERT INTO public.ad_tests (angle) VALUES ('zz viewer test');
     fails := fails + 1; out := out || E'\nFAIL viewer inserted an ad test';
   EXCEPTION WHEN insufficient_privilege THEN out := out || E'\nPASS viewer INSERT ad_tests blocked'; END;
+  -- Since 0017 a test run is per client in ad_test_runs.
+  BEGIN
+    INSERT INTO public.ad_test_runs (test_id, client_id) VALUES (gen_random_uuid(), any_client);
+    fails := fails + 1; out := out || E'\nFAIL viewer inserted an ad test run';
+  EXCEPTION WHEN insufficient_privilege THEN out := out || E'\nPASS viewer INSERT ad_test_runs blocked'; END;
   BEGIN
     INSERT INTO public.performance_reports (client_id, period, period_end) VALUES (any_client, current_date, current_date);
     fails := fails + 1; out := out || E'\nFAIL viewer inserted a report';

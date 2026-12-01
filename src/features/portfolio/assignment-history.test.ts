@@ -1,8 +1,10 @@
 import { strict as assert } from "node:assert";
 import {
+  adTestRunEventTitle,
   changeEventTitle,
   toAssignmentHistoryEvent,
   toClientActivityEvent,
+  type AdTestRunEvent,
   type ChangeEvent,
 } from "./assignment-history";
 
@@ -204,7 +206,7 @@ const automaticMove = toClientActivityEvent({
   },
   created_at: "2026-11-30T12:00:00.000Z",
 });
-assert.ok(automaticMove && "changes" in automaticMove);
+assert.ok(automaticMove && "automatic" in automaticMove);
 assert.deepEqual(automaticMove.automatic, { requirement: "Emails", stage: "Build" });
 assert.equal(
   changeEventTitle(automaticMove),
@@ -219,9 +221,57 @@ const manualMove = toClientActivityEvent({
   payload: { changes: { phase: { from: "Build", to: "Approval" } } },
   created_at: "2026-11-30T12:05:00.000Z",
 });
-assert.ok(manualMove && "changes" in manualMove);
+assert.ok(manualMove && "automatic" in manualMove);
 assert.equal(manualMove.automatic, null);
 assert.equal(changeEventTitle(manualMove), "Stage changed");
 assert.equal(changeEventTitle(assetChange as ChangeEvent), "VSL recorded updated");
+
+// Ad test runs (0017): labelled with the test angle.
+const runStarted = toClientActivityEvent({
+  id: "event-13",
+  event_type: "ad_test_run.started",
+  actor_id: "am-1",
+  payload: { test_id: "t-1", angle: "Fear of missing out", client_name: "Acme", status: "Briefed" },
+  created_at: "2026-12-01T12:00:00.000Z",
+});
+assert.deepEqual(runStarted, {
+  id: "event-13",
+  eventType: "ad_test_run.started",
+  actorId: "am-1",
+  angle: "Fear of missing out",
+  status: "Briefed",
+  changes: [],
+  createdAt: "2026-12-01T12:00:00.000Z",
+});
+assert.equal(
+  adTestRunEventTitle(runStarted as AdTestRunEvent),
+  'Ad test "Fear of missing out" started (Briefed)',
+);
+
+const runMoved = toClientActivityEvent({
+  id: "event-14",
+  event_type: "ad_test_run.updated",
+  actor_id: "am-1",
+  payload: {
+    test_id: "t-1",
+    angle: "Fear of missing out",
+    client_name: "Acme",
+    changes: { status: { from: "Live", to: "Winner" } },
+  },
+  created_at: "2026-12-01T12:05:00.000Z",
+}) as AdTestRunEvent;
+assert.equal(adTestRunEventTitle(runMoved), 'Ad test "Fear of missing out" moved to Winner');
+assert.deepEqual(runMoved.changes, [
+  { field: "status", label: "Status", from: "Live", to: "Winner" },
+]);
+
+const runDeleted = toClientActivityEvent({
+  id: "event-15",
+  event_type: "ad_test_run.deleted",
+  actor_id: "manager-1",
+  payload: { test_id: "t-1", angle: null, client_name: "Acme", status: "Live" },
+  created_at: "2026-12-01T12:10:00.000Z",
+}) as AdTestRunEvent;
+assert.equal(adTestRunEventTitle(runDeleted), 'Ad test "Untitled" run deleted');
 
 console.log("assignment history normalization checks passed");

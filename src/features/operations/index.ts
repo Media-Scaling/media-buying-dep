@@ -11,7 +11,8 @@ export {
 } from "./api/requirement-queries";
 export { useStageRequirementMutations } from "./api/stage-requirement-mutations";
 export { AssetStatusMenu } from "./components/asset-status-menu";
-export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries";
+export { useAdTestOverview, useAdTestRuns, useClientAdTestRuns } from "./api/test-slot-queries";
+export { useAdTestActions, type AdTestIdea } from "./api/ad-test-mutations";
 export { operationsKeys } from "./query-keys";
 export { operationalStage } from "./model/account-operation";
 export { SETUP_STATUS, setupStatusFill, setupStatusTone, type SetupStatus } from "./model/setup";
@@ -27,11 +28,14 @@ export {
 } from "./model/requirements";
 export {
   AD_FORMATS,
+  AD_TEST_RUN_STATUS,
   AD_TEST_STATUS,
   AWARENESS_LEVELS,
   adTestStatusTone,
   type AdFormat,
   type AdTest,
+  type AdTestOverview,
+  type AdTestRun,
   type AdTestStatus,
   type AwarenessLevel,
   type TestSlot,

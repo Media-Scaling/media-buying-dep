@@ -85,34 +85,53 @@ assert.deepEqual(
 );
 assert.equal(onboarding[0]?.id, "asset:c1-r0");
 
-// Ad tests: hook, angle, campaign, ad set + client.
+// Ad tests: angle, hook, open run campaign / ad set + the client running it.
+const testBase = {
+  status: null,
+  is_archived: false,
+  is_running: false,
+  open_run_client_id: null,
+  open_run_client_name: null,
+  open_run_campaign: null,
+  open_run_ad_set: null,
+  last_finished_client_name: null,
+} satisfies Partial<SearchAdTest>;
 const tests: SearchAdTest[] = [
   {
-    id: "t1",
-    client_id: "c1",
-    client_name: "John Doe",
-    hook: "Stop losing leads",
+    ...testBase,
+    test_id: "t1",
     angle: "Fear",
-    campaign: "Q4 Scale",
-    ad_set: null,
+    hook: "Stop losing leads",
     status: "Live",
+    is_running: true,
+    open_run_client_id: "c1",
+    open_run_client_name: "John Doe",
+    open_run_campaign: "Q4 Scale",
   },
   {
-    id: "t2",
-    client_id: "c2",
-    client_name: "Mary Roe",
-    hook: null,
+    ...testBase,
+    test_id: "t2",
     angle: "Authority",
-    campaign: null,
-    ad_set: "Broad 25-54",
+    hook: null,
     status: "Idea",
+    last_finished_client_name: "Mary Roe",
   },
+  { ...testBase, test_id: "t3", angle: "Broad appeal", hook: null, is_archived: true },
 ];
 assert.deepEqual(
-  searchAdTests(tests, byId, "q4 extropy").map((r) => [r.id, r.section]),
-  [["ad-test:t1", "ad-tests"]],
+  searchAdTests(tests, byId, "q4 extropy").map((r) => [r.id, r.testId, r.clientId, r.badge]),
+  [["ad-test:t1", "t1", null, "Live"]],
 );
-assert.equal(searchAdTests(tests, byId, "broad")[0]?.title, "Authority");
+assert.equal(searchAdTests(tests, byId, "fear")[0]?.detail, "Extropy · Stop losing leads");
+// Archived tests rank last.
+assert.deepEqual(
+  searchAdTests(tests, byId, "tests").map((r) => [r.title, r.badge]),
+  [
+    ["Authority", "Idea"],
+    ["Fear", "Live"],
+    ["Broad appeal", "Archived"],
+  ],
+);
 assert.equal(searchAdTests(tests, byId, "acme")[0], undefined);
 
 // Reports: client + period label, newest first.

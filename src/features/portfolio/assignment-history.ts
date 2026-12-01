@@ -20,10 +20,18 @@ export const CHANGE_EVENT_TYPES = [
   "client.phase_changed",
 ] as const;
 
+/** Ad test runs of the client (migration 0017): started, status changed, deleted. */
+export const AD_TEST_RUN_EVENT_TYPES = [
+  "ad_test_run.started",
+  "ad_test_run.updated",
+  "ad_test_run.deleted",
+] as const;
+
 export const CLIENT_ACTIVITY_EVENT_TYPES = [
   ...ASSIGNMENT_EVENT_TYPES,
   "client.status_automatically_changed",
   ...CHANGE_EVENT_TYPES,
+  ...AD_TEST_RUN_EVENT_TYPES,
 ] as const;
 
 export type AssignmentEventType = (typeof ASSIGNMENT_EVENT_TYPES)[number];
@@ -68,7 +76,20 @@ export type ChangeEvent = {
   createdAt: string;
 };
 
-export type ClientActivityEvent = AssignmentHistoryEvent | AutomaticStatusEvent | ChangeEvent;
+export type AdTestRunEvent = {
+  id: string;
+  eventType: (typeof AD_TEST_RUN_EVENT_TYPES)[number];
+  actorId: string | null;
+  /** The test's angle when the event was logged. */
+  angle: string | null;
+  /** Run status at start or deletion; the new status for a status change. */
+  status: string | null;
+  changes: FieldChange[];
+  createdAt: string;
+};
+
+export type ClientActivityEvent =
+  AssignmentHistoryEvent | AutomaticStatusEvent | ChangeEvent | AdTestRunEvent;
 
 /** Display names of logged client fields and asset columns. */
 export const CHANGE_FIELD_LABEL: Record<string, string> = {
@@ -162,9 +183,44 @@ export function toAssignmentHistoryEvent(row: AssignmentEventRow): AssignmentHis
   };
 }
 
+function toAdTestRunEvent(row: AssignmentEventRow): AdTestRunEvent | null {
+  if (!(AD_TEST_RUN_EVENT_TYPES as readonly string[]).includes(row.event_type)) return null;
+  const payload = payloadRecord(row.payload);
+  const eventType = row.event_type as AdTestRunEvent["eventType"];
+  const changes = eventType === "ad_test_run.updated" ? toFieldChanges(payload["changes"]) : [];
+  const statusChange = changes.find((change) => change.field === "status");
+  return {
+    id: row.id,
+    eventType,
+    actorId: row.actor_id,
+    angle: optionalString(payload["angle"]),
+    status: statusChange ? statusChange.to : optionalString(payload["status"]),
+    changes,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * One-line title of an ad test run event, e.g. Ad test "Fear of missing out"
+ * started (Briefed) or Ad test "Fear of missing out" moved to Winner.
+ */
+export function adTestRunEventTitle(event: AdTestRunEvent) {
+  const subject = `Ad test "${event.angle ?? "Untitled"}"`;
+  switch (event.eventType) {
+    case "ad_test_run.started":
+      return event.status ? `${subject} started (${event.status})` : `${subject} started`;
+    case "ad_test_run.updated":
+      return event.status ? `${subject} moved to ${event.status}` : `${subject} updated`;
+    case "ad_test_run.deleted":
+      return `${subject} run deleted`;
+  }
+}
+
 export function toClientActivityEvent(row: AssignmentEventRow): ClientActivityEvent | null {
   const assignment = toAssignmentHistoryEvent(row);
   if (assignment) return assignment;
+  const adTestRun = toAdTestRunEvent(row);
+  if (adTestRun) return adTestRun;
   if ((CHANGE_EVENT_TYPES as readonly string[]).includes(row.event_type)) {
     const payload = payloadRecord(row.payload);
     const eventType = row.event_type as ChangeEvent["eventType"];

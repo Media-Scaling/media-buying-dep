@@ -34,7 +34,8 @@
     "lint:files": "eslint",
     "format": "prettier --write .",
     "test:global-search": "node --experimental-strip-types src/components/app/global-search-model.test.ts",
-    "test:requirements": "node --experimental-strip-types src/features/operations/model/requirements.test.ts"
+    "test:requirements": "node --experimental-strip-types src/features/operations/model/requirements.test.ts",
+    "test:ad-tests": "node --experimental-strip-types src/features/operations/model/test-slot.test.ts"
   },
   "overrides": {
     "rolldown": "1.2.1"

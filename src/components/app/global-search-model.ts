@@ -1,5 +1,9 @@
 import type { ClientOverviewRow } from "../../features/portfolio/client-overview.ts";
-import type { AdTestWithClient } from "../../features/operations/model/test-slot.ts";
+import {
+  adTestDisplayStatus,
+  adTestTitle,
+  type AdTestOverview,
+} from "../../features/operations/model/test-slot.ts";
 import type { ActiveClientRequirement } from "../../features/operations/model/requirements.ts";
 import { stageIndex } from "../../features/operations/model/requirements.ts";
 import { formatRangeLabel } from "../../features/media-buying/period-display.ts";
@@ -28,8 +32,11 @@ export type SearchResult = {
   /** Unique across groups (used for option ids and React keys). */
   id: string;
   group: SearchGroupKey;
-  clientId: string;
+  /** Client page to open; null for an ad test (it opens on the Ad tests page). */
+  clientId: string | null;
   section?: ClientSection | undefined;
+  /** Ad test to open on the Ad tests page (`?test=`). */
+  testId?: string | undefined;
   title: string;
   /** Shown under the title, already joined. */
   detail: string;
@@ -54,9 +61,20 @@ export type SearchClient = Pick<
 /** Report fields the search needs (performance_reports). */
 export type SearchReport = { id: string; client_id: string; period: string; period_end: string };
 
+/** Ad test fields the search needs (ad_test_overview). */
 export type SearchAdTest = Pick<
-  AdTestWithClient,
-  "id" | "client_id" | "client_name" | "hook" | "angle" | "campaign" | "ad_set" | "status"
+  AdTestOverview,
+  | "test_id"
+  | "angle"
+  | "hook"
+  | "status"
+  | "is_archived"
+  | "is_running"
+  | "open_run_client_id"
+  | "open_run_client_name"
+  | "open_run_campaign"
+  | "open_run_ad_set"
+  | "last_finished_client_name"
 >;
 
 export function normalize(value: string | null | undefined) {
@@ -224,16 +242,13 @@ export function searchAssets(
   return top(ranked, alphabetical);
 }
 
-export function adTestTitle(test: Pick<SearchAdTest, "hook" | "angle" | "campaign" | "ad_set">) {
-  return (
-    test.hook?.trim() ||
-    test.angle?.trim() ||
-    test.campaign?.trim() ||
-    test.ad_set?.trim() ||
-    "Untitled ad test"
-  );
-}
+export { adTestTitle };
 
+/**
+ * Ad tests are ideas shared by every client: angle, hook and the open run's
+ * campaign and ad set are the test's own text; the client running it (or the
+ * last one that did) is context. A result opens the test on the Ad tests page.
+ */
 export function searchAdTests(
   tests: readonly SearchAdTest[],
   clientsById: ReadonlyMap<string, SearchClient>,
@@ -243,38 +258,49 @@ export function searchAdTests(
   if (tokens.length === 0) return [];
   const ranked: Ranked[] = [];
   for (const test of tests) {
-    const client = clientsById.get(test.client_id);
-    const clientName = clientDisplayName(client) ?? test.client_name;
+    const runClient = test.open_run_client_id
+      ? clientsById.get(test.open_run_client_id)
+      : undefined;
+    const clientName =
+      clientDisplayName(runClient) ?? test.open_run_client_name ?? test.last_finished_client_name;
     const title = adTestTitle(test);
+    const status = adTestDisplayStatus(test);
     const score = scoreMatch(
       tokens,
       {
-        own: [test.hook, test.angle, test.campaign, test.ad_set, test.status, "ad tests"]
+        own: [
+          test.angle,
+          test.hook,
+          test.open_run_campaign,
+          test.open_run_ad_set,
+          status,
+          "ad tests",
+        ]
           .filter(Boolean)
           .join(" "),
-        context: `${client?.name ?? test.client_name} ${client?.business ?? ""}`,
+        context: `${clientName ?? ""} ${runClient?.name ?? ""}`,
         title,
       },
       true,
     );
     if (score === null) continue;
-    const secondary = [test.angle, test.campaign, test.ad_set]
+    const secondary = [test.hook, test.open_run_campaign, test.open_run_ad_set]
       .map((value) => value?.trim())
       .find((value) => value && value !== title);
     ranked.push({
       result: {
-        id: `ad-test:${test.id}`,
+        id: `ad-test:${test.test_id}`,
         group: "adTests",
-        clientId: test.client_id,
-        section: "ad-tests",
+        clientId: null,
+        testId: test.test_id,
         title,
         detail: [clientName, secondary].filter(Boolean).join(" · "),
-        badge: test.status,
-        avatarName: clientName,
+        badge: status,
+        avatarName: clientName ?? title,
       },
       score,
-      inactive: client?.is_inactive ?? false,
-      order: `${clientName} ${title}`,
+      inactive: test.is_archived,
+      order: title,
     });
   }
   return top(ranked, alphabetical);
