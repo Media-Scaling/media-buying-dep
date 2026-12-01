@@ -157,7 +157,8 @@ function ClientListsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Client lists"
+        title="Settings"
+        section="settings"
         description="The lists offered on every client. Archive entries you no longer use: clients that have them keep them."
       />
 

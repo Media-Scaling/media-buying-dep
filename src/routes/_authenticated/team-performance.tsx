@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Chip } from "@/components/app/chip";
+import { PageHeader } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { SummaryCard } from "@/components/app/summary-card";
 import { Input } from "@/components/ui/input";
@@ -101,17 +102,12 @@ function TeamPerformancePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
-            Team performance
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Current portfolio snapshot. Spend, leads and booked calls are month to date.
-          </p>
-        </div>
-        <Chip tone="bg-primary-soft text-primary">Manager view</Chip>
-      </div>
+      <PageHeader
+        title="Reports"
+        section="reports"
+        description="Current portfolio snapshot. Spend, leads and booked calls are month to date."
+        actions={<Chip tone="bg-primary-soft text-primary">Manager view</Chip>}
+      />
 
       {(isPending || isError) && (
         <QueryFeedback

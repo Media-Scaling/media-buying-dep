@@ -8,11 +8,10 @@ export const Route = createFileRoute("/_authenticated/setup")({
       { title: "Assets | Media Buying Hub" },
       {
         name: "description",
-        content:
-          "Every client against the nine assets: intro deck, landing page, VSL, emails, ad creatives and more.",
+        content: "Every client against the requirements of each delivery stage.",
       },
       { property: "og:title", content: "Assets | Media Buying Hub" },
-      { property: "og:description", content: "Asset status of every client." },
+      { property: "og:description", content: "Requirement status of every client." },
     ],
   }),
   beforeLoad: requireCapabilityAccess("setup.view"),

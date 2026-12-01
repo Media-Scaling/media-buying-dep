@@ -7,11 +7,16 @@ export const ASSIGNMENT_EVENT_TYPES = [
   "client.assignment_baseline",
 ] as const;
 
-/** Field and asset changes logged by the database triggers (migration 0003). */
+/**
+ * Field, asset and requirement changes logged by the database triggers
+ * (migration 0003; requirement.updated from 0014, asset.updated kept for the
+ * history written before it).
+ */
 export const CHANGE_EVENT_TYPES = [
   "client.created",
   "client.updated",
   "asset.updated",
+  "requirement.updated",
   "client.phase_changed",
 ] as const;
 
@@ -49,8 +54,16 @@ export type ChangeEvent = {
   id: string;
   eventType: (typeof CHANGE_EVENT_TYPES)[number];
   actorId: string | null;
-  /** Asset label for asset.updated, otherwise null. */
+  /** Asset label for asset.updated, requirement name for requirement.updated, otherwise null. */
   asset: string | null;
+  /** Stage of the requirement for requirement.updated, otherwise null. */
+  stage: string | null;
+  /**
+   * Set on a client.updated stage change made by the database because every
+   * requirement of the stage was approved (0014): the requirement whose
+   * approval triggered it.
+   */
+  automatic: { requirement: string | null; stage: string | null } | null;
   changes: FieldChange[];
   createdAt: string;
 };
@@ -166,11 +179,27 @@ export function toClientActivityEvent(row: AssignmentEventRow): ClientActivityEv
       changes = toFieldChanges(payload["changes"]);
     }
     const asset = optionalString(payload["asset"]);
+    const requirement = optionalString(payload["requirement"]);
+    const trigger = payloadRecord(payload["trigger"] ?? null);
+    const automatic =
+      eventType === "client.updated" && payload["automatic"] === true
+        ? {
+            requirement: optionalString(trigger["requirement"]),
+            stage: optionalString(trigger["stage"]),
+          }
+        : null;
     return {
       id: row.id,
       eventType,
       actorId: row.actor_id,
-      asset: asset ? (ASSET_LABEL[asset] ?? asset) : null,
+      asset:
+        eventType === "requirement.updated"
+          ? requirement
+          : asset
+            ? (ASSET_LABEL[asset] ?? asset)
+            : null,
+      stage: eventType === "requirement.updated" ? optionalString(payload["stage"]) : null,
+      automatic,
       changes,
       createdAt: row.created_at,
     };
@@ -187,4 +216,37 @@ export function toClientActivityEvent(row: AssignmentEventRow): ClientActivityEv
     reason: optionalString(payload["reason"]),
     createdAt: row.created_at,
   };
+}
+
+/**
+ * One-line title of a change event, e.g. "Emails (Build) updated" or "Stage
+ * moved to Approval automatically after Emails was approved".
+ */
+export function changeEventTitle(event: ChangeEvent) {
+  switch (event.eventType) {
+    case "client.created":
+      return "Client created";
+    case "asset.updated":
+      return `${event.asset ?? "Asset"} updated`;
+    case "requirement.updated": {
+      const name = event.asset ?? "Requirement";
+      const subject = event.stage ? `${name} (${event.stage})` : name;
+      const status = event.changes.find((change) => change.field === "status");
+      return status && event.changes.length === 1
+        ? `${subject} marked ${status.to}`
+        : `${subject} updated`;
+    }
+    case "client.updated":
+    case "client.phase_changed": {
+      const phase = event.changes.find((change) => change.field === "phase");
+      if (event.automatic && phase) {
+        return event.automatic.requirement
+          ? `Stage moved to ${phase.to} automatically after ${event.automatic.requirement} was approved`
+          : `Stage moved to ${phase.to} automatically`;
+      }
+      return event.changes.length === 1
+        ? `${event.changes[0]?.label} changed`
+        : `${event.changes.length} fields changed`;
+    }
+  }
 }

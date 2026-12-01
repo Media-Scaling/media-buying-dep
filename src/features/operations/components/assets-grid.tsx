@@ -1,20 +1,19 @@
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { Chip } from "@/components/app/chip";
 import { Legend } from "@/components/app/empty-state";
-import { phaseTone, toneClass } from "@/components/app/status-tone";
+import { phaseTone, toneClass, toneFill } from "@/components/app/status-tone";
 import { cpDisplayName } from "@/lib/am";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { cn } from "@/lib/utils";
 import { AssetStatusMenu } from "./asset-status-menu";
 import {
-  SETUP_STATUS,
-  SETUP_STEPS,
-  type SetupStatus,
-  type SetupStep,
-  type SetupSummaryRow,
-  setupStatusFill,
-  setupStepLabel,
-} from "../model/setup";
+  stageIndex,
+  type ActiveClientRequirement,
+  type StageGroup,
+  type StageRequirement,
+} from "../model/requirements";
+import { SETUP_STATUS, type SetupStatus, setupStatusFill } from "../model/setup";
 
 export type AssetsGridRow = {
   client: Pick<
@@ -23,60 +22,99 @@ export type AssetsGridRow = {
     | "name"
     | "business"
     | "client_partner"
+    | "phase"
     | "is_paused"
     | "assets_done"
     | "assets_total"
   >;
-  setup: SetupSummaryRow | null;
+  /** requirement_id -> the client's row (missing while the row is being created). */
+  requirements: ReadonlyMap<string, ActiveClientRequirement> | null;
 };
 
 /**
- * Client x 9 assets, every cell colored by status and editable in place, like
- * the Client Management sheet. The first column stays pinned while the grid
- * scrolls sideways inside its own container.
+ * Clients x the active requirements of every stage, grouped under one header
+ * per stage in stage order. Every cell is colored by status and editable in
+ * place, like the Client Management sheet. The first column stays pinned while
+ * the grid scrolls sideways inside its own container. The columns of the
+ * client's current stage are highlighted.
  */
 export function AssetsGrid({
   rows,
+  groups,
   onChange,
   readOnly = false,
 }: {
   rows: AssetsGridRow[];
-  onChange: (clientId: string, asset: SetupStep, status: SetupStatus) => Promise<unknown>;
+  groups: StageGroup<StageRequirement>[];
+  onChange: (row: ActiveClientRequirement, status: SetupStatus) => Promise<unknown>;
   readOnly?: boolean;
 }) {
+  const columnCount = groups.reduce((sum, group) => sum + group.items.length, 0);
   return (
     <div className="space-y-3">
       <Legend
         items={SETUP_STATUS.map((status) => ({ label: status, fill: setupStatusFill[status] }))}
       />
       <div className="overflow-x-auto rounded-xl bg-card shadow-card" tabIndex={0}>
-        <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-sm">
+        <table
+          className="w-full border-separate border-spacing-0 text-sm"
+          style={{ minWidth: `${330 + columnCount * 112}px` }}
+        >
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2.5 text-left sm:w-[240px] sm:max-w-[240px] sm:px-4"
+                rowSpan={2}
+                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2.5 text-left align-bottom sm:w-[240px] sm:max-w-[240px] sm:px-4"
               >
                 Client
               </th>
-              <th scope="col" className="border-b border-border px-2 py-2.5 text-center">
+              <th
+                scope="col"
+                rowSpan={2}
+                className="border-b border-border px-2 py-2.5 text-center align-bottom"
+              >
                 Approved
               </th>
-              {SETUP_STEPS.map((step) => (
+              {groups.map((group) => (
                 <th
-                  key={step}
-                  scope="col"
-                  className="border-b border-border px-1.5 py-2.5 text-center leading-tight whitespace-normal"
+                  key={group.stage}
+                  scope="colgroup"
+                  colSpan={group.items.length}
+                  className="border-b border-l border-border px-2 pt-2.5 pb-1.5 text-left text-xs font-semibold"
                 >
-                  {setupStepLabel[step]}
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className={cn("size-2.5 rounded-[3px]", toneFill[phaseTone[group.stage]])}
+                    />
+                    {stageIndex(group.stage) + 1} · {group.stage}
+                  </span>
                 </th>
               ))}
             </tr>
+            <tr>
+              {groups.map((group) =>
+                group.items.map((requirement, index) => (
+                  <th
+                    key={requirement.id}
+                    scope="col"
+                    className={cn(
+                      "border-b border-border px-1.5 py-2 text-center text-[12.5px] leading-tight font-semibold whitespace-normal",
+                      index === 0 && "border-l",
+                    )}
+                  >
+                    {requirement.name}
+                  </th>
+                )),
+              )}
+            </tr>
           </thead>
           <tbody>
-            {rows.map(({ client, setup }) => {
+            {rows.map(({ client, requirements }) => {
               const done = client.assets_done;
               const paused = client.is_paused;
+              const clientName = client.business || client.name;
               return (
                 <tr key={client.client_id} className={cn("group", paused && "opacity-70")}>
                   <th
@@ -86,9 +124,10 @@ export function AssetsGrid({
                     <Link
                       to="/clients/$clientId"
                       params={{ clientId: client.client_id }}
+                      search={{ section: "assets" }}
                       className="block truncate text-[13.5px] font-bold text-foreground hover:underline"
                     >
-                      {client.business || client.name}
+                      {clientName}
                     </Link>
                     <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                       <span className="truncate">
@@ -96,33 +135,51 @@ export function AssetsGrid({
                         {client.business ? " · " : ""}
                         {cpDisplayName(client.client_partner)}
                       </span>
-                      {paused && <Chip tone={toneClass[phaseTone.Paused]}>Paused</Chip>}
+                      {paused ? (
+                        <Chip tone={toneClass[phaseTone.Paused]}>Paused</Chip>
+                      ) : (
+                        <span className="hidden shrink-0 sm:inline">· {client.phase}</span>
+                      )}
                     </span>
                   </th>
                   <td className="border-b border-border px-2 py-2 text-center group-last:border-b-0">
                     <span
                       className={cn(
                         "text-[13px] font-medium tabular-nums",
-                        done === client.assets_total ? "text-success" : "text-muted-foreground",
+                        client.assets_total > 0 && done === client.assets_total
+                          ? "text-success"
+                          : "text-muted-foreground",
                       )}
                     >
                       {done}/{client.assets_total}
                     </span>
                   </td>
-                  {SETUP_STEPS.map((step) => (
-                    <td
-                      key={step}
-                      className="border-b border-border px-1 py-1.5 group-last:border-b-0"
-                    >
-                      <AssetStatusMenu
-                        variant="cell"
-                        status={setup?.[step] ?? null}
-                        label={`${setupStepLabel[step]} for ${client.business || client.name}`}
-                        readOnly={readOnly}
-                        disabled={!setup}
-                        onChange={(status) => onChange(client.client_id, step, status)}
-                      />
-                    </td>
+                  {groups.map((group) => (
+                    <Fragment key={group.stage}>
+                      {group.items.map((requirement, index) => {
+                        const row = requirements?.get(requirement.id) ?? null;
+                        const isCurrent = !paused && client.phase === group.stage;
+                        return (
+                          <td
+                            key={requirement.id}
+                            className={cn(
+                              "border-b border-border px-1 py-1.5 group-last:border-b-0",
+                              index === 0 && "border-l",
+                              isCurrent && "bg-primary-soft/40",
+                            )}
+                          >
+                            <AssetStatusMenu
+                              variant="cell"
+                              status={row?.status ?? null}
+                              label={`${requirement.name} for ${clientName}`}
+                              readOnly={readOnly}
+                              disabled={!row}
+                              onChange={(status) => (row ? onChange(row, status) : undefined)}
+                            />
+                          </td>
+                        );
+                      })}
+                    </Fragment>
                   ))}
                 </tr>
               );

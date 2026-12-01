@@ -13,7 +13,7 @@ import {
   clientStatusTone,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
-import { ClientSetup, ClientTestSlots } from "@/features/operations";
+import { ClientRequirements, ClientTestSlots } from "@/features/operations";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -51,7 +51,8 @@ export const Route = createFileRoute("/_authenticated/clients/$clientId")({
       { title: "Client | Media Buying Hub" },
       {
         name: "description",
-        content: "Client summary, delivery stage, assets, ad tests, performance and activity.",
+        content:
+          "Client summary, delivery stage, requirements, ad tests, performance and activity.",
       },
       { property: "og:title", content: "Client | Media Buying Hub" },
       { property: "og:description", content: "Client data and delivery stage." },
@@ -135,14 +136,13 @@ function ClientDetailPage() {
   const clientStatus = clientStatusFor(clientStatuses, client.status_id);
   const cpName = cpDisplayName(client.client_partner);
   const stage = overview?.stage_number ?? null;
-  const approved = overview?.assets_done ?? 0;
-  const assetsTotal = overview?.assets_total ?? 0;
-  const notApproved = overview?.assets_not_approved ?? 0;
+  const stageDone = overview?.stage_requirements_done ?? 0;
+  const stageTotal = overview?.stage_requirements_total ?? 0;
   const testsTotal = overview?.ad_tests_total ?? 0;
   const liveTests = overview?.ad_tests_live ?? 0;
 
   async function removeClient() {
-    if (!window.confirm("Delete this client with its assets, ad tests and reports?")) return;
+    if (!window.confirm("Delete this client with its requirements, ad tests and reports?")) return;
     const ok = await runWrite(supabase.from("clients").delete().eq("id", clientId), {
       error: "Couldn't delete this client",
       success: "Client deleted",
@@ -201,9 +201,14 @@ function ClientDetailPage() {
             hint: client.phase,
           },
           {
-            label: "Assets approved",
-            value: `${approved}/${assetsTotal}`,
-            hint: notApproved > 0 ? `${notApproved} not approved` : "of 9 assets",
+            label: "Stage requirements",
+            value: stageTotal > 0 ? `${stageDone}/${stageTotal}` : "—",
+            hint:
+              stageTotal > 0
+                ? `approved in ${client.phase}`
+                : client.phase === "Paused"
+                  ? "paused"
+                  : "moves manually",
           },
           { label: "Ad tests", value: String(testsTotal), hint: `${liveTests} live` },
           { label: "Last update", value: formatDate(client.last_update), hint: cpName },
@@ -236,7 +241,7 @@ function ClientDetailPage() {
           <ClientForm client={client} />
         </TabsContent>
         <TabsContent value="assets" className="mt-0">
-          <ClientSetup clientId={clientId} />
+          <ClientRequirements clientId={clientId} />
         </TabsContent>
         <TabsContent value="ad-tests" className="mt-0">
           <ClientTestSlots clientId={clientId} />

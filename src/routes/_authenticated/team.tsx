@@ -179,7 +179,8 @@ function TeamPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Team & access"
+        title="Settings"
+        section="settings"
         description="The Media Buying team and Client Partners: roles, portfolio size and who can sign in."
         actions={
           <Button

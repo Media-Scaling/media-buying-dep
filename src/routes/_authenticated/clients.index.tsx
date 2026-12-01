@@ -342,6 +342,7 @@ function ClientsPage() {
     <div className="space-y-5">
       <PageBand
         title="Clients"
+        section="clients"
         description="Every ads client with its Client Partner, offer, stage and assets."
         actions={
           <>
@@ -373,7 +374,7 @@ function ClientsPage() {
             </DropdownMenu>
             {canImport && (
               <Button asChild variant="secondary">
-                <Link to="/clients/import">Import CSV</Link>
+                <Link to="/clients/import">Import</Link>
               </Button>
             )}
           </>

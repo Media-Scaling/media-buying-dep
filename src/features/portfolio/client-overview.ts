@@ -4,7 +4,7 @@ type Enums = Database["public"]["Enums"];
 
 /**
  * One row of public.client_overview: the canonical read model every screen and
- * report uses for client indicators. Each rule (stage n/7, assets approved of 9,
+ * report uses for client indicators. Each rule (stage n/7, requirements approved,
  * VSL recorded, paused, inactive, ads live, building, stalled, risk score,
  * month to date) is computed once, in that view. The app only
  * renders these values; it never recomputes them. See docs/DATA_MODEL.md.
@@ -43,6 +43,7 @@ export type ClientOverviewRow = {
   stage_number: number | null;
   stage_total: number;
   stage_pct: number | null;
+  /** Active requirements of every stage (0014; named after the old 9 assets). */
   assets_total: number;
   assets_done: number;
   assets_in_progress: number;
@@ -99,6 +100,10 @@ export type ClientOverviewRow = {
   crm_id: string | null;
   /** CRM name from crms (0012). */
   crm_name: string | null;
+  /** Active requirements of the current stage (0014); 0 when paused or the stage has none. */
+  stage_requirements_total: number;
+  /** Of those, how many are Approved. */
+  stage_requirements_done: number;
 };
 
 /**

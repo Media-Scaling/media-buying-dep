@@ -1,17 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/app/grouped-list";
 import { MetricRow } from "@/components/app/metric-delta";
 import { compareLabel, type PeriodState } from "@/components/app/use-period-state";
 import { StageBar } from "@/components/app/progress-bars";
-import { useClientSetupChecks } from "@/features/operations";
+import { AssetStatusMenu } from "@/features/operations/components/asset-status-menu";
+import { useClientRequirements, useUpdateRequirement } from "@/features/operations";
 import {
-  SETUP_STEPS,
-  setupStatusFill,
-  setupStepLabel,
-  type SetupStatus,
-} from "@/features/operations/model/setup";
+  NO_REQUIREMENTS_TEXT,
+  isRequirementStage,
+  linkHref,
+} from "@/features/operations/model/requirements";
 import { usePerformanceByClient } from "@/features/media-buying/queries";
 import { formatRangeLabel } from "@/features/media-buying/period-display";
 import { PERIOD_OPTIONS } from "@/features/media-buying/period-search";
@@ -29,7 +29,7 @@ function updatedLabel(days: number) {
 
 /**
  * Details of the selected client on the Clients list: stage, period metrics
- * with changes, assets and actions. Rendered in the
+ * with changes, the current stage's requirements and actions. Rendered in the
  * right column on desktop and inside a Sheet on phones (the caller decides).
  */
 export function ClientInspector({
@@ -93,11 +93,7 @@ export function ClientInspector({
       </div>
 
       <InspectorMetrics clientId={row.client_id} period={period} canWrite={canWrite} />
-      <InspectorAssets
-        clientId={row.client_id}
-        approved={row.assets_done}
-        total={row.assets_total}
-      />
+      <InspectorRequirements row={row} canWrite={canWrite} />
 
       <div className="flex gap-2.5">
         <Button asChild className="flex-1">
@@ -197,42 +193,77 @@ function InspectorMetrics({
   );
 }
 
-function InspectorAssets({
-  clientId,
-  approved,
-  total,
-}: {
-  clientId: string;
-  approved: number;
-  total: number;
-}) {
-  const query = useClientSetupChecks(clientId);
-  const byStep = new Map((query.data ?? []).map((check) => [check.asset, check.status]));
+/** Checklist of the current stage: status menu (writers) or pill (viewers) and the link. */
+function InspectorRequirements({ row, canWrite }: { row: ClientOverviewRow; canWrite: boolean }) {
+  const query = useClientRequirements(row.client_id);
+  const update = useUpdateRequirement();
+  const stage = isRequirementStage(row.phase) ? row.phase : null;
+  const items = (query.data ?? []).filter((item) => item.stage_requirements.stage === stage);
+  const done = row.stage_requirements_done ?? 0;
+  const total = row.stage_requirements_total ?? 0;
 
   return (
-    <section aria-label="Assets">
-      <div className="flex items-baseline justify-between">
-        <p className="text-[13px] font-semibold text-muted-foreground">Assets</p>
-        <span className="text-xs text-muted-foreground">
-          {approved} of {total || 9} approved
-        </span>
+    <section aria-label={stage ? `${stage} requirements` : "Requirements"}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold text-muted-foreground">
+          {stage ? `${stage} requirements` : "Requirements"}
+        </p>
+        {total > 0 && (
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              done >= total ? "font-semibold text-success" : "text-muted-foreground",
+            )}
+          >
+            {done} of {total} approved
+          </span>
+        )}
       </div>
-      {query.isPending ? (
+      {!stage ? (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Paused clients don't move automatically. Open the client to see every stage.
+        </p>
+      ) : query.isPending ? (
         <div className="mt-2 h-24 animate-pulse rounded-lg bg-sunk dark:bg-fill" />
       ) : query.isError ? (
-        <p className="mt-2 text-xs text-destructive">Couldn't load the assets.</p>
+        <div role="alert" className="mt-2 text-xs text-destructive">
+          Couldn't load the requirements.{" "}
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            className="font-semibold underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <p className="mt-1.5 text-xs text-muted-foreground">{NO_REQUIREMENTS_TEXT}</p>
       ) : (
         <ul className="mt-1.5">
-          {SETUP_STEPS.map((step) => {
-            const status: SetupStatus = byStep.get(step) ?? "Not started";
+          {items.map((item) => {
+            const name = item.stage_requirements.name;
+            const href = item.link ? linkHref(item.link) : null;
             return (
-              <li key={step} className="flex items-center gap-2.5 py-[5px] text-[13px]">
-                <span
-                  aria-hidden="true"
-                  className={cn("size-2 shrink-0 rounded-full", setupStatusFill[status])}
+              <li key={item.id} className="flex items-center gap-2 py-1 text-[13px]">
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                {href && (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={`Open ${name} link`}
+                    title="Open link"
+                    className="shrink-0 rounded-md p-1 text-primary hover:bg-primary-soft"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+                <AssetStatusMenu
+                  status={item.status}
+                  label={name}
+                  readOnly={!canWrite}
+                  onChange={(status) => update(item.id, { status })}
                 />
-                <span className="min-w-0 flex-1 truncate">{setupStepLabel[step]}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{status}</span>
               </li>
             );
           })}

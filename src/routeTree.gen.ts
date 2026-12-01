@@ -21,6 +21,7 @@ import { Route as AuthenticatedOperationRouteImport } from './routes/_authentica
 import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticated/pipeline'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
+import { Route as AuthenticatedStageRequirementsRouteImport } from './routes/_authenticated/stage-requirements'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedTeamPerformanceRouteImport } from './routes/_authenticated/team-performance'
 import { Route as AuthenticatedTestSlotsRouteImport } from './routes/_authenticated/test-slots'
@@ -96,6 +97,12 @@ const AuthenticatedSetupRoute = AuthenticatedSetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStageRequirementsRoute =
+  AuthenticatedStageRequirementsRouteImport.update({
+    id: '/stage-requirements',
+    path: '/stage-requirements',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -173,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/pipeline': typeof AuthenticatedPipelineRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/setup': typeof AuthenticatedSetupRoute
+  '/stage-requirements': typeof AuthenticatedStageRequirementsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/test-slots': typeof AuthenticatedTestSlotsRoute
@@ -197,6 +205,7 @@ export interface FileRoutesByTo {
   '/pipeline': typeof AuthenticatedPipelineRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/setup': typeof AuthenticatedSetupRoute
+  '/stage-requirements': typeof AuthenticatedStageRequirementsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/test-slots': typeof AuthenticatedTestSlotsRoute
@@ -224,6 +233,7 @@ export interface FileRoutesById {
   '/_authenticated/pipeline': typeof AuthenticatedPipelineRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/setup': typeof AuthenticatedSetupRoute
+  '/_authenticated/stage-requirements': typeof AuthenticatedStageRequirementsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/_authenticated/test-slots': typeof AuthenticatedTestSlotsRoute
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/pipeline'
     | '/reports'
     | '/setup'
+    | '/stage-requirements'
     | '/team'
     | '/team-performance'
     | '/test-slots'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/pipeline'
     | '/reports'
     | '/setup'
+    | '/stage-requirements'
     | '/team'
     | '/team-performance'
     | '/test-slots'
@@ -301,6 +313,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pipeline'
     | '/_authenticated/reports'
     | '/_authenticated/setup'
+    | '/_authenticated/stage-requirements'
     | '/_authenticated/team'
     | '/_authenticated/team-performance'
     | '/_authenticated/test-slots'
@@ -407,6 +420,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSetupRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/stage-requirements': {
+      id: '/_authenticated/stage-requirements'
+      path: '/stage-requirements'
+      fullPath: '/stage-requirements'
+      preLoaderRoute: typeof AuthenticatedStageRequirementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/team': {
       id: '/_authenticated/team'
       path: '/team'
@@ -504,6 +524,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPipelineRoute: typeof AuthenticatedPipelineRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSetupRoute: typeof AuthenticatedSetupRoute
+  AuthenticatedStageRequirementsRoute: typeof AuthenticatedStageRequirementsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedTeamPerformanceRoute: typeof AuthenticatedTeamPerformanceRoute
   AuthenticatedTestSlotsRoute: typeof AuthenticatedTestSlotsRoute
@@ -523,6 +544,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPipelineRoute: AuthenticatedPipelineRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSetupRoute: AuthenticatedSetupRoute,
+  AuthenticatedStageRequirementsRoute: AuthenticatedStageRequirementsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedTeamPerformanceRoute: AuthenticatedTeamPerformanceRoute,
   AuthenticatedTestSlotsRoute: AuthenticatedTestSlotsRoute,

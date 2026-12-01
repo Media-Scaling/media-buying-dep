@@ -81,7 +81,8 @@ export type Database = {
           ad_set?: string | null
           angle?: string | null
           awareness_level?:
-            Database["public"]["Enums"]["awareness_level"] | null
+            | Database["public"]["Enums"]["awareness_level"]
+            | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
@@ -108,7 +109,8 @@ export type Database = {
           ad_set?: string | null
           angle?: string | null
           awareness_level?:
-            Database["public"]["Enums"]["awareness_level"] | null
+            | Database["public"]["Enums"]["awareness_level"]
+            | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
@@ -314,6 +316,78 @@ export type Database = {
         }
         Relationships: []
       }
+      client_requirements: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          link: string | null
+          notes: string | null
+          requirement_id: string
+          status: Database["public"]["Enums"]["asset_status"]
+          status_changed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          link?: string | null
+          notes?: string | null
+          requirement_id: string
+          status?: Database["public"]["Enums"]["asset_status"]
+          status_changed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          link?: string | null
+          notes?: string | null
+          requirement_id?: string
+          status?: Database["public"]["Enums"]["asset_status"]
+          status_changed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_requirements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_requirements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_requirements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_requirements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_requirements_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "stage_requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_statuses: {
         Row: {
           behavior: Database["public"]["Enums"]["client_status"]
@@ -378,7 +452,8 @@ export type Database = {
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
-            Database["public"]["Enums"]["onboarding_form_status"] | null
+            | Database["public"]["Enums"]["onboarding_form_status"]
+            | null
           phase: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket: number | null
@@ -406,7 +481,8 @@ export type Database = {
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
-            Database["public"]["Enums"]["onboarding_form_status"] | null
+            | Database["public"]["Enums"]["onboarding_form_status"]
+            | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket?: number | null
@@ -434,7 +510,8 @@ export type Database = {
           notes?: string | null
           offer?: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form?:
-            Database["public"]["Enums"]["onboarding_form_status"] | null
+            | Database["public"]["Enums"]["onboarding_form_status"]
+            | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id?: string
           ticket?: number | null
@@ -956,6 +1033,39 @@ export type Database = {
         }
         Relationships: []
       }
+      stage_requirements: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          legacy_asset: Database["public"]["Enums"]["client_asset"] | null
+          name: string
+          sort_order: number
+          stage: Database["public"]["Enums"]["client_phase"]
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          legacy_asset?: Database["public"]["Enums"]["client_asset"] | null
+          name: string
+          sort_order?: number
+          stage: Database["public"]["Enums"]["client_phase"]
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          legacy_asset?: Database["public"]["Enums"]["client_asset"] | null
+          name?: string
+          sort_order?: number
+          stage?: Database["public"]["Enums"]["client_phase"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       am_operation_overview: {
@@ -1061,12 +1171,15 @@ export type Database = {
           notes: string | null
           offer: Database["public"]["Enums"]["client_offer"] | null
           onboarding_form:
-            Database["public"]["Enums"]["onboarding_form_status"] | null
+            | Database["public"]["Enums"]["onboarding_form_status"]
+            | null
           phase: Database["public"]["Enums"]["client_phase"] | null
           pipeline_column: Database["public"]["Enums"]["client_phase"] | null
           risk_score: number | null
           stage_number: number | null
           stage_pct: number | null
+          stage_requirements_done: number | null
+          stage_requirements_total: number | null
           stage_total: number | null
           status_behavior: Database["public"]["Enums"]["client_status"] | null
           status_color: string | null
@@ -1293,6 +1406,17 @@ export type Database = {
           outcome: string
         }[]
       }
+      import_stage_requirements: {
+        Args: {
+          names: string[]
+          stage: Database["public"]["Enums"]["client_phase"]
+        }
+        Returns: {
+          id: string
+          name: string
+          outcome: string
+        }[]
+      }
       offboard_team_member: {
         Args: {
           client_assignments?: Json
@@ -1495,6 +1619,13 @@ export type Database = {
       reorder_close_models: { Args: { ids: string[] }; Returns: undefined }
       reorder_crms: { Args: { ids: string[] }; Returns: undefined }
       reorder_niches: { Args: { ids: string[] }; Returns: undefined }
+      reorder_stage_requirements: {
+        Args: {
+          ids: string[]
+          stage: Database["public"]["Enums"]["client_phase"]
+        }
+        Returns: undefined
+      }
       set_user_role: {
         Args: {
           requested_role: Database["public"]["Enums"]["user_role"]
@@ -1515,7 +1646,11 @@ export type Database = {
         | "Winner"
         | "Loser"
       asset_status:
-        "Not started" | "In progress" | "Sent" | "Approved" | "Not approved"
+        | "Not started"
+        | "In progress"
+        | "Sent"
+        | "Approved"
+        | "Not approved"
       awareness_level:
         | "Unaware"
         | "Problem aware"
@@ -1588,7 +1723,8 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1612,7 +1748,8 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1636,7 +1773,8 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }

@@ -1,5 +1,8 @@
 import { useClientAssignmentHistory } from "@/features/portfolio/queries";
-import type { ClientActivityEvent } from "@/features/portfolio/assignment-history";
+import {
+  changeEventTitle,
+  type ClientActivityEvent,
+} from "@/features/portfolio/assignment-history";
 import type { AccountManager } from "@/lib/am";
 import { amDisplayName } from "@/lib/am";
 import { formatDateTime } from "@/lib/format";
@@ -17,14 +20,11 @@ function eventDescription(event: ClientActivityEvent, amName: (id: string | null
     case "client.status_automatically_changed":
       return `Status automatically changed from ${event.previousStatusName ?? "previous status"} to ${event.statusName ?? "new status"}`;
     case "client.created":
-      return "Client created";
     case "asset.updated":
-      return `${event.asset ?? "Asset"} updated`;
+    case "requirement.updated":
     case "client.updated":
     case "client.phase_changed":
-      return event.changes.length === 1
-        ? `${event.changes[0]?.label} changed`
-        : `${event.changes.length} fields changed`;
+      return changeEventTitle(event);
   }
 }
 
@@ -64,8 +64,8 @@ export function ClientAssignmentHistory({
       <div>
         <h2 className="text-[19px] font-bold tracking-[-0.015em]">Activity history</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Immutable database record of every change to this client and its assets (who, what, old →
-          new), newest first.
+          Immutable database record of every change to this client and its requirements (who, what,
+          old → new), newest first.
         </p>
       </div>
 

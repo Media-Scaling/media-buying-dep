@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { PageHeader } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { useAmOperationOverview, useClientOverview } from "@/features/portfolio/queries";
@@ -30,16 +31,15 @@ export function OperationPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
-          {isManager ? "Company operations" : "My accounts"}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {isManager
+      <PageHeader
+        title="Pipeline"
+        section="pipeline"
+        description={
+          isManager
             ? "See every account by stage, compare workload, and monitor delivery across the whole team."
-            : "See where each of your accounts is and move it to its next stage."}
-        </p>
-      </div>
+            : "See where each of your accounts is and move it to its next stage."
+        }
+      />
 
       {(isLoading || isError) && (
         <QueryFeedback

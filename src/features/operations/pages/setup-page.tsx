@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutGrid, SearchX } from "lucide-react";
+import { LayoutGrid, ListChecks, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,18 +10,28 @@ import { PillSelect, Segmented } from "@/components/app/segmented";
 import { useClientOverview } from "@/features/portfolio/queries";
 import { useClientPartners } from "@/features/portfolio/client-partners";
 import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
-import { useCanWrite } from "@/features/management/queries";
-import { useUpdateAsset } from "../api/asset-mutations";
-import { useSetupSummary } from "../api/setup-queries";
+import { canAccess } from "@/features/management/access-control";
+import { useCanWrite, useCurrentProfile } from "@/features/management/queries";
+import {
+  useRequirementGrid,
+  useStageRequirements,
+  useUpdateRequirement,
+} from "../api/requirement-queries";
+import { groupRequirementsByStage, indexClientRequirements } from "../model/requirements";
 import { AssetsGrid } from "../components/assets-grid";
 
 type View = "all" | "attention" | "waiting" | "done";
 
-/** Cross-client asset grid: every client against the 9 assets, editable in place. */
+/**
+ * Cross-client grid: every client against the active requirements of every
+ * stage (managed in Settings), grouped by stage and editable in place.
+ */
 export function SetupPage() {
   const clientsQuery = useClientOverview();
-  const summaryQuery = useSetupSummary();
-  const updateAsset = useUpdateAsset();
+  const catalogQuery = useStageRequirements();
+  const summaryQuery = useRequirementGrid();
+  const updateRequirement = useUpdateRequirement();
+  const { data: profile } = useCurrentProfile();
   const { data: clientPartners } = useClientPartners();
   const canWrite = useCanWrite();
 
@@ -34,9 +44,10 @@ export function SetupPage() {
     () => (clientsQuery.data ?? []).filter((client) => client.in_pipeline),
     [clientsQuery.data],
   );
-  const byClient = useMemo(
-    () => new Map((summaryQuery.data ?? []).map((setup) => [setup.client_id, setup])),
-    [summaryQuery.data],
+  const byClient = useMemo(() => indexClientRequirements(summaryQuery.data), [summaryQuery.data]);
+  const groups = useMemo(
+    () => groupRequirementsByStage(catalogQuery.data, { skipEmpty: true }),
+    [catalogQuery.data],
   );
 
   const cpOptions = useMemo(
@@ -49,7 +60,11 @@ export function SetupPage() {
   );
 
   const allRows = useMemo(
-    () => clients.map((client) => ({ client, setup: byClient.get(client.client_id) ?? null })),
+    () =>
+      clients.map((client) => ({
+        client,
+        requirements: byClient.get(client.client_id) ?? null,
+      })),
     [clients, byClient],
   );
 
@@ -57,7 +72,9 @@ export function SetupPage() {
     () => ({
       attention: allRows.filter(({ client }) => client.assets_not_approved > 0).length,
       waiting: allRows.filter(({ client }) => client.assets_sent > 0).length,
-      done: allRows.filter(({ client }) => client.assets_done === client.assets_total).length,
+      done: allRows.filter(
+        ({ client }) => client.assets_total > 0 && client.assets_done === client.assets_total,
+      ).length,
       approved: allRows.reduce((sum, { client }) => sum + client.assets_done, 0),
       total: allRows.reduce((sum, { client }) => sum + client.assets_total, 0),
     }),
@@ -75,7 +92,8 @@ export function SetupPage() {
       .filter(({ client }) => {
         if (view === "attention") return client.assets_not_approved > 0;
         if (view === "waiting") return client.assets_sent > 0;
-        if (view === "done") return client.assets_done === client.assets_total;
+        if (view === "done")
+          return client.assets_total > 0 && client.assets_done === client.assets_total;
         return true;
       })
       .sort((a, b) =>
@@ -83,26 +101,27 @@ export function SetupPage() {
       );
   }, [allRows, search, cpFilter, view]);
 
-  const isLoading = clientsQuery.isPending || summaryQuery.isPending;
-  const isError = clientsQuery.isError || summaryQuery.isError;
+  const isLoading = clientsQuery.isPending || summaryQuery.isPending || catalogQuery.isPending;
+  const isError = clientsQuery.isError || summaryQuery.isError || catalogQuery.isError;
   const totalCells = counts.total;
 
   return (
     <div className="space-y-5">
       <PageBand
-        title="Assets"
-        description="Every client against the 9 assets. Click a cell to change its status."
+        title="Clients"
+        section="clients"
+        description="Every client against the requirements of each stage. Click a cell to change its status."
         stats={[
           { label: "Clients", value: String(allRows.length) },
           {
-            label: "Assets approved",
+            label: "Requirements approved",
             value: totalCells ? `${Math.round((counts.approved / totalCells) * 100)}%` : "0%",
             hint: `${counts.approved} of ${totalCells}`,
           },
           {
             label: "Waiting approval",
             value: String(counts.waiting),
-            hint: "clients with a sent asset",
+            hint: "clients with a sent requirement",
           },
           { label: "Not approved", value: String(counts.attention), hint: "clients to fix" },
         ]}
@@ -132,7 +151,7 @@ export function SetupPage() {
             { value: "all", label: "All", count: allRows.length },
             { value: "waiting", label: "Waiting approval", count: counts.waiting },
             { value: "attention", label: "Not approved", count: counts.attention },
-            { value: "done", label: "All 9 approved", count: counts.done },
+            { value: "done", label: "All approved", count: counts.done },
           ]}
         />
       </div>
@@ -145,8 +164,9 @@ export function SetupPage() {
           onRetry={() => {
             void clientsQuery.refetch();
             void summaryQuery.refetch();
+            void catalogQuery.refetch();
           }}
-          retrying={clientsQuery.isFetching || summaryQuery.isFetching}
+          retrying={clientsQuery.isFetching || summaryQuery.isFetching || catalogQuery.isFetching}
         />
       ) : isLoading ? (
         <div
@@ -154,12 +174,27 @@ export function SetupPage() {
           aria-busy="true"
           aria-label="Loading assets"
         />
+      ) : groups.length === 0 ? (
+        <section className="rounded-xl bg-card shadow-card">
+          <EmptyState
+            icon={ListChecks}
+            title="No stage requirements yet"
+            description="Requirements are set per stage in Settings. Clients move past stages without requirements manually."
+            action={
+              canAccess(profile?.role, "process.manage") ? (
+                <Button asChild variant="cta">
+                  <Link to="/stage-requirements">Set up requirements</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        </section>
       ) : allRows.length === 0 ? (
         <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             icon={LayoutGrid}
-            title="No assets to track yet"
-            description="Each new client gets the 9 assets automatically: intro deck, landing and TY page, VSL script, VSL recorded, TY video, emails, ad creatives, iClosed and ad account."
+            title="No clients to track yet"
+            description="Each new client gets every stage requirement automatically, starting as Not started."
             action={
               canWrite ? (
                 <Button asChild variant="cta">
@@ -181,8 +216,9 @@ export function SetupPage() {
       ) : (
         <AssetsGrid
           rows={rows}
+          groups={groups}
           readOnly={!canWrite}
-          onChange={(clientId, asset, status) => updateAsset(clientId, asset, { status })}
+          onChange={(row, status) => updateRequirement(row.id, { status })}
         />
       )}
     </div>

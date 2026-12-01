@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChartColumn, FileCheck, FlaskConical, Search, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InitialsAvatar } from "@/components/app/grouped-list";
-import { getSetupSummary } from "@/features/operations/api/setup-queries";
+import { getRequirementGrid } from "@/features/operations/api/requirement-queries";
 import { getTestSlotSummary } from "@/features/operations/api/test-slot-queries";
 import { operationsKeys } from "@/features/operations/query-keys";
 import { getClientOverview } from "@/features/portfolio/queries";
@@ -74,8 +74,8 @@ export function GlobalSearch({
     enabled: load,
   });
   const assetsQuery = useQuery({
-    queryKey: operationsKeys.setupSummary(),
-    queryFn: getSetupSummary,
+    queryKey: operationsKeys.requirementGrid(),
+    queryFn: getRequirementGrid,
     enabled: load,
   });
   const adTestsQuery = useQuery({

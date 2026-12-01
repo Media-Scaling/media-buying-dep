@@ -20,7 +20,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 ### Phase plan (revised 2026-11-30: every fix before any new feature)
 1. Done: C2, F8, F9, C4, C5, C3.
 2. Quick fixes: C12, C18, C13 + C8 (done, v1.0.009).
-3. Process: C6, then C16.
+3. Process: C6, then C16 (done, v1.0.010; F5 sidebar shipped with it).
 4. Data: C15 together with C11 (one review of the Reports metrics logic), then C17.
 5. Design: C14, then C1.
 6. Pending decisions and cleanup: C7, C9, C10.
@@ -35,7 +35,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 | C3 | No free text in the client process: the flow is the fixed, linear stage sequence | Done 2026-11-30 (v1.0.008) | Decided 2026-11-30: Next step, Missing from client and Notes leave the UI (no per-stage options, no "waiting on client" flag). Columns stay in the database until C10. Needs attention turned off entirely (migration 0013) until C9. |
 | C4 | Close Model as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: Application, Webinar, VSL, Challenge, Workshop, DM / Chat (replaces 1 Call / 2 Calls). Managed in Settings > Client lists. Migration 0012. Old `clients.close_model` column still to drop (destructive, needs OK). |
 | C5 | CRM as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: GoHighLevel, HubSpot, Salesforce, Close. Managed in Settings > Client lists. Migration 0012. Old `clients.crm` column still to drop (destructive, needs OK). |
-| C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | To define | Clarified 2026-11-30: review where each client phase on the Assets screen comes from, and make phases modular: admins add and remove the requirements/tasks of each phase (e.g. Build needs Intro deck and Pages). May lead to a full process review (7 stages, `client_overview` rules). |
+| C6 | Asset stages as an option menu (like Niche), and these stages define the process phases | Done 2026-12-01 (v1.0.010) | Decided 2026-11-30: requirements per stage managed in Settings (add, rename, delete = archive, reorder); the 9 assets become requirements (Onboarding: Ad account, iClosed; Build: Intro deck, Landing + TY page, VSL script, Emails; Editing: VSL recorded, TY video, Ad creatives); same 5 statuses; a new requirement reaches all clients; the client auto-advances one stage when every requirement of the current stage is Approved; stages without requirements advance manually. Clarified 2026-11-30: review where each client phase on the Assets screen comes from, and make phases modular: admins add and remove the requirements/tasks of each phase (e.g. Build needs Intro deck and Pages). May lead to a full process review (7 stages, `client_overview` rules). |
 | C7 | One Users screen for everyone in the system; whether a user is a CP or anything else comes from the role or title assigned to them | To define | Added 2026-11-30. The type is `profiles.role` (decided 2026-11-30), not the job title. Ties in with F4. |
 | C8 | Clients tab: column header spacing is too tight | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Can go in with C1. |
 | C9 | Redesign the Needs attention logic | To define | Added 2026-11-30. Turned off in 0013; the previous rules are kept in `docs/DATA_MODEL.md` as a starting point. |
@@ -45,7 +45,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 | C13 | Reports: the column header row spacing is broken | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Do with C8. |
 | C14 | Redesign the client profile and new client pages (too generic, "AI slop") | Planned | Added 2026-11-30. Follow the Apple-style direction; before C1. |
 | C15 | Reports builder logic breaks with multiple overlapping entries | Planned | Added 2026-11-30. No client results entered yet; review the logic for combining overlapping report periods (today: each day counts once, the most specific report wins) together with C11. |
-| C16 | Pipeline does not show the completed steps of the client's current stage | Planned | Added 2026-11-30. Depends on how C6 defines the steps of each stage. |
+| C16 | Pipeline does not show the completed steps of the client's current stage | Done 2026-12-01 (v1.0.010) | Added 2026-11-30. Depends on how C6 defines the steps of each stage. |
 | C17 | Ad tests use the shared client base | To define | Added 2026-11-30. Each activated test has a client field; the test shows on that client's profile. No duplicated client data. |
 | C18 | No way to reach /operation and /team-performance from the UI | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Add them to the sidebar now; the full sidebar reorganization stays in F5. |
 
@@ -57,7 +57,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 | F2 | CPs see funnel data (GHL + Meta) in real time | Idea | Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Depends on F1, a GHL integration and F4. |
 | F3 | Results forecasting + assumptions calculator | Idea | Funnel forecast from budget and rates (CPL, show-up, close). |
 | F4 | User hierarchy | Planned | Roles decided 2026-11-30, and no others: `admin` (full access; Logan, Vince), `manager` (every management position in the company; Kam, who manages the CPs), `media_buyer` (manages only their own clients and sees no other clients' data), `client_partner` (CPs who are not managers), `viewer` (new user with nothing assigned yet; transitional). Today's roles are admin, manager, account_manager, tech, viewer: `account_manager` becomes `media_buyer` and `tech` goes away, so existing users need a migration. Media buyer isolation needs RLS changes. Per-role access is set in F11. |
-| F5 | Reorganize the sidebar (platform sections) | To define | Menus approved 2026-11-23: Overview, Pipeline, My queue, Clients, Assets, Ad ideas, Reports, Settings. |
+| F5 | Reorganize the sidebar (platform sections) | Done 2026-12-01 (v1.0.010) | Approved 2026-11-30: 6 items, secondary screens become tabs. Overview; Pipeline (Board, Queue); Clients (List, Assets, Import button); Ad tests; Reports (Clients, Team); Settings (Team & access, Stage requirements, Client statuses, Client lists). Old URLs keep working. |
 | F6 | Section with the department flow (mindmap style) so CPs understand how paid media works | Idea | |
 | F7 | Academy page for CPs to study and ask Paid Ads questions | Idea | May contain F6. |
 | F8 | Users edit their own profile | Done 2026-11-25 (v1.0.002, v1.0.003) | Account page: picture (`avatars` bucket), name, job title, phone. Migration 0011. |

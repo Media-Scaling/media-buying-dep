@@ -2,6 +2,7 @@ import { managementKeys } from "./management/query-keys.ts";
 import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
+import { stageRequirementKeys } from "./operations/stage-requirement-keys.ts";
 import { clientPartnerKeys } from "./portfolio/client-partner-keys.ts";
 import { closeModelKeys } from "./portfolio/close-model-keys.ts";
 import { crmKeys } from "./portfolio/crm-keys.ts";
@@ -16,6 +17,7 @@ import { portfolioKeys } from "./portfolio/query-keys.ts";
 export const queryKeys = {
   portfolio: portfolioKeys,
   operations: operationsKeys,
+  stageRequirements: stageRequirementKeys,
   mediaBuying: mediaBuyingKeys,
   clientStatuses: clientStatusKeys,
   clientPartners: clientPartnerKeys,
@@ -29,7 +31,8 @@ export const queryKeys = {
 /** Tables (or groups) whose changes the app reacts to. */
 export type DataSource =
   | "clients"
-  | "client_assets"
+  | "client_requirements"
+  | "stage_requirements"
   | "ad_tests"
   | "performance_reports"
   | "client_statuses"
@@ -43,8 +46,13 @@ export type DataSource =
  * Every cache root that shows data from each source. Roots, not individual
  * keys, so a new query under a domain is covered automatically.
  *
- * - client_overview (portfolio) joins clients, statuses, assets, ad tests and
- *   month-to-date reports, so every client-side change refreshes it.
+ * - client_overview (portfolio) joins clients, statuses, requirements, ad
+ *   tests and month-to-date reports, so every client-side change refreshes it.
+ * - Approving the last requirement of a stage moves the client to the next
+ *   stage in the database (0014), so a requirement change refreshes the same
+ *   roots as a client change.
+ * - Requirement catalog edits (add, rename, archive, reorder) change the Assets
+ *   grid columns, the client checklists and the stage counts in client_overview.
  * - The Assets grid and client tabs live under operations.
  * - Reports and the client Performance tab live under media-buying.
  * - Client Partner and niche names (0007), close model and CRM names (0012)
@@ -53,7 +61,8 @@ export type DataSource =
  */
 export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[]>> = {
   clients: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
-  client_assets: [portfolioKeys.all, operationsKeys.all],
+  client_requirements: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
+  stage_requirements: [stageRequirementKeys.all, portfolioKeys.all, operationsKeys.all],
   ad_tests: [portfolioKeys.all, operationsKeys.all],
   performance_reports: [portfolioKeys.all, mediaBuyingKeys.all],
   client_statuses: [

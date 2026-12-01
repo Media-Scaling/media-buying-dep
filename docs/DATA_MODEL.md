@@ -8,14 +8,14 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 
 | Data                                         | Single home                                                       | Notes                                                                                                        |
 | -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`                                                                                 |
+| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`. Moves on its own when the current stage's requirements are all Approved (section 13) |
 | Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.    |
 | Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
 | Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                               |
 | Close model                                  | `clients.close_model_id` → `close_models`                         | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                    |
 | CRM                                          | `clients.crm_id` → `crms`                                         | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                            |
 | Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                              |
-| Asset statuses and links                     | `client_assets` (9 rows per client)                               | `status`, `link`, `notes`                                                                                    |
+| Stage requirements (assets)                  | `stage_requirements` (catalog) + `client_requirements` (per client) | `status`, `link`, `notes` per client and requirement (section 13). `client_assets` is deprecated since `0014` |
 | Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                         |
 | Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_tests` | Ratios are generated columns                                                                                 |
 | History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                     |
@@ -31,8 +31,9 @@ action queue and `am_operation_overview`.
 | Rule                 | Column(s)                                   | Definition                                                                                                                                                                                        |
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stage n/7            | `stage_number`, `stage_total`, `stage_pct`  | Position of `phase` in the 7 stages; `NULL` when phase is `Paused`. `stage_pct = round(n × 100 / 7)`                                                                                              |
-| Assets approved of 9 | `assets_done`, `assets_total`, `assets_pct` | Count of assets with status `Approved` / count of asset rows (9); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started` |
-| VSL recorded         | `vsl_recorded`                              | The `vsl_recorded` asset is `Approved`                                                                                                                                                            |
+| Requirements approved | `assets_done`, `assets_total`, `assets_pct` | Since `0014`: `client_requirements` of **active** requirements, all stages. Count with status `Approved` / count of rows (9 at launch); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started`, `last_asset_update` |
+| VSL recorded         | `vsl_recorded`                              | The requirement with `legacy_asset = 'vsl_recorded'` is `Approved`; `false` once that requirement is archived                                                                                     |
+| Current stage requirements | `stage_requirements_total`, `stage_requirements_done` | Active requirements of the client's current `phase` / how many are `Approved`. `0`/`0` when `Paused` or the stage has none (section 13) |
 | Paused               | `is_paused`                                 | `phase = 'Paused'` **or** status behavior `Paused`                                                                                                                                                |
 | Churned              | `is_churned`                                | Status behavior `Churn`                                                                                                                                                                           |
 | Inactive             | `is_inactive`                               | `is_paused OR is_churned`. Inactive clients are excluded from every indicator, attention list and total                                                                                           |
@@ -116,7 +117,10 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   - `client.created` {name, business, phase, status_id, status_name}
   - `client.updated` {changes: {field: {from, to}}}; status changes add `from_label`/`to_label`
   - `client.deleted` {name, business}
-  - `asset.updated` {asset, changes: {status|link|notes: {from, to}}}
+  - `asset.updated` {asset, changes: {status|link|notes: {from, to}}} (written only by the deprecated `client_assets`)
+  - `requirement.updated` {requirement_id, requirement, stage, legacy_asset, changes: {status|link|notes: {from, to}}} (since `0014`)
+  - an automatic stage move is a `client.updated` with `changes.phase` plus `automatic: true` and
+    `trigger: {requirement_id, requirement, stage}` (since `0014`)
   - assignment events (`client.assigned`, `client.reassigned`, `client.unassigned`) are
     unchanged and still drive notifications. `client.phase_changed` is no longer written
     (phase is part of `client.updated`); old rows still render.
@@ -160,6 +164,11 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
 - Close model and CRM lists: `supabase/tests/close_model_crm_lists.sql` (section 12) checks the
   seeds, manager create/rename/import/reorder/archive, viewer read-only, the archived-entry rule,
   history labels, the `client_overview` names and `import_clients`, and always rolls back.
+- Stage requirements: `supabase/tests/stage_requirements.sql` (section 13) checks the seeds and
+  mapping, backfill parity, viewer read-only, manager add/rename/import/reorder/archive/restore,
+  row creation for new requirements and new clients, archived rows out of the counts,
+  auto-advance (and when it must not happen), history, snapshots and the `client_assets` mirror,
+  and always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -459,3 +468,85 @@ label) and `crm` (text) keys are still accepted and written to the deprecated co
 (text) stay untouched and are not synced with the ids. New code reads and writes only
 `close_model_id` / `crm_id`. A later destructive migration drops them (and the enum), only with
 Jesiel's OK.
+
+## 13. Stage requirements and auto-advance (migration `0014`)
+
+Decided 2026-11-30 (backlog C6, C16). Each of the 7 delivery stages has a list of requirements
+managed in Settings; the 9 old assets became the first requirements.
+
+**Catalog: `public.stage_requirements`.** `id`, `stage` (`client_phase`, never `Paused`),
+`name` (1 to 120 characters, stored trimmed with single spaces, unique case-insensitively per
+stage among non-archived rows), `sort_order`, `archived_at`, `legacy_asset` (`client_asset`,
+unique, internal: maps the 9 seeded rows to the old enum; not writable through the API),
+`created_at`, `updated_at`. Every active user reads; only admins and managers
+(`private.is_manager()`) insert (`stage`, `name`, `sort_order`), rename, reorder and archive.
+Nothing is deleted: delete = archive. The stage of a requirement cannot be changed.
+
+Seeds (sort order 10, 20, ...):
+
+| Stage                    | Requirements                                      |
+| ------------------------ | ------------------------------------------------- |
+| Onboarding               | Ad account, iClosed                               |
+| Build                    | Intro deck, Landing + TY page, VSL script, Emails |
+| Approval                 | (none)                                            |
+| Editing                  | VSL recorded, TY video, Ad creatives              |
+| Go live, Optimize, Scale | (none)                                            |
+
+**Per client: `public.client_requirements`.** `id`, `client_id` (cascade on client delete),
+`requirement_id` (restrict), `status` (`asset_status`: Not started, In progress, Sent, Approved,
+Not approved), `link`, `notes`, `status_changed_at`, `created_at`, `updated_at`; unique
+`(client_id, requirement_id)`. Read and write scope are the same as `client_assets`
+(`accessible_client_ids()` / `writable_client_ids()`); the API can update only `status`, `link`
+and `notes`. Rows are created by triggers only:
+
+- a new client gets one row per active requirement (`trg_create_client_requirements`);
+- a new requirement gets one row per client, `Not started`, including clients already past
+  that stage; a restored requirement fills in clients created while it was archived
+  (`trg_90_spread_stage_requirement`). Neither moves any client.
+
+Archived requirements keep their client rows (history survives) but disappear from every count.
+
+**Backfill.** Every `client_assets` row was copied (status, link, notes, `status_changed_at`,
+timestamps) to the requirement with the same `legacy_asset`: 81 rows for 9 clients, checked
+inside the migration. No history was written and `last_update` did not move.
+
+**On every change** (status, link or notes): `status_changed_at` (status only), the client's
+`last_update`, a `requirement.updated` event (section 4) and today's snapshot
+(`trg_95_snapshot_requirements_update`).
+
+**Auto-advance** (`trg_92_advance_client_stage`, statement-level). After an UPDATE that turns a
+requirement `Approved`, the client moves to the next stage when:
+
+1. the approved requirement is active and belongs to the client's current `phase`;
+2. every active requirement of that phase is `Approved`;
+3. the phase is not `Scale` or `Paused`.
+
+One step per statement, even when the statement approves two stages at once. A stage with no
+active requirements never auto-advances; the client is moved by hand, as before. Archiving,
+restoring or adding a requirement never advances anyone retroactively: only status changes do.
+The move is a plain `UPDATE clients SET phase`, so `last_update`, the `client.updated` event and
+the daily snapshot are the same as for a manual move; the event adds `automatic: true` and
+`trigger`. The actor is the user who approved the requirement. Manual phase changes are
+unchanged.
+
+**RPCs (managers only, `42501` otherwise; run as the caller):**
+
+- `import_stage_requirements(stage client_phase, names text[])` → `TABLE (id uuid, name text,
+outcome text)`. Upsert within the stage by case-insensitive name; outcome `created`,
+  `restored` or `existing`. `Paused` or `NULL` stage → `22023`; 1 to 500 names (`22023`); names
+  over 120 characters → `22001`.
+- `reorder_stage_requirements(stage client_phase, ids uuid[])` → `void`. `sort_order` 10, 20,
+  30... in the given order; ids of other stages are ignored.
+
+**Reads.** `client_overview` computes the `assets_*` columns and `vsl_recorded` from
+`client_requirements` (section 2) and appends `stage_requirements_total` and
+`stage_requirements_done`. Every other column kept its name, type and position, so
+`am_operation_overview` (including `assets_not_approved`), `portfolio_performance_month_to_date`,
+`capture_client_snapshots` and `pipeline_series` follow without changes. Both tables are in the
+`supabase_realtime` publication.
+
+**Deprecated: `client_assets`.** No indicator reads it. Its triggers stay so the app published
+before the new screens keeps working; meanwhile a change to a `client_assets` row is mirrored to
+the matching requirement (`trg_93_mirror_asset_to_requirement`) without a second event or
+`last_update` touch, and it can auto-advance the client. `client_assets`, the mirror, the
+`client_asset` enum and `stage_requirements.legacy_asset` are dropped in the cleanup sprint (C10).

@@ -25,6 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/app/page-band";
 import { SummaryCard } from "@/components/app/summary-card";
 
 export const Route = createFileRoute("/_authenticated/clients/import")({
@@ -221,19 +222,16 @@ function ClientImportPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
-            Import clients
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Download the template, upload a completed CSV, and review every row before importing.
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
-          Download CSV template
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Clients"
+        title="Import clients"
+        description="Download the template, upload a completed CSV, and review every row before importing."
+        actions={
+          <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+            Download CSV template
+          </Button>
+        }
+      />
 
       <section className="space-y-4 rounded-xl bg-card shadow-card p-5">
         <div>

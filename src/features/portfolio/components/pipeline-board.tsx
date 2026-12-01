@@ -14,6 +14,13 @@ const offerTone: Record<string, string> = {
   ISS: "bg-success-soft text-success",
 };
 
+/** Share of the current stage's requirements approved (0 when the stage has none). */
+function stageProgress(row: ClientOverviewRow) {
+  return row.stage_requirements_total > 0
+    ? row.stage_requirements_done / row.stage_requirements_total
+    : 0;
+}
+
 function columnTitle(phase: ClientPhase) {
   return phase === "Paused" ? "Paused" : `${CLIENT_PHASES.indexOf(phase) + 1} · ${phase}`;
 }
@@ -40,7 +47,10 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
       <ol className="flex min-w-max gap-3">
         {PIPELINE_COLUMNS.map((phase) => {
           const cards = (byColumn.get(phase) ?? []).sort(
-            (a, b) => b.assets_done - a.assets_done || a.name.localeCompare(b.name),
+            (a, b) =>
+              stageProgress(b) - stageProgress(a) ||
+              b.stage_requirements_done - a.stage_requirements_done ||
+              a.name.localeCompare(b.name),
           );
           return (
             <li
@@ -103,7 +113,14 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
         {row.offer && <Chip tone={offerTone[row.offer]}>{row.offer}</Chip>}
       </div>
       <p className="mt-2 truncate text-xs text-muted-foreground">CP · {cpName}</p>
-      <AssetBar done={row.assets_done} total={row.assets_total} className="mt-2" />
+      {row.stage_requirements_total > 0 && (
+        <AssetBar
+          done={row.stage_requirements_done}
+          total={row.stage_requirements_total}
+          noun={`${row.phase} requirements`}
+          className="mt-2"
+        />
+      )}
     </Link>
   );
 }

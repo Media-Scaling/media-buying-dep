@@ -1,10 +1,16 @@
 export { OperationPage } from "./pages/operation-page";
 export { SetupPage } from "./pages/setup-page";
 export { TestSlotsPage } from "./pages/test-slots-page";
-export { ClientSetup, SetupChip } from "./components/client-setup";
+export { ClientRequirements, StageTrack } from "./components/client-requirements";
 export { ClientTestSlots } from "./components/client-test-slots";
-export { useClientSetupChecks, useSetupSummary } from "./api/setup-queries";
-export { useUpdateAsset, type AssetPatch } from "./api/asset-mutations";
+export {
+  useClientRequirements,
+  useRequirementGrid,
+  useStageRequirements,
+  useUpdateRequirement,
+  type RequirementPatch,
+} from "./api/requirement-queries";
+export { useStageRequirementMutations } from "./api/stage-requirement-mutations";
 export { AssetStatusMenu } from "./components/asset-status-menu";
 export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries";
 export { operationsKeys } from "./query-keys";
@@ -13,18 +19,17 @@ export {
   operationalStage,
   operationStageTone,
 } from "./model/account-operation";
+export { SETUP_STATUS, setupStatusFill, setupStatusTone, type SetupStatus } from "./model/setup";
 export {
-  SETUP_STATUS,
-  SETUP_STEPS,
-  setupStatusFill,
-  setupStatusTone,
-  setupStepLabel,
-  setupStepShort,
-  type SetupCheck,
-  type SetupStatus,
-  type SetupStep,
-  type SetupSummaryRow,
-} from "./model/setup";
+  REQUIREMENT_STAGES,
+  activeRequirements,
+  groupClientRequirements,
+  groupRequirementsByStage,
+  type ActiveClientRequirement,
+  type ClientRequirement,
+  type RequirementStage,
+  type StageRequirement,
+} from "./model/requirements";
 export {
   AD_FORMATS,
   AD_TEST_STATUS,

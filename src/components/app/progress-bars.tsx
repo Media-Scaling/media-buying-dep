@@ -38,32 +38,45 @@ export function StageBar({
   );
 }
 
-/** Assets approved out of 9 as a thin bar plus x/9. */
+/**
+ * Approved out of a total as a thin bar plus x/y: every active requirement
+ * (`noun` "requirements") or the current stage's (Pipeline card). Shows a dash
+ * when there is nothing to approve.
+ */
 export function AssetBar({
   done,
   total,
   className,
+  noun = "requirements",
 }: {
   done: number;
   total: number;
   className?: string;
+  noun?: string;
 }) {
-  const safeTotal = total || 9;
-  const percent = Math.min(100, Math.round((done / safeTotal) * 100));
+  if (total <= 0) {
+    return (
+      <span className={cn("block text-xs text-muted-foreground", className)}>
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">No {noun}</span>
+      </span>
+    );
+  }
+  const percent = Math.min(100, Math.round((done / total) * 100));
   return (
     <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
       <div
         role="img"
-        aria-label={`${done} of ${safeTotal} assets approved`}
+        aria-label={`${done} of ${total} ${noun} approved`}
         className="h-[5px] min-w-14 flex-1 overflow-hidden rounded-[3px] bg-muted"
       >
         <div
-          className={cn("h-full rounded-[3px]", done >= safeTotal ? "bg-success" : "bg-info")}
+          className={cn("h-full rounded-[3px]", done >= total ? "bg-success" : "bg-info")}
           style={{ width: `${percent}%` }}
         />
       </div>
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {done}/{safeTotal}
+        {done}/{total}
       </span>
     </div>
   );

@@ -1,5 +1,10 @@
 import { strict as assert } from "node:assert";
-import { toAssignmentHistoryEvent, toClientActivityEvent } from "./assignment-history";
+import {
+  changeEventTitle,
+  toAssignmentHistoryEvent,
+  toClientActivityEvent,
+  type ChangeEvent,
+} from "./assignment-history";
 
 const reassigned = toAssignmentHistoryEvent({
   id: "event-1",
@@ -82,6 +87,8 @@ assert.deepEqual(assetChange, {
   eventType: "asset.updated",
   actorId: "admin-1",
   asset: "VSL recorded",
+  stage: null,
+  automatic: null,
   changes: [{ field: "status", label: "Status", from: "Not started", to: "Approved" }],
   createdAt: "2026-11-21T12:00:00.000Z",
 });
@@ -137,5 +144,84 @@ assert.ok(legacyPhase && "changes" in legacyPhase);
 assert.deepEqual(legacyPhase.changes, [
   { field: "phase", label: "Stage", from: "Build", to: "Approval" },
 ]);
+
+// Requirement changes (0014): name and stage come from the payload.
+const requirementChange = toClientActivityEvent({
+  id: "event-9",
+  event_type: "requirement.updated",
+  actor_id: "admin-1",
+  payload: {
+    requirement_id: "r-1",
+    requirement: "Emails",
+    stage: "Build",
+    legacy_asset: "emails",
+    changes: { status: { from: "Sent", to: "Approved" } },
+  },
+  created_at: "2026-11-30T12:00:00.000Z",
+});
+assert.deepEqual(requirementChange, {
+  id: "event-9",
+  eventType: "requirement.updated",
+  actorId: "admin-1",
+  asset: "Emails",
+  stage: "Build",
+  automatic: null,
+  changes: [{ field: "status", label: "Status", from: "Sent", to: "Approved" }],
+  createdAt: "2026-11-30T12:00:00.000Z",
+});
+assert.equal(changeEventTitle(requirementChange as ChangeEvent), "Emails (Build) marked Approved");
+
+const requirementLink = toClientActivityEvent({
+  id: "event-10",
+  event_type: "requirement.updated",
+  actor_id: "admin-1",
+  payload: {
+    requirement: "Pages",
+    stage: "Build",
+    legacy_asset: null,
+    changes: {
+      link: { from: null, to: "https://example.com" },
+      notes: { from: null, to: "Waiting on copy" },
+    },
+  },
+  created_at: "2026-11-30T12:01:00.000Z",
+});
+assert.equal(changeEventTitle(requirementLink as ChangeEvent), "Pages (Build) updated");
+assert.deepEqual(
+  (requirementLink as ChangeEvent).changes.map((change) => change.label),
+  ["Link", "Notes"],
+);
+
+// Automatic stage move: client.updated with automatic + trigger.
+const automaticMove = toClientActivityEvent({
+  id: "event-11",
+  event_type: "client.updated",
+  actor_id: "admin-1",
+  payload: {
+    changes: { phase: { from: "Build", to: "Approval" } },
+    automatic: true,
+    trigger: { requirement_id: "r-1", requirement: "Emails", stage: "Build" },
+  },
+  created_at: "2026-11-30T12:00:00.000Z",
+});
+assert.ok(automaticMove && "changes" in automaticMove);
+assert.deepEqual(automaticMove.automatic, { requirement: "Emails", stage: "Build" });
+assert.equal(
+  changeEventTitle(automaticMove),
+  "Stage moved to Approval automatically after Emails was approved",
+);
+
+// A manual stage change is not automatic.
+const manualMove = toClientActivityEvent({
+  id: "event-12",
+  event_type: "client.updated",
+  actor_id: "admin-1",
+  payload: { changes: { phase: { from: "Build", to: "Approval" } } },
+  created_at: "2026-11-30T12:05:00.000Z",
+});
+assert.ok(manualMove && "changes" in manualMove);
+assert.equal(manualMove.automatic, null);
+assert.equal(changeEventTitle(manualMove), "Stage changed");
+assert.equal(changeEventTitle(assetChange as ChangeEvent), "VSL recorded updated");
 
 console.log("assignment history normalization checks passed");

@@ -8,8 +8,8 @@ import {
   searchReports,
   type SearchAdTest,
   type SearchClient,
+  type SearchRequirement,
 } from "./global-search-model.ts";
-import type { SetupSummaryRow } from "../../features/operations/model/setup.ts";
 
 const clients: SearchClient[] = [
   {
@@ -33,18 +33,25 @@ const clients: SearchClient[] = [
 ];
 const byId = new Map(clients.map((client) => [client.client_id, client]));
 
-const allSent = (clientId: string): SetupSummaryRow => ({
-  client_id: clientId,
-  intro_deck: "Sent",
-  landing_ty_page: "Sent",
-  vsl_script: "Approved",
-  vsl_recorded: "Not started",
-  ty_video: "Sent",
-  emails: "Sent",
-  ad_creatives: "In progress",
-  iclosed: "Sent",
-  ad_account: "Sent",
-});
+// Requirements of every stage, as loaded from client_requirements + stage_requirements.
+const REQUIREMENTS = [
+  ["Onboarding", "Ad account", "Sent"],
+  ["Onboarding", "iClosed", "Sent"],
+  ["Build", "Intro deck", "Sent"],
+  ["Build", "Landing + TY page", "Sent"],
+  ["Build", "VSL script", "Approved"],
+  ["Build", "Emails", "Sent"],
+  ["Editing", "VSL recorded", "Not started"],
+  ["Editing", "TY video", "Sent"],
+  ["Editing", "Ad creatives", "In progress"],
+] as const;
+const allSent = (clientId: string): SearchRequirement[] =>
+  REQUIREMENTS.map(([stage, name, status], index) => ({
+    id: `${clientId}-r${index}`,
+    client_id: clientId,
+    status,
+    stage_requirements: { name, stage, sort_order: (index + 1) * 10 },
+  }));
 
 // Clients: name, business, CP and niche, accent-insensitive, inactive last.
 assert.deepEqual(
@@ -59,14 +66,24 @@ assert.equal(searchClients(clients, "  ").length, 0);
 assert.equal(searchClients(clients, "acme")[0]?.badge, "Churn");
 
 // Assets: label + client name; a bare client name lists no assets.
-const assets = searchAssets([allSent("c1"), allSent("c2")], byId, "VSL script Extropy");
+const assets = searchAssets([...allSent("c1"), ...allSent("c2")], byId, "VSL script Extropy");
 assert.deepEqual(
   assets.map((r) => [r.title, r.clientId, r.section]),
   [["VSL script", "c1", "assets"]],
 );
-assert.equal(searchAssets([allSent("c1")], byId, "extropy").length, 0);
-assert.ok(searchAssets([allSent("c1"), allSent("c2")], byId, "vsl").length <= MAX_PER_GROUP);
-assert.equal(searchAssets([allSent("c1")], byId, "extropy assets").length, MAX_PER_GROUP);
+assert.equal(searchAssets(allSent("c1"), byId, "extropy").length, 0);
+assert.ok(searchAssets([...allSent("c1"), ...allSent("c2")], byId, "vsl").length <= MAX_PER_GROUP);
+assert.equal(searchAssets(allSent("c1"), byId, "extropy assets").length, MAX_PER_GROUP);
+// A stage name lists that stage's requirements in their order, with the stage in the detail.
+const onboarding = searchAssets(allSent("c1"), byId, "onboarding");
+assert.deepEqual(
+  onboarding.map((r) => [r.title, r.detail, r.badge]),
+  [
+    ["Ad account", "Extropy · Onboarding", "Sent"],
+    ["iClosed", "Extropy · Onboarding", "Sent"],
+  ],
+);
+assert.equal(onboarding[0]?.id, "asset:c1-r0");
 
 // Ad tests: hook, angle, campaign, ad set + client.
 const tests: SearchAdTest[] = [

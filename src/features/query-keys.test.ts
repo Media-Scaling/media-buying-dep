@@ -3,6 +3,7 @@ import { managementKeys } from "./management/query-keys.ts";
 import { mediaBuyingKeys } from "./media-buying/query-keys.ts";
 import { notificationKeys } from "./notifications/query-keys.ts";
 import { operationsKeys } from "./operations/query-keys.ts";
+import { stageRequirementKeys } from "./operations/stage-requirement-keys.ts";
 import { clientPartnerKeys } from "./portfolio/client-partner-keys.ts";
 import { closeModelKeys } from "./portfolio/close-model-keys.ts";
 import { crmKeys } from "./portfolio/crm-keys.ts";
@@ -38,8 +39,9 @@ const screens = {
   overviewPipelineListAndGrid: portfolioKeys.overview(),
   clientPage: portfolioKeys.client("c1"),
   clientActivity: portfolioKeys.assignmentHistory("c1"),
-  clientAssetsTab: operationsKeys.setupChecks("c1"),
-  assetsGridCells: operationsKeys.setupSummary(),
+  clientRequirementsTab: operationsKeys.clientRequirements("c1"),
+  assetsGridCells: operationsKeys.requirementGrid(),
+  requirementCatalog: stageRequirementKeys.all,
   adTests: operationsKeys.testSlotSummary(),
   clientMonthToDate: mediaBuyingKeys.monthToDate("c1"),
   clientPerformance: mediaBuyingKeys.reports("c1"),
@@ -55,15 +57,35 @@ const screens = {
   pipelineSeries: portfolioKeys.pipelineSeries({ p_from: "2026-11-01", p_to: "2026-11-23" }),
 };
 
-// An asset status change (client page or grid) must reach every screen that shows assets.
+// A requirement status change (client page, inspector or grid) must reach every
+// screen that shows requirements or the client's stage (approving the last one
+// moves the client to the next stage in the database).
 for (const key of [
   screens.overviewPipelineListAndGrid,
   screens.clientPage,
   screens.clientActivity,
-  screens.clientAssetsTab,
+  screens.clientRequirementsTab,
+  screens.assetsGridCells,
+  screens.clientMonthToDate,
+  screens.pipelineSeries,
+]) {
+  assert.ok(covered("client_requirements", key), `client_requirements -> ${key.join("/")}`);
+}
+assert.ok(
+  !covered("client_requirements", screens.requirementCatalog),
+  "a client's status change does not refetch the catalog",
+);
+
+// Catalog edits (add, rename, delete, reorder) change the grid columns, the
+// client checklists and the stage counts.
+for (const key of [
+  screens.requirementCatalog,
+  screens.overviewPipelineListAndGrid,
+  screens.clientPage,
+  screens.clientRequirementsTab,
   screens.assetsGridCells,
 ]) {
-  assert.ok(covered("client_assets", key), `client_assets -> ${key.join("/")}`);
+  assert.ok(covered("stage_requirements", key), `stage_requirements -> ${key.join("/")}`);
 }
 
 // A client field change reaches the lists, the page, the grid and the reports.
@@ -121,7 +143,7 @@ assert.ok(!covered("team", screens.clientMonthToDate), "team changes do not refe
 
 // Period comparison and sparklines (0008): saving a report refreshes them; a
 // client change (CP, niche, pause) changes the scope; pipeline history follows
-// client, asset (VSL) and status changes.
+// client, requirement (VSL) and status changes.
 for (const key of [screens.periodSummary, screens.periodByClient, screens.metricSeries]) {
   for (const source of [
     "performance_reports",
@@ -133,12 +155,12 @@ for (const key of [screens.periodSummary, screens.periodByClient, screens.metric
     assert.ok(covered(source, key), `${source} -> ${key.join("/")}`);
   }
 }
-for (const source of ["clients", "client_assets", "client_statuses"] as const) {
+for (const source of ["clients", "client_requirements", "client_statuses"] as const) {
   assert.ok(covered(source, screens.pipelineSeries), `${source} -> pipeline series`);
 }
 
 // Roots are de-duplicated across sources.
-const merged = keysToInvalidate(["clients", "client_assets"]);
+const merged = keysToInvalidate(["clients", "client_requirements"]);
 assert.equal(new Set(merged.map((key) => key.join("/"))).size, merged.length);
 assert.ok(Object.keys(INVALIDATION_MAP).length >= 8);
 

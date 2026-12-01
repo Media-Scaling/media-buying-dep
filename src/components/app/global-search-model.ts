@@ -1,7 +1,7 @@
 import type { ClientOverviewRow } from "../../features/portfolio/client-overview.ts";
 import type { AdTestWithClient } from "../../features/operations/model/test-slot.ts";
-import type { SetupStatus, SetupSummaryRow } from "../../features/operations/model/setup.ts";
-import { SETUP_STEPS, setupStepLabel } from "../../features/operations/model/setup.ts";
+import type { ActiveClientRequirement } from "../../features/operations/model/requirements.ts";
+import { stageIndex } from "../../features/operations/model/requirements.ts";
 import { formatRangeLabel } from "../../features/media-buying/period-display.ts";
 
 /**
@@ -174,8 +174,17 @@ export function searchClients(clients: readonly SearchClient[], term: string): S
   return top(ranked, alphabetical);
 }
 
+/** Requirement fields the search needs (client_requirements + stage_requirements). */
+export type SearchRequirement = Pick<ActiveClientRequirement, "id" | "client_id" | "status"> & {
+  stage_requirements: Pick<
+    ActiveClientRequirement["stage_requirements"],
+    "name" | "stage" | "sort_order"
+  >;
+};
+
+/** Client requirements (shown as "Assets"): requirement name + client name. */
 export function searchAssets(
-  rows: readonly SetupSummaryRow[],
+  rows: readonly SearchRequirement[],
   clientsById: ReadonlyMap<string, SearchClient>,
   term: string,
 ): SearchResult[] {
@@ -185,36 +194,32 @@ export function searchAssets(
   for (const row of rows) {
     const client = clientsById.get(row.client_id);
     const clientName = clientDisplayName(client) ?? "Client";
-    for (const step of SETUP_STEPS) {
-      const status: SetupStatus | null = row[step];
-      if (status === null) continue;
-      const label = setupStepLabel[step];
-      const score = scoreMatch(
-        tokens,
-        {
-          own: `${label} assets`,
-          context: `${client?.name ?? ""} ${client?.business ?? ""}`,
-          title: label,
-        },
-        true,
-      );
-      if (score === null) continue;
-      ranked.push({
-        result: {
-          id: `asset:${row.client_id}:${step}`,
-          group: "assets",
-          clientId: row.client_id,
-          section: "assets",
-          title: label,
-          detail: clientName,
-          badge: status,
-          avatarName: clientName,
-        },
-        score,
-        inactive: client?.is_inactive ?? false,
-        order: `${clientName} ${SETUP_STEPS.indexOf(step)}`,
-      });
-    }
+    const { name: label, stage, sort_order: sortOrder } = row.stage_requirements;
+    const score = scoreMatch(
+      tokens,
+      {
+        own: `${label} assets requirements ${stage}`,
+        context: `${client?.name ?? ""} ${client?.business ?? ""}`,
+        title: label,
+      },
+      true,
+    );
+    if (score === null) continue;
+    ranked.push({
+      result: {
+        id: `asset:${row.id}`,
+        group: "assets",
+        clientId: row.client_id,
+        section: "assets",
+        title: label,
+        detail: `${clientName} · ${stage}`,
+        badge: row.status,
+        avatarName: clientName,
+      },
+      score,
+      inactive: client?.is_inactive ?? false,
+      order: `${clientName} ${stageIndex(stage)} ${String(sortOrder).padStart(6, "0")}`,
+    });
   }
   return top(ranked, alphabetical);
 }

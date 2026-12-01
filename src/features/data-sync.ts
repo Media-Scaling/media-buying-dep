@@ -20,7 +20,8 @@ export async function invalidateAfterWrite(
 
 const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
   "clients",
-  "client_assets",
+  "client_requirements",
+  "stage_requirements",
   "ad_tests",
   "performance_reports",
   "client_statuses",
@@ -34,7 +35,8 @@ const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
  * Keeps every open tab fresh: listens to Supabase realtime changes on the
  * tables that feed the screens (RLS decides which rows each user receives) and
  * invalidates the same cache roots a local write would. Changes arriving
- * together (an asset update also touches its client) are batched.
+ * together (a requirement update also touches its client and may move its
+ * stage) are batched.
  */
 export function useRealtimeSync(enabled = true) {
   const queryClient = useQueryClient();

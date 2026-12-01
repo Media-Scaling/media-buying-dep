@@ -67,6 +67,7 @@ function PipelinePage() {
     <div className="space-y-5">
       <PageBand
         title="Pipeline"
+        section="pipeline"
         description="One column per delivery stage. Open a card to update the client."
         stats={[
           { label: "In pipeline", value: String(pipeline.length) },

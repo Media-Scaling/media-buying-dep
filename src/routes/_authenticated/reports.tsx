@@ -78,6 +78,7 @@ function ReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reports"
+        section="reports"
         description={`Meta Ads results for ${currentLabel}${
           period.compare ? `, compared with ${compareLabel(period)}` : ""
         }. Reports that span several days count pro rata for the days inside the period.`}

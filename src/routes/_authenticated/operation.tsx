@@ -5,15 +5,15 @@ import { requireCapabilityAccess } from "@/features/management/authorization";
 export const Route = createFileRoute("/_authenticated/operation")({
   head: () => ({
     meta: [
-      { title: "Action queue | Media Buying Hub" },
+      { title: "Queue | Media Buying Hub" },
       {
         name: "description",
-        content: "Action queue and operational progress for client portfolios.",
+        content: "Queue and operational progress for client portfolios.",
       },
-      { property: "og:title", content: "Action queue | Media Buying Hub" },
+      { property: "og:title", content: "Queue | Media Buying Hub" },
       {
         property: "og:description",
-        content: "Action queue and operational progress for client portfolios.",
+        content: "Queue and operational progress for client portfolios.",
       },
     ],
   }),
