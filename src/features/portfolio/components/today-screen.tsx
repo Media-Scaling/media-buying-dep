@@ -29,7 +29,7 @@ import {
   type TodayFilters,
   type TodayRow,
 } from "@/features/portfolio/today-model";
-import { clientPartnerFilterOptions, cpDisplayName, type ClientPhase } from "@/lib/am";
+import { clientPartnerFilterOptions, type ClientPhase } from "@/lib/am";
 import { cn } from "@/lib/utils";
 
 const OPEN_STATUSES = ["Not started", "In progress", "Sent", "Not approved"] as const;
@@ -276,7 +276,7 @@ function TodayTableRow({ row }: { row: TodayRow }) {
         >
           {row.name}
         </Link>
-        <p className="mt-0.5 text-xs text-muted-foreground">{cpDisplayName(row.clientPartner)}</p>
+        {row.business && <p className="mt-0.5 text-xs text-muted-foreground">{row.business}</p>}
       </td>
       <td className="px-3 py-3">
         <Chip tone={toneClass[phaseTone[row.stage]]}>{row.stage}</Chip>

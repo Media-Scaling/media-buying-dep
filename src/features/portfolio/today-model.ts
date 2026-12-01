@@ -25,6 +25,7 @@ export type TodayOverview = Pick<
   ClientOverviewRow,
   | "client_id"
   | "name"
+  | "business"
   | "client_partner"
   | "client_partner_id"
   | "phase"
@@ -53,6 +54,8 @@ export type TodayTodo =
 export type TodayRow = {
   clientId: string;
   name: string;
+  /** The client's company, shown under the name. */
+  business: string | null;
   clientPartner: string | null;
   clientPartnerId: string | null;
   stage: ClientPhase;
@@ -120,6 +123,7 @@ export function buildTodayRows(
         {
           clientId: row.client_id,
           name: row.name,
+          business: row.business?.trim() || null,
           clientPartner: row.client_partner,
           clientPartnerId: row.client_partner_id,
           stage,

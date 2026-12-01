@@ -21,6 +21,7 @@ function client(overrides: Partial<TodayOverview> = {}): TodayOverview {
   return {
     client_id: "c1",
     name: "Client",
+    business: "Client Co",
     client_partner: "Andy",
     client_partner_id: "cp-andy",
     phase: "Build",
@@ -226,3 +227,11 @@ assert.equal(isStaleUpdate(6), false);
 assert.equal(isStaleUpdate(7), true);
 
 console.log("today model tests passed");
+
+// The company is shown under the client name (not the Client Partner); blank reads as none.
+{
+  const [withCompany] = buildTodayRows([client({ business: "  Acme Inc  " })], []);
+  assert.equal(withCompany?.business, "Acme Inc");
+  const [withoutCompany] = buildTodayRows([client({ business: "   " })], []);
+  assert.equal(withoutCompany?.business, null);
+}
