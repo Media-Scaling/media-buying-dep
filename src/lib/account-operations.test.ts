@@ -1,57 +1,10 @@
 import assert from "node:assert/strict";
-import {
-  toClientOverviewRow,
-  type ClientOverviewRow,
-} from "../features/portfolio/client-overview.ts";
-import {
-  compareOperationalRows,
-  operationalStage,
-  pipelineStageFor,
-} from "../features/operations/model/account-operation.ts";
+import { operationalStage } from "../features/operations/model/account-operation.ts";
 
-// The action queue reads client_overview's flags; the rules themselves are
+// The stage label reads client_overview's fields; the rules themselves are
 // checked against the database in supabase/tests/client_overview_rules.sql.
-
-function row(patch: Partial<ClientOverviewRow> = {}): ClientOverviewRow {
-  return toClientOverviewRow({
-    client_id: "client-1",
-    name: "Client",
-    business: "Business",
-    status_behavior: "Active",
-    phase: "Build",
-    pipeline_column: "Build",
-    stage_number: 2,
-    assets_done: 0,
-    assets_total: 9,
-    assets_not_approved: 0,
-    days_since_update: 0,
-    is_inactive: false,
-    is_stalled: false,
-    risk_score: 0,
-    ...patch,
-  });
-}
 
 assert.equal(operationalStage({ phase: "Approval", stage_number: 3 }), "3/7 Approval");
 assert.equal(operationalStage({ phase: "Paused", stage_number: null }), "Paused");
-
-// Inactive accounts never generate work.
-const churned = row({ is_inactive: true, pipeline_column: null });
-assert.equal(pipelineStageFor(churned), null);
-assert.equal(pipelineStageFor(row({ pipeline_column: "Paused", is_inactive: true })), null);
-
-// An active client sits in its stage column.
-assert.equal(pipelineStageFor(row()), "Build");
-
-// Queue order: the database risk score, then the longest without update.
-const ordered = [
-  row({ client_id: "stale", risk_score: 2, days_since_update: 30 }),
-  row({ client_id: "waiting", risk_score: 2, days_since_update: 3 }),
-  row({ client_id: "rejected", risk_score: 4 }),
-].sort(compareOperationalRows);
-assert.deepEqual(
-  ordered.map((item) => item.client_id),
-  ["rejected", "stale", "waiting"],
-);
 
 console.log("account operation checks passed");

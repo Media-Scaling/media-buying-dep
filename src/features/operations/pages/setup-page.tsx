@@ -108,8 +108,8 @@ export function SetupPage() {
   return (
     <div className="space-y-5">
       <PageBand
-        title="Clients"
-        section="clients"
+        eyebrow="Clients"
+        title="Requirements"
         description="Every client against the requirements of each stage. Click a cell to change its status."
         stats={[
           { label: "Clients", value: String(allRows.length) },

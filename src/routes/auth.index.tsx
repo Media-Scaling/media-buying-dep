@@ -58,7 +58,7 @@ function AuthPage() {
       const access = await verifyProfileAccess(data.session.user.id);
       if (!active) return;
       if (access === "ok") {
-        navigate({ to: "/dashboard", replace: true });
+        navigate({ to: "/today", replace: true });
         return;
       }
       if (access !== "error") setError(profileAccessMessage(access));
@@ -90,7 +90,7 @@ function AuthPage() {
       setError(profileAccessMessage(access));
       return;
     }
-    navigate({ to: "/dashboard", replace: true });
+    navigate({ to: "/today", replace: true });
   }
 
   async function onGoogle() {

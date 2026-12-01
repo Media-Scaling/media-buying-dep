@@ -1,21 +1,22 @@
 import {
   BarChart3,
-  Columns3,
+  CalendarCheck,
   FlaskConical,
-  LayoutDashboard,
   Settings,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { Capability } from "@/features/management/access-control";
+import { canAccess, canWrite, type Capability } from "../../features/management/access-control.ts";
+import type { UserRole } from "../../lib/am.ts";
 
 export type NavTarget =
-  | "/dashboard"
+  | "/today"
   | "/pipeline"
-  | "/operation"
   | "/clients"
   | "/setup"
+  | "/clients/new"
   | "/test-slots"
+  | "/dashboard"
   | "/reports"
   | "/team-performance"
   | "/team"
@@ -23,81 +24,97 @@ export type NavTarget =
   | "/client-statuses"
   | "/client-lists";
 
-export type NavigationSectionId =
-  "overview" | "pipeline" | "clients" | "ad-tests" | "reports" | "settings";
+export type NavigationEntryId = "today" | "clients" | "ad-tests" | "reports" | "settings";
 
-/** One screen inside a sidebar section. Sections with two or more visible tabs show a tab bar. */
-export type NavigationTab = {
+/** One screen in the sidebar: a top-level link or a submenu entry. */
+export type NavigationLink = {
   label: string;
   to: NavTarget;
+  /** The capability its route guard checks. */
   capability: Capability;
+  /** The route also turns away read-only roles (viewer), like Add client. */
+  write?: boolean;
+  /** Other exact paths that belong to this screen (e.g. the CSV import under Add client). */
+  alsoActiveOn?: string[];
+  /** Also active on its sub-paths (e.g. /clients/:id under All clients). */
+  matchSubPaths?: boolean;
 };
 
-export type NavigationItem = {
-  id: NavigationSectionId;
-  label: string;
-  /** Label shown to users without team access (Client Partners see their own portfolio). */
-  portfolioLabel?: string;
+export type NavigationLeaf = NavigationLink & {
+  kind: "link";
+  id: NavigationEntryId;
   icon: LucideIcon;
-  /** The screens of this section, in tab order. The sidebar links to the first one the user can open. */
-  tabs: NavigationTab[];
-  /** Other paths (and their sub-paths) that belong to this section without being a tab. */
-  childPaths?: string[];
 };
 
-/** Answers whether the current user has a capability (usually `canAccess` bound to the role). */
-export type CapabilityCheck = (capability: Capability) => boolean;
+export type NavigationGroup = {
+  kind: "group";
+  id: NavigationEntryId;
+  label: string;
+  icon: LucideIcon;
+  /** Submenu entries, in sidebar order. */
+  children: NavigationLink[];
+};
 
-// Approved sidebar (F5, 2026-11-30): six flat sections. Secondary screens are
-// tabs inside their section and keep their own URLs, so old links still work.
-export const NAVIGATION: NavigationItem[] = [
+export type NavigationEntry = NavigationLeaf | NavigationGroup;
+
+/** Answers whether the current user may open a screen. */
+export type NavigationAccess = (link: Pick<NavigationLink, "capability" | "write">) => boolean;
+
+// Approved sidebar (C21, 2026-12-01): menus with submenus replace the F5 tab
+// bars. Every screen keeps its own URL, so old links still work. The Queue
+// (/operation) is retired and redirects to Today.
+export const NAVIGATION: NavigationEntry[] = [
   {
-    id: "overview",
-    label: "Overview",
-    icon: LayoutDashboard,
-    tabs: [{ label: "Overview", to: "/dashboard", capability: "dashboard.view" }],
+    kind: "link",
+    id: "today",
+    label: "Today",
+    icon: CalendarCheck,
+    to: "/today",
+    capability: "portfolio.view",
   },
   {
-    id: "pipeline",
-    label: "Pipeline",
-    icon: Columns3,
-    tabs: [
-      { label: "Board", to: "/pipeline", capability: "portfolio.view" },
-      { label: "Queue", to: "/operation", capability: "operations.view" },
-    ],
-  },
-  {
+    kind: "group",
     id: "clients",
     label: "Clients",
-    portfolioLabel: "My clients",
     icon: Users,
-    tabs: [
-      { label: "List", to: "/clients", capability: "portfolio.view" },
-      { label: "Assets", to: "/setup", capability: "setup.view" },
+    children: [
+      { label: "Pipeline", to: "/pipeline", capability: "portfolio.view" },
+      { label: "All clients", to: "/clients", capability: "portfolio.view", matchSubPaths: true },
+      { label: "Requirements", to: "/setup", capability: "setup.view" },
+      {
+        label: "Add client",
+        to: "/clients/new",
+        capability: "portfolio.view",
+        write: true,
+        alsoActiveOn: ["/clients/import"],
+      },
     ],
-    // Client detail, new client and the CSV import live under /clients.
-    childPaths: ["/clients"],
   },
   {
+    kind: "link",
     id: "ad-tests",
     label: "Ad tests",
     icon: FlaskConical,
-    tabs: [{ label: "Ad tests", to: "/test-slots", capability: "test_slots.view" }],
+    to: "/test-slots",
+    capability: "test_slots.view",
   },
   {
+    kind: "group",
     id: "reports",
     label: "Reports",
     icon: BarChart3,
-    tabs: [
-      { label: "Clients", to: "/reports", capability: "reports.portfolio" },
-      { label: "Team", to: "/team-performance", capability: "reports.team" },
+    children: [
+      { label: "Overview", to: "/dashboard", capability: "dashboard.view" },
+      { label: "By client", to: "/reports", capability: "reports.portfolio" },
+      { label: "By Client Partner", to: "/team-performance", capability: "reports.team" },
     ],
   },
   {
+    kind: "group",
     id: "settings",
     label: "Settings",
     icon: Settings,
-    tabs: [
+    children: [
       { label: "Team & access", to: "/team", capability: "team.manage" },
       { label: "Stage requirements", to: "/stage-requirements", capability: "process.manage" },
       { label: "Client statuses", to: "/client-statuses", capability: "process.manage" },
@@ -106,48 +123,55 @@ export const NAVIGATION: NavigationItem[] = [
   },
 ];
 
-/** Client Partners (no team access) see "My clients"; the Media Buying team sees full names. */
-export function navigationLabel(item: NavigationItem, hasTeamAccess: boolean) {
-  return !hasTeamAccess && item.portfolioLabel ? item.portfolioLabel : item.label;
+/** Access check for a role: the route capability, plus write access where the route needs it. */
+export function roleAccess(role: UserRole | null | undefined): NavigationAccess {
+  return (link) => canAccess(role, link.capability) && (!link.write || canWrite(role));
 }
 
-function isWithin(pathname: string, path: string) {
-  return pathname === path || pathname.startsWith(`${path}/`);
-}
-
-/** A tab is active only on its own screen. */
-export function isTabActive(pathname: string, tab: NavigationTab) {
-  return pathname === tab.to;
-}
-
-/** A section is active on any of its tabs and on its child paths. */
-export function isNavigationItemActive(pathname: string, item: NavigationItem) {
-  return (
-    item.tabs.some((tab) => isTabActive(pathname, tab)) ||
-    (item.childPaths ?? []).some((path) => isWithin(pathname, path))
+/** Every screen of the sidebar with the entry it sits in (leaves are their own entry). */
+export function navigationLinks(): ActiveNavigation[] {
+  return NAVIGATION.flatMap((entry): ActiveNavigation[] =>
+    entry.kind === "link"
+      ? [{ entry, link: entry }]
+      : entry.children.map((link) => ({ entry, link })),
   );
 }
 
-export function getActiveNavigation(pathname: string) {
-  return NAVIGATION.find((item) => isNavigationItemActive(pathname, item)) ?? null;
+export type ActiveNavigation = { entry: NavigationEntry; link: NavigationLink };
+
+/**
+ * The sidebar screen of a path. Exact matches (a screen's own path or one of
+ * its `alsoActiveOn` paths) win over sub-path matches, so /clients/new is Add
+ * client while /clients/123 is All clients.
+ */
+export function getActiveNavigation(pathname: string): ActiveNavigation | null {
+  const links = navigationLinks();
+  const exact = links.find(
+    ({ link }) => link.to === pathname || (link.alsoActiveOn ?? []).includes(pathname),
+  );
+  if (exact) return exact;
+  return links.find(({ link }) => link.matchSubPaths && pathname.startsWith(`${link.to}/`)) ?? null;
 }
 
-export function getNavigationItem(id: NavigationSectionId) {
-  const item = NAVIGATION.find((candidate) => candidate.id === id);
-  if (!item) throw new Error(`Unknown navigation section: ${id}`);
-  return item;
+export function isLinkActive(pathname: string, link: NavigationLink) {
+  return getActiveNavigation(pathname)?.link === link;
 }
 
-/** The tabs of a section the user can open. */
-export function visibleTabs(item: NavigationItem, can: CapabilityCheck) {
-  return item.tabs.filter((tab) => can(tab.capability));
+export function getNavigationEntry(id: NavigationEntryId) {
+  const entry = NAVIGATION.find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`Unknown navigation entry: ${id}`);
+  return entry;
 }
 
-/** Sidebar sections the user can open, each linking to its first visible tab. */
-export function visibleNavigation(can: CapabilityCheck) {
-  return NAVIGATION.flatMap((item) => {
-    const tabs = visibleTabs(item, can);
-    const first = tabs[0];
-    return first ? [{ item, tabs, to: first.to }] : [];
+export type VisibleNavigationEntry =
+  | { kind: "link"; entry: NavigationLeaf }
+  | { kind: "group"; entry: NavigationGroup; children: NavigationLink[] };
+
+/** Sidebar entries the user can open. A menu with no visible submenu entry is hidden. */
+export function visibleNavigation(can: NavigationAccess): VisibleNavigationEntry[] {
+  return NAVIGATION.flatMap((entry): VisibleNavigationEntry[] => {
+    if (entry.kind === "link") return can(entry) ? [{ kind: "link", entry }] : [];
+    const children = entry.children.filter((link) => can(link));
+    return children.length > 0 ? [{ kind: "group", entry, children }] : [];
   });
 }

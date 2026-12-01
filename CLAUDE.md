@@ -21,7 +21,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 1. Done: C2, F8, F9, C4, C5, C3.
 2. Quick fixes: C12, C18, C13 + C8 (done, v1.0.009).
 3. Process: C6, then C16 (done, v1.0.010; F5 sidebar shipped with it).
-4. Data: C15 together with C11 (done, v1.0.011), then C19 + C20, then C17.
+4. Data: C15 together with C11 (done, v1.0.011), C19 + C20 and C21 (done, v1.0.012), then C17.
 5. Design: C14, then C1.
 6. Pending decisions and cleanup: C7, C9, C10.
 7. Features, only after the fixes: F4, F11, F5, then F1, F3, F2, then F10, F6, F7.
@@ -47,8 +47,9 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 | C15 | Reports builder logic breaks with multiple overlapping entries | Done 2026-12-01 (v1.0.011) | Added 2026-11-30. No client results entered yet; review the logic for combining overlapping report periods (today: each day counts once, the most specific report wins) together with C11. Decided 2026-12-01: keep "most specific wins". Fixed in 0015: a longer report only adds what shorter reports inside it do not cover, field by field (no double counting, empty fields no longer erase data). |
 | C16 | Pipeline does not show the completed steps of the client's current stage | Done 2026-12-01 (v1.0.010) | Added 2026-11-30. Depends on how C6 defines the steps of each stage. |
 | C17 | Ad tests use the shared client base | To define | Added 2026-11-30. Each activated test has a client field; the test shows on that client's profile. No duplicated client data. Decided 2026-12-01: one client per test run; after a test ends it can be restarted for another client, keeping the results history of each run; tests can also be created from the client profile. |
-| C19 | Report form fields auto-format in US style while typing | Planned | Added 2026-12-01. Money `$3,100.00`, numbers `1,200`, percent `12.5%`, dates `MM/DD/YYYY`. |
-| C20 | Review the report entry: form layout and how the numbers combine | To define | Added 2026-12-01. Jesiel: the form layout is poor and it is not clear how overlapping reports add up. Free start/end dates stay. |
+| C19 | Report form fields auto-format in US style while typing | Done 2026-12-01 (v1.0.012) | Added 2026-12-01. Money `$3,100.00`, numbers `1,200`, percent `12.5%`, dates `MM/DD/YYYY`. |
+| C20 | Review the report entry: form layout and how the numbers combine | Done 2026-12-01 (v1.0.012) | Added 2026-12-01. Approved 2026-12-01: one column; period presets (This week, Last week, This month, Last month, Custom); fields in two blocks, Ads and Sales, with live calculated rates; no side panel; a short notice under the dates when the period matches a saved report (replaces it, nothing added) or sits inside one (this report counts on its days, the longer one only on the others). Overlap rule stays "most specific wins". |
+| C21 | Daily management screen and sidebar with submenus | Done 2026-12-01 (v1.0.012) | Approved 2026-12-01 (replaces the F5 tabs): app opens on Today (every client, CP, stage, progress n/m, open requirements of the current stage with status, days in stage, last update; stage cards filter, CP filter, only-open toggle). Sidebar: Today; Clients (Pipeline, All clients, Requirements, Add client + Import); Ad tests; Reports (Overview, By client, By Client Partner); Settings (Team & access, Stage requirements, Client statuses, Client lists). Queue is retired. |
 | C18 | No way to reach /operation and /team-performance from the UI | Done 2026-11-30 (v1.0.009) | Added 2026-11-30. Add them to the sidebar now; the full sidebar reorganization stays in F5. |
 
 ### Features

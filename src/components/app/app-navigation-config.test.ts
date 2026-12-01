@@ -1,168 +1,181 @@
 import assert from "node:assert/strict";
-import { canAccess } from "../../features/management/access-control.ts";
 import type { UserRole } from "../../lib/am.ts";
 import {
   getActiveNavigation,
-  getNavigationItem,
-  isTabActive,
-  navigationLabel,
+  getNavigationEntry,
+  isLinkActive,
   NAVIGATION,
+  navigationLinks,
+  roleAccess,
   visibleNavigation,
-  visibleTabs,
+  type NavigationEntryId,
 } from "./app-navigation-config.ts";
 
-const tabs = NAVIGATION.flatMap((item) => item.tabs);
-const labels = [...NAVIGATION.map((item) => item.label), ...tabs.map((tab) => tab.label)];
+const links = navigationLinks().map(({ link }) => link);
+const labels = [...NAVIGATION.map((entry) => entry.label), ...links.map((link) => link.label)];
 
-// Structure: six flat sections, in the approved order (F5).
+// Structure: Today, three menus with submenus and Ad tests, in the approved order (C21).
 assert.deepEqual(
-  NAVIGATION.map((item) => item.label),
-  ["Overview", "Pipeline", "Clients", "Ad tests", "Reports", "Settings"],
-  "The sidebar has six sections in the approved order",
+  NAVIGATION.map((entry) => [entry.label, entry.kind]),
+  [
+    ["Today", "link"],
+    ["Clients", "group"],
+    ["Ad tests", "link"],
+    ["Reports", "group"],
+    ["Settings", "group"],
+  ],
+  "The sidebar has five entries in the approved order",
 );
-assert.equal(new Set(NAVIGATION.map((item) => item.id)).size, NAVIGATION.length);
+assert.equal(new Set(NAVIGATION.map((entry) => entry.id)).size, NAVIGATION.length);
 assert.equal(
-  new Set(NAVIGATION.map((item) => item.icon)).size,
+  new Set(NAVIGATION.map((entry) => entry.icon)).size,
   NAVIGATION.length,
-  "Every section has its own icon",
+  "Every entry has its own icon",
 );
 assert.ok(
-  NAVIGATION.every((item) => item.tabs.length > 0),
-  "Every section has at least one screen",
+  NAVIGATION.every((entry) => entry.kind === "link" || entry.children.length > 0),
+  "Every menu has at least one screen",
 );
-assert.equal(new Set(tabs.map((tab) => tab.to)).size, tabs.length, "No route is listed twice");
+assert.equal(new Set(links.map((link) => link.to)).size, links.length, "No route is listed twice");
+assert.ok(!links.some((link) => link.to === ("/operation" as string)), "The Queue is retired");
+assert.ok(!labels.some((label) => /queue/i.test(label)), "No Queue entry");
 assert.ok(!labels.some((label) => /roadmap|soon/i.test(label)), "No roadmap placeholders");
 assert.ok(!labels.some((label) => /\bAM\b|account manager/i.test(label)), "No AM wording");
 
-// Tabs and the capability of each screen (the same one its route guard checks).
-const tabMap = (id: Parameters<typeof getNavigationItem>[0]) =>
-  getNavigationItem(id).tabs.map((tab) => [tab.label, tab.to, tab.capability]);
+// Submenus and the capability of each screen (the same one its route guard checks).
+const childMap = (id: NavigationEntryId) => {
+  const entry = getNavigationEntry(id);
+  assert.equal(entry.kind, "group", `${id} is a menu`);
+  return entry.kind === "group"
+    ? entry.children.map((link) => [link.label, link.to, link.capability, link.write ?? false])
+    : [];
+};
+const leaf = (id: NavigationEntryId) => {
+  const entry = getNavigationEntry(id);
+  assert.equal(entry.kind, "link", `${id} is a top-level link`);
+  return entry.kind === "link" ? [entry.label, entry.to, entry.capability] : [];
+};
 
-assert.deepEqual(tabMap("overview"), [["Overview", "/dashboard", "dashboard.view"]]);
-assert.deepEqual(tabMap("pipeline"), [
-  ["Board", "/pipeline", "portfolio.view"],
-  ["Queue", "/operation", "operations.view"],
+assert.deepEqual(leaf("today"), ["Today", "/today", "portfolio.view"]);
+assert.deepEqual(childMap("clients"), [
+  ["Pipeline", "/pipeline", "portfolio.view", false],
+  ["All clients", "/clients", "portfolio.view", false],
+  ["Requirements", "/setup", "setup.view", false],
+  ["Add client", "/clients/new", "portfolio.view", true],
 ]);
-assert.deepEqual(tabMap("clients"), [
-  ["List", "/clients", "portfolio.view"],
-  ["Assets", "/setup", "setup.view"],
+assert.deepEqual(leaf("ad-tests"), ["Ad tests", "/test-slots", "test_slots.view"]);
+assert.deepEqual(childMap("reports"), [
+  ["Overview", "/dashboard", "dashboard.view", false],
+  ["By client", "/reports", "reports.portfolio", false],
+  ["By Client Partner", "/team-performance", "reports.team", false],
 ]);
-assert.deepEqual(tabMap("ad-tests"), [["Ad tests", "/test-slots", "test_slots.view"]]);
-assert.deepEqual(tabMap("reports"), [
-  ["Clients", "/reports", "reports.portfolio"],
-  ["Team", "/team-performance", "reports.team"],
-]);
-assert.deepEqual(tabMap("settings"), [
-  ["Team & access", "/team", "team.manage"],
-  ["Stage requirements", "/stage-requirements", "process.manage"],
-  ["Client statuses", "/client-statuses", "process.manage"],
-  ["Client lists", "/client-lists", "process.manage"],
+assert.deepEqual(childMap("settings"), [
+  ["Team & access", "/team", "team.manage", false],
+  ["Stage requirements", "/stage-requirements", "process.manage", false],
+  ["Client statuses", "/client-statuses", "process.manage", false],
+  ["Client lists", "/client-lists", "process.manage", false],
 ]);
 
-// Active section for every screen, including the paths under /clients.
-const activeCases: Array<[string, string]> = [
-  ["/dashboard", "overview"],
-  ["/pipeline", "pipeline"],
-  ["/operation", "pipeline"],
-  ["/clients", "clients"],
-  ["/clients/123", "clients"],
-  ["/clients/new", "clients"],
-  ["/clients/import", "clients"],
-  ["/setup", "clients"],
-  ["/test-slots", "ad-tests"],
-  ["/reports", "reports"],
-  ["/team-performance", "reports"],
-  ["/team", "settings"],
-  ["/stage-requirements", "settings"],
-  ["/client-statuses", "settings"],
-  ["/client-lists", "settings"],
+// Active entry and screen for every path, including the paths under /clients.
+const activeCases: Array<[string, NavigationEntryId, string]> = [
+  ["/today", "today", "Today"],
+  ["/pipeline", "clients", "Pipeline"],
+  ["/clients", "clients", "All clients"],
+  ["/clients/123", "clients", "All clients"],
+  ["/clients/0b6f3c1e-1111-4a2b-9c3d-123456789abc", "clients", "All clients"],
+  ["/setup", "clients", "Requirements"],
+  ["/clients/new", "clients", "Add client"],
+  ["/clients/import", "clients", "Add client"],
+  ["/test-slots", "ad-tests", "Ad tests"],
+  ["/dashboard", "reports", "Overview"],
+  ["/reports", "reports", "By client"],
+  ["/team-performance", "reports", "By Client Partner"],
+  ["/team", "settings", "Team & access"],
+  ["/stage-requirements", "settings", "Stage requirements"],
+  ["/client-statuses", "settings", "Client statuses"],
+  ["/client-lists", "settings", "Client lists"],
 ];
-for (const [pathname, id] of activeCases) {
-  assert.equal(getActiveNavigation(pathname)?.id, id, `${pathname} belongs to ${id}`);
+for (const [pathname, id, label] of activeCases) {
+  const active = getActiveNavigation(pathname);
+  assert.equal(active?.entry.id, id, `${pathname} belongs to ${id}`);
+  assert.equal(active?.link.label, label, `${pathname} highlights ${label}`);
 }
-for (const tab of tabs) {
+for (const link of links) {
   assert.ok(
-    activeCases.some(([pathname]) => pathname === tab.to),
-    `Active mapping is tested for ${tab.to}`,
+    activeCases.some(([pathname]) => pathname === link.to),
+    `Active mapping is tested for ${link.to}`,
   );
 }
+// The Queue redirects to Today and is not part of the sidebar.
+assert.equal(getActiveNavigation("/operation"), null);
 assert.equal(getActiveNavigation("/not-a-route"), null);
 assert.equal(getActiveNavigation("/clientsx"), null);
 assert.equal(getActiveNavigation("/account"), null);
 assert.equal(getActiveNavigation("/notifications"), null);
+assert.equal(getActiveNavigation("/"), null);
 
-// A tab is active only on its own screen.
-const clientsList = getNavigationItem("clients").tabs[0]!;
-assert.ok(isTabActive("/clients", clientsList));
-assert.ok(!isTabActive("/clients/123", clientsList));
-assert.ok(!isTabActive("/setup", clientsList));
+// Only one screen is active at a time.
+const allClients = links.find((link) => link.to === "/clients")!;
+const addClient = links.find((link) => link.to === "/clients/new")!;
+assert.ok(isLinkActive("/clients", allClients));
+assert.ok(isLinkActive("/clients/123", allClients));
+assert.ok(!isLinkActive("/clients/new", allClients));
+assert.ok(!isLinkActive("/clients/import", allClients));
+assert.ok(isLinkActive("/clients/import", addClient));
+assert.ok(!isLinkActive("/setup", allClients));
 
 // Visibility per role.
-const can = (role: UserRole) => (capability: Parameters<typeof canAccess>[1]) =>
-  canAccess(role, capability);
 const sidebar = (role: UserRole) =>
-  visibleNavigation(can(role)).map(({ item, to }) => [item.label, to]);
-const tabLabels = (role: UserRole, id: Parameters<typeof getNavigationItem>[0]) =>
-  visibleTabs(getNavigationItem(id), can(role)).map((tab) => tab.label);
+  visibleNavigation(roleAccess(role)).map((visible) =>
+    visible.kind === "link"
+      ? visible.entry.label
+      : [visible.entry.label, visible.children.map((link) => link.label)],
+  );
 
-assert.deepEqual(sidebar("admin"), [
-  ["Overview", "/dashboard"],
-  ["Pipeline", "/pipeline"],
-  ["Clients", "/clients"],
-  ["Ad tests", "/test-slots"],
-  ["Reports", "/reports"],
-  ["Settings", "/team"],
-]);
-assert.deepEqual(sidebar("manager"), sidebar("admin"));
-assert.deepEqual(tabLabels("manager", "reports"), ["Clients", "Team"]);
-assert.deepEqual(tabLabels("manager", "settings"), [
-  "Team & access",
-  "Stage requirements",
-  "Client statuses",
-  "Client lists",
-]);
+const everything = [
+  "Today",
+  ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
+  "Ad tests",
+  ["Reports", ["Overview", "By client", "By Client Partner"]],
+  ["Settings", ["Team & access", "Stage requirements", "Client statuses", "Client lists"]],
+];
+assert.deepEqual(sidebar("admin"), everything);
+assert.deepEqual(sidebar("manager"), everything);
 
 assert.deepEqual(
   sidebar("account_manager"),
   [
-    ["Overview", "/dashboard"],
-    ["Pipeline", "/pipeline"],
-    ["Clients", "/clients"],
-    ["Ad tests", "/test-slots"],
-    ["Reports", "/reports"],
+    "Today",
+    ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
+    "Ad tests",
+    ["Reports", ["Overview", "By client"]],
   ],
-  "Settings shows only to roles that can open one of its tabs",
+  "Settings shows only to roles that can open one of its screens; By Client Partner is managers only",
 );
+
 assert.deepEqual(
-  tabLabels("account_manager", "reports"),
-  ["Clients"],
-  "Team report is managers only",
+  sidebar("viewer"),
+  [
+    "Today",
+    ["Clients", ["Pipeline", "All clients", "Requirements"]],
+    "Ad tests",
+    ["Reports", ["Overview", "By client"]],
+  ],
+  "Viewers are read-only: no Add client",
 );
-assert.deepEqual(tabLabels("account_manager", "settings"), []);
 
-assert.deepEqual(sidebar("viewer"), sidebar("account_manager"));
-
-// Tech cannot open the board, the client list or the reports: their sections
-// link to the first tab they can open, and Reports is hidden.
+// Tech cannot open Today, the board, the client list or the client reports.
 assert.deepEqual(sidebar("tech"), [
-  ["Overview", "/dashboard"],
-  ["Pipeline", "/operation"],
-  ["Clients", "/setup"],
-  ["Ad tests", "/test-slots"],
+  ["Clients", ["Requirements"]],
+  "Ad tests",
+  ["Reports", ["Overview"]],
 ]);
-assert.deepEqual(tabLabels("tech", "pipeline"), ["Queue"]);
-assert.deepEqual(tabLabels("tech", "clients"), ["Assets"]);
 
 assert.deepEqual(
   visibleNavigation(() => false),
   [],
   "A user without capabilities (no profile yet) sees nothing",
 );
-
-// Client Partners (no team access) see "My clients".
-const clients = getNavigationItem("clients");
-assert.equal(navigationLabel(clients, false), "My clients");
-assert.equal(navigationLabel(clients, true), "Clients");
-assert.equal(navigationLabel(getNavigationItem("reports"), false), "Reports");
+assert.deepEqual(visibleNavigation(roleAccess(null)), [], "No role, no sidebar");
 
 console.log("navigation configuration tests passed");

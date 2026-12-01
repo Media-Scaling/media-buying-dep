@@ -1,6 +1,8 @@
 import type { PerformanceReport } from "../../lib/am.ts";
 import { businessDate } from "../../lib/business-calendar.ts";
+import { addDays, addMonths } from "../../lib/compare-periods.ts";
 import { parseNumberInput } from "../../lib/numeric-input.ts";
+import { formatUsDateRange, formatUsInteger, formatUsMoney } from "../../lib/us-format.ts";
 
 export type ReportPeriodMode = "daily" | "range";
 
@@ -48,26 +50,44 @@ export type ReportMetricKey = keyof Required<ReportCounts>;
 /**
  * Every value a report (or campaign) stores, in form order, with the parsing
  * rules the database enforces (all optional, >= 0; counts are whole numbers).
- * The UI renders its inputs from this list.
+ * The UI renders its inputs from this list, in two blocks: Ads and Sales.
  */
 export const REPORT_METRIC_FIELDS = [
-  { key: "spend", label: "Spend", integer: false, money: true },
-  { key: "impressions", label: "Impressions", integer: true, money: false },
-  { key: "clicks", label: "Clicks", integer: true, money: false },
-  { key: "page_views", label: "Page views", integer: true, money: false },
-  { key: "leads", label: "Leads", integer: true, money: false },
-  { key: "booked_calls", label: "Bookings", integer: true, money: false },
-  { key: "sales", label: "Sales", integer: true, money: false },
-  { key: "revenue", label: "Revenue", integer: false, money: true },
+  { key: "spend", label: "Ad spend", integer: false, money: true, group: "ads" },
+  { key: "impressions", label: "Impressions", integer: true, money: false, group: "ads" },
+  { key: "clicks", label: "Clicks", integer: true, money: false, group: "ads" },
+  { key: "page_views", label: "Page views", integer: true, money: false, group: "ads" },
+  { key: "leads", label: "Leads", integer: true, money: false, group: "sales" },
+  { key: "booked_calls", label: "Booked calls", integer: true, money: false, group: "sales" },
+  { key: "sales", label: "Sales", integer: true, money: false, group: "sales" },
+  { key: "revenue", label: "Revenue", integer: false, money: true, group: "sales" },
 ] as const satisfies ReadonlyArray<{
   key: ReportMetricKey;
   label: string;
   integer: boolean;
   money: boolean;
+  group: "ads" | "sales";
 }>;
+
+export type ReportMetricField = (typeof REPORT_METRIC_FIELDS)[number];
 
 export type ReportMetricValues = { [K in ReportMetricKey]: number | null };
 export type ReportMetricInputs = Partial<Record<ReportMetricKey, string>>;
+
+/** A saved value as the form shows it: "$3,100.00", "1,200"; empty when not reported. */
+export function metricValueToInput(field: ReportMetricField, value: number | null | undefined) {
+  if (value === null || value === undefined) return "";
+  return field.money ? formatUsMoney(value) : formatUsInteger(value);
+}
+
+/** Saved values back into form strings (empty = not reported). */
+export function metricsToInputs(row: Partial<Record<ReportMetricKey, number | null>>) {
+  const inputs: ReportMetricInputs = {};
+  for (const field of REPORT_METRIC_FIELDS) {
+    inputs[field.key] = metricValueToInput(field, row[field.key]);
+  }
+  return inputs;
+}
 
 /**
  * Parses the form strings into the values saved on performance_reports (or a
@@ -239,7 +259,9 @@ export function reportPeriodMode(report: Pick<PerformanceReport, "period" | "per
 }
 
 export function validateReportPeriod(periodStart: string, periodEnd: string) {
-  if (!periodStart || !periodEnd) throw new Error("Select the report date or date range.");
+  if (!periodStart || !periodEnd) {
+    throw new Error("Enter the start and end dates as MM/DD/YYYY.");
+  }
   if (periodEnd < periodStart) throw new Error("The end date must be on or after the start date.");
   return { periodStart, periodEnd };
 }
@@ -262,4 +284,138 @@ function formatDateValue(value: string) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
+}
+
+export type ReportPeriodPreset = "this_week" | "last_week" | "this_month" | "last_month";
+
+export const REPORT_PERIOD_PRESETS: ReadonlyArray<{ value: ReportPeriodPreset; label: string }> = [
+  { value: "this_week", label: "This week" },
+  { value: "last_week", label: "Last week" },
+  { value: "this_month", label: "This month" },
+  { value: "last_month", label: "Last month" },
+];
+
+/**
+ * The full period a preset means on the business calendar at `now`. Weeks run
+ * Monday to Sunday; months are whole calendar months.
+ */
+export function reportPeriodPresetRange(preset: ReportPeriodPreset, now: Date = new Date()) {
+  const today = todayDateInput(now);
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const monday = addDays(today, -((weekday + 6) % 7));
+  const monthStart = `${today.slice(0, 7)}-01`;
+  switch (preset) {
+    case "this_week":
+      // Runs to today, not Sunday: a period that ends in the future would spread
+      // its totals over days that have not happened yet.
+      return { periodStart: monday, periodEnd: today };
+    case "last_week":
+      return { periodStart: addDays(monday, -7), periodEnd: addDays(monday, -1) };
+    case "this_month":
+      return { periodStart: monthStart, periodEnd: today };
+    case "last_month":
+      return { periodStart: addMonths(monthStart, -1), periodEnd: addDays(monthStart, -1) };
+  }
+}
+
+/** The preset whose period is exactly this one, or null (Custom). */
+export function matchReportPeriodPreset(
+  periodStart: string | null,
+  periodEnd: string | null,
+  now: Date = new Date(),
+): ReportPeriodPreset | null {
+  if (!periodStart || !periodEnd) return null;
+  for (const { value } of REPORT_PERIOD_PRESETS) {
+    const range = reportPeriodPresetRange(value, now);
+    if (range.periodStart === periodStart && range.periodEnd === periodEnd) return value;
+  }
+  return null;
+}
+
+export type ReportOverlapNotice = {
+  kind: "replaces" | "inside" | "contains" | "partial";
+  title: string;
+  detail: string;
+};
+
+type OverlapReport = Pick<PerformanceReport, "id" | "period" | "period_end">;
+
+/**
+ * What saving a report for this period does to the client's saved reports, as
+ * short notices for the form. Same rule as the database (docs/DATA_MODEL.md
+ * section 14.2): each day counts once and the shortest report wins it.
+ * Order: the exact match, the most specific report it sits inside, the
+ * shorter reports inside it, then each partial overlap. Empty when nothing
+ * overlaps or the period is not valid.
+ */
+export function describeReportOverlap(
+  reports: OverlapReport[],
+  periodStart: string | null,
+  periodEnd: string | null,
+): ReportOverlapNotice[] {
+  if (!periodStart || !periodEnd || periodEnd < periodStart) return [];
+  const notices: ReportOverlapNotice[] = [];
+  const isExact = (report: OverlapReport) =>
+    report.period === periodStart && report.period_end === periodEnd;
+  const savedLabel = (report: OverlapReport) => formatUsDateRange(report.period, report.period_end);
+  const overlapping = reports.filter(
+    (report) => report.period <= periodEnd && report.period_end >= periodStart,
+  );
+
+  const exact = overlapping.find(isExact);
+  if (exact) {
+    notices.push({
+      kind: "replaces",
+      title: `Replaces the saved report for ${savedLabel(exact)}.`,
+      detail: "Same period: the old numbers are overwritten, nothing is added.",
+    });
+  }
+
+  const others = overlapping.filter((report) => !isExact(report));
+  const containers = others.filter(
+    (report) => report.period <= periodStart && report.period_end >= periodEnd,
+  );
+  const contained = others.filter(
+    (report) => report.period >= periodStart && report.period_end <= periodEnd,
+  );
+  const partial = others
+    .filter((report) => !containers.includes(report) && !contained.includes(report))
+    .sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
+
+  const [container] = [...containers].sort((a, b) => spanDays(a) - spanDays(b));
+  if (container) {
+    const label = savedLabel(container);
+    const ownDays = formatUsDateRange(periodStart, periodEnd, { withYear: false });
+    notices.push({
+      kind: "inside",
+      title: `Inside the ${label} report.`,
+      detail: `This report counts for ${ownDays}. The ${label} report only counts for the other days.`,
+    });
+  }
+
+  if (contained.length > 0) {
+    const one = contained.length === 1;
+    notices.push({
+      kind: "contains",
+      title: `Contains ${contained.length} shorter report${one ? "" : "s"}.`,
+      detail: `${one ? "That report keeps its" : "Those reports keep their"} days; this report only counts for the rest.`,
+    });
+  }
+
+  for (const report of partial) {
+    const sharedStart = report.period > periodStart ? report.period : periodStart;
+    const sharedEnd = report.period_end < periodEnd ? report.period_end : periodEnd;
+    const sharedDays = formatUsDateRange(sharedStart, sharedEnd, { withYear: false });
+    notices.push({
+      kind: "partial",
+      title: `Overlaps the ${savedLabel(report)} report on ${sharedDays}.`,
+      detail: "Each day counts once: the shorter report wins the shared days.",
+    });
+  }
+
+  return notices;
+}
+
+function spanDays(report: OverlapReport) {
+  return dayNumber(report.period_end) - dayNumber(report.period) + 1;
 }

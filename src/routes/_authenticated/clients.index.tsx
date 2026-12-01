@@ -342,7 +342,6 @@ function ClientsPage() {
     <div className="space-y-5">
       <PageBand
         title="Clients"
-        section="clients"
         description="Every ads client with its Client Partner, offer, stage and assets."
         actions={
           <>

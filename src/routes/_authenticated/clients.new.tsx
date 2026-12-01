@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
+import { canAccess, canWrite } from "@/features/management/access-control";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
@@ -44,6 +45,8 @@ function NewClientPage() {
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
   const lookupFields = useClientLookupOptions();
+  // Same rule as the Clients list: writers with import access get the CSV import.
+  const canImport = canWrite(profile?.role) && canAccess(profile?.role, "portfolio.import");
   const [values, setValues] = useState<Record<string, string>>({ phase: "Onboarding" });
   const [defaultedCp, setDefaultedCp] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +131,13 @@ function NewClientPage() {
       <PageHeader
         title="Add client"
         description="Only the name and status are required. The 9 assets, from intro deck to ad account, are created automatically."
+        actions={
+          canImport ? (
+            <Button asChild variant="secondary">
+              <Link to="/clients/import">Import CSV</Link>
+            </Button>
+          ) : undefined
+        }
       />
 
       <form onSubmit={onSubmit} className="overflow-hidden rounded-xl bg-card shadow-card">

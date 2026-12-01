@@ -174,7 +174,12 @@ function AuthedLayout() {
         <div
           className={cn("min-h-0 flex-1 overflow-y-auto pt-3 pb-4", navCollapsed ? "px-2" : "px-3")}
         >
-          <AppNavigation pathname={pathname} role={profile?.role} collapsed={navCollapsed} />
+          <AppNavigation
+            pathname={pathname}
+            role={profile?.role}
+            userId={profile?.id}
+            collapsed={navCollapsed}
+          />
         </div>
 
         <div className={cn("flex p-2", navCollapsed ? "justify-center" : "justify-end")}>
@@ -264,6 +269,7 @@ function AuthedLayout() {
                 <AppNavigation
                   pathname={pathname}
                   role={profile?.role}
+                  userId={profile?.id}
                   onNavigate={() => setNavOpen(false)}
                 />
               </div>
@@ -282,15 +288,15 @@ function AuthedLayout() {
 /**
  * Home button: the Media Scaling mark plus the "MEDIA SCALING" lockup
  * (Montserrat 800, the only Montserrat in the UI) over "Media Buying Hub".
- * Collapsed, only the mark shows. Links to the Overview.
+ * Collapsed, only the mark shows. Links to Today, the landing screen.
  */
 function HomeButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   return (
     <Link
-      to="/dashboard"
+      to="/today"
       onClick={onNavigate}
-      aria-label="Media Scaling, Media Buying Hub: Overview"
-      title={collapsed ? "Overview" : undefined}
+      aria-label="Media Scaling, Media Buying Hub: Today"
+      title={collapsed ? "Today" : undefined}
       className={cn(
         "flex min-w-0 items-center rounded-lg text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none",
         collapsed ? "mx-auto size-11 justify-center" : "gap-2.5 px-2 py-1.5",

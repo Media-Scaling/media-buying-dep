@@ -89,7 +89,6 @@ function StageRequirementsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Settings"
-        section="settings"
         description="What each delivery stage needs. When every requirement of a client's current stage is approved, the client moves to the next stage automatically."
       />
 

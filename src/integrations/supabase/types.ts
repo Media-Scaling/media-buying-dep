@@ -456,6 +456,7 @@ export type Database = {
             | null
           onboarding_started_at: string | null
           phase: Database["public"]["Enums"]["client_phase"]
+          stage_entered_at: string
           status_id: string
           ticket: number | null
           updated_at: string
@@ -486,6 +487,7 @@ export type Database = {
             | null
           onboarding_started_at?: string | null
           phase?: Database["public"]["Enums"]["client_phase"]
+          stage_entered_at?: string
           status_id: string
           ticket?: number | null
           updated_at?: string
@@ -516,6 +518,7 @@ export type Database = {
             | null
           onboarding_started_at?: string | null
           phase?: Database["public"]["Enums"]["client_phase"]
+          stage_entered_at?: string
           status_id?: string
           ticket?: number | null
           updated_at?: string
@@ -1132,6 +1135,7 @@ export type Database = {
           crm: string | null
           crm_id: string | null
           crm_name: string | null
+          days_in_stage: number | null
           days_since_update: number | null
           in_pipeline: boolean | null
           is_building: boolean | null
@@ -1180,6 +1184,7 @@ export type Database = {
           phase: Database["public"]["Enums"]["client_phase"] | null
           pipeline_column: Database["public"]["Enums"]["client_phase"] | null
           risk_score: number | null
+          stage_entered_at: string | null
           stage_number: number | null
           stage_pct: number | null
           stage_requirements_done: number | null

@@ -25,6 +25,7 @@ import { Route as AuthenticatedStageRequirementsRouteImport } from './routes/_au
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedTeamPerformanceRouteImport } from './routes/_authenticated/team-performance'
 import { Route as AuthenticatedTestSlotsRouteImport } from './routes/_authenticated/test-slots'
+import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/today'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
@@ -119,6 +120,11 @@ const AuthenticatedTestSlotsRoute = AuthenticatedTestSlotsRouteImport.update({
   path: '/test-slots',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTodayRoute = AuthenticatedTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthIndexRoute = AuthIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/test-slots': typeof AuthenticatedTestSlotsRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/test-slots': typeof AuthenticatedTestSlotsRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/team-performance': typeof AuthenticatedTeamPerformanceRoute
   '/_authenticated/test-slots': typeof AuthenticatedTestSlotsRoute
+  '/_authenticated/today': typeof AuthenticatedTodayRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/team-performance'
     | '/test-slots'
+    | '/today'
     | '/auth/callback'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -290,6 +300,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/team-performance'
     | '/test-slots'
+    | '/today'
     | '/auth/callback'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -317,6 +328,7 @@ export interface FileRouteTypes {
     | '/_authenticated/team'
     | '/_authenticated/team-performance'
     | '/_authenticated/test-slots'
+    | '/_authenticated/today'
     | '/auth/callback'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -448,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTestSlotsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/today': {
+      id: '/_authenticated/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AuthenticatedTodayRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/auth/': {
       id: '/auth/'
       path: '/'
@@ -528,6 +547,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedTeamPerformanceRoute: typeof AuthenticatedTeamPerformanceRoute
   AuthenticatedTestSlotsRoute: typeof AuthenticatedTestSlotsRoute
+  AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
   AuthenticatedClientsClientIdRoute: typeof AuthenticatedClientsClientIdRoute
   AuthenticatedClientsImportRoute: typeof AuthenticatedClientsImportRoute
   AuthenticatedClientsNewRoute: typeof AuthenticatedClientsNewRoute
@@ -548,6 +568,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedTeamPerformanceRoute: AuthenticatedTeamPerformanceRoute,
   AuthenticatedTestSlotsRoute: AuthenticatedTestSlotsRoute,
+  AuthenticatedTodayRoute: AuthenticatedTodayRoute,
   AuthenticatedClientsClientIdRoute: AuthenticatedClientsClientIdRoute,
   AuthenticatedClientsImportRoute: AuthenticatedClientsImportRoute,
   AuthenticatedClientsNewRoute: AuthenticatedClientsNewRoute,

@@ -104,6 +104,10 @@ export type ClientOverviewRow = {
   stage_requirements_total: number;
   /** Of those, how many are Approved. */
   stage_requirements_done: number;
+  /** When the client entered its current phase (0016). */
+  stage_entered_at: string | null;
+  /** Business days since stage_entered_at (0016); null until the migration is applied. */
+  days_in_stage: number | null;
 };
 
 /**

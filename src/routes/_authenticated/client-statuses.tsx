@@ -138,7 +138,6 @@ function ClientStatusesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Settings"
-        section="settings"
         description="Control the names, order and colors of client statuses across the hub."
         actions={
           <Button type="button" size="sm" variant="cta" onClick={() => setCreateOpen(true)}>

@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import type { NavigationSectionId } from "@/components/app/app-navigation-config";
-import { SectionTabs } from "@/components/app/section-tabs";
 import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
 
 export type BandStat = {
@@ -15,16 +13,15 @@ type TitleProps = {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
-  /** Sidebar section whose tab bar shows under the title (screens that are tabs of one section). */
-  section?: NavigationSectionId | undefined;
 };
 
 /**
  * Large title (34px/700) with an optional small caps line above, one line of
- * context, page actions on the right and the section tab bar below.
+ * context and page actions on the right. Navigation between screens lives in
+ * the sidebar only (C21).
  */
-function LargeTitle({ eyebrow, title, description, actions, section }: TitleProps) {
-  const header = (
+function LargeTitle({ eyebrow, title, description, actions }: TitleProps) {
+  return (
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
@@ -38,13 +35,6 @@ function LargeTitle({ eyebrow, title, description, actions, section }: TitleProp
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
-  if (!section) return header;
-  return (
-    <div className="space-y-4">
-      {header}
-      <SectionTabs section={section} />
-    </div>
-  );
 }
 
 /**
@@ -57,7 +47,6 @@ export function PageBand({
   title,
   description,
   actions,
-  section,
   stats,
   children,
 }: TitleProps & {
@@ -67,13 +56,7 @@ export function PageBand({
   const count = stats?.length ?? 0;
   return (
     <section className="space-y-5">
-      <LargeTitle
-        eyebrow={eyebrow}
-        title={title}
-        description={description}
-        actions={actions}
-        section={section}
-      />
+      <LargeTitle eyebrow={eyebrow} title={title} description={description} actions={actions} />
       {stats && count > 0 && (
         <StatGrid count={count}>
           {stats.map((stat) => (

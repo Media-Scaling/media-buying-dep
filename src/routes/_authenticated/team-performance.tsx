@@ -103,8 +103,8 @@ function TeamPerformancePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Reports"
-        section="reports"
+        eyebrow="Reports"
+        title="By Client Partner"
         description="Current portfolio snapshot. Spend, leads and booked calls are month to date."
         actions={<Chip tone="bg-primary-soft text-primary">Manager view</Chip>}
       />

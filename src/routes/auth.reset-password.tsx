@@ -26,7 +26,7 @@ function ResetPasswordPage() {
         description="Enter a new password for your account."
         submitLabel="Update password"
         invalidMessage="This reset link is invalid or has expired. Request a new link from the sign-in page."
-        onSuccess={() => navigate({ to: "/dashboard", replace: true })}
+        onSuccess={() => navigate({ to: "/today", replace: true })}
         onInvalidBack={() => navigate({ to: "/auth" })}
       />
     </div>

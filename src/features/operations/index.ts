@@ -1,4 +1,3 @@
-export { OperationPage } from "./pages/operation-page";
 export { SetupPage } from "./pages/setup-page";
 export { TestSlotsPage } from "./pages/test-slots-page";
 export { ClientRequirements, StageTrack } from "./components/client-requirements";
@@ -14,11 +13,7 @@ export { useStageRequirementMutations } from "./api/stage-requirement-mutations"
 export { AssetStatusMenu } from "./components/asset-status-menu";
 export { useClientTestSlots, useTestSlotSummary } from "./api/test-slot-queries";
 export { operationsKeys } from "./query-keys";
-export {
-  compareOperationalRows,
-  operationalStage,
-  operationStageTone,
-} from "./model/account-operation";
+export { operationalStage } from "./model/account-operation";
 export { SETUP_STATUS, setupStatusFill, setupStatusTone, type SetupStatus } from "./model/setup";
 export {
   REQUIREMENT_STAGES,

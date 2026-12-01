@@ -1,0 +1,203 @@
+import { CLIENT_PHASES, matchesClientPartner, type ClientPhase } from "../../lib/am.ts";
+import type {
+  ActiveClientRequirement,
+  RequirementStatus,
+} from "../operations/model/requirements.ts";
+import type { ClientOverviewRow } from "./client-overview.ts";
+
+/**
+ * Today (C21): the daily management board. Every client in the pipeline with
+ * its stage, the progress of that stage and the requirements of the current
+ * stage that are still open. The counts come from client_overview; the open
+ * items come from client_requirements (already scoped by RLS). Pure, so tests
+ * run with `node --experimental-strip-types`.
+ */
+
+/** Stage cards, in board order: the 7 delivery stages plus Paused. */
+export const TODAY_STAGES = CLIENT_PHASES;
+
+/** More than this many days in one stage reads as stuck. */
+export const LONG_IN_STAGE_DAYS = 14;
+/** This many days or more without an update reads as stale. */
+export const STALE_UPDATE_DAYS = 7;
+
+export type TodayOverview = Pick<
+  ClientOverviewRow,
+  | "client_id"
+  | "name"
+  | "client_partner"
+  | "client_partner_id"
+  | "phase"
+  | "in_pipeline"
+  | "pipeline_column"
+  | "stage_requirements_done"
+  | "stage_requirements_total"
+  | "days_in_stage"
+  | "days_since_update"
+>;
+
+export type TodayRequirement = Pick<
+  ActiveClientRequirement,
+  "id" | "client_id" | "status" | "stage_requirements"
+>;
+
+export type OpenItem = { id: string; name: string; status: RequirementStatus };
+
+/** What the "To do now" cell shows. */
+export type TodayTodo =
+  | { kind: "open"; items: OpenItem[] }
+  | { kind: "all-approved" }
+  | { kind: "no-requirements" }
+  | { kind: "paused" };
+
+export type TodayRow = {
+  clientId: string;
+  name: string;
+  clientPartner: string | null;
+  clientPartnerId: string | null;
+  stage: ClientPhase;
+  done: number;
+  total: number;
+  todo: TodayTodo;
+  daysInStage: number | null;
+  daysSinceUpdate: number;
+};
+
+export type TodayFilters = {
+  /** "" = every stage. */
+  stage: ClientPhase | "";
+  /** Client Partner filter value (see matchesClientPartner). */
+  clientPartner: string;
+  openOnly: boolean;
+};
+
+export const NO_TODAY_FILTERS: TodayFilters = { stage: "", clientPartner: "", openOnly: false };
+
+/**
+ * The not-approved requirements of each client's current stage, keyed by
+ * client id. Requirements keep their catalog order (sort them first, as
+ * activeClientRequirements does).
+ */
+export function openItemsByClient(
+  overview: readonly Pick<TodayOverview, "client_id" | "phase">[],
+  requirements: readonly TodayRequirement[],
+) {
+  const phaseOf = new Map(overview.map((row) => [row.client_id, row.phase]));
+  const byClient = new Map<string, OpenItem[]>();
+  for (const requirement of requirements) {
+    if (requirement.status === "Approved") continue;
+    const phase = phaseOf.get(requirement.client_id);
+    if (!phase || requirement.stage_requirements.stage !== phase) continue;
+    const items = byClient.get(requirement.client_id) ?? [];
+    items.push({
+      id: requirement.id,
+      name: requirement.stage_requirements.name,
+      status: requirement.status,
+    });
+    byClient.set(requirement.client_id, items);
+  }
+  return byClient;
+}
+
+function todoFor(stage: ClientPhase, total: number, items: OpenItem[]): TodayTodo {
+  if (stage === "Paused") return { kind: "paused" };
+  if (items.length > 0) return { kind: "open", items };
+  return total > 0 ? { kind: "all-approved" } : { kind: "no-requirements" };
+}
+
+/** One row per client in the pipeline (churned clients left out), in board order. */
+export function buildTodayRows(
+  overview: readonly TodayOverview[],
+  requirements: readonly TodayRequirement[],
+): TodayRow[] {
+  const open = openItemsByClient(overview, requirements);
+  return overview
+    .flatMap((row): TodayRow[] => {
+      const stage = row.pipeline_column;
+      if (!row.in_pipeline || !stage) return [];
+      const total = stage === "Paused" ? 0 : Number(row.stage_requirements_total) || 0;
+      return [
+        {
+          clientId: row.client_id,
+          name: row.name,
+          clientPartner: row.client_partner,
+          clientPartnerId: row.client_partner_id,
+          stage,
+          done: stage === "Paused" ? 0 : Number(row.stage_requirements_done) || 0,
+          total,
+          todo: todoFor(stage, total, open.get(row.client_id) ?? []),
+          daysInStage: row.days_in_stage ?? null,
+          daysSinceUpdate: Number(row.days_since_update) || 0,
+        },
+      ];
+    })
+    .sort(compareTodayRows);
+}
+
+/** Stage order, then client name. */
+export function compareTodayRows(a: TodayRow, b: TodayRow) {
+  return (
+    TODAY_STAGES.indexOf(a.stage) - TODAY_STAGES.indexOf(b.stage) ||
+    a.name.localeCompare(b.name, "en", { sensitivity: "base" })
+  );
+}
+
+export function hasOpenItems(row: Pick<TodayRow, "todo">) {
+  return row.todo.kind === "open";
+}
+
+/** Client Partner and "only open items": the filters the stage cards count under. */
+function matchesScope(row: TodayRow, filters: TodayFilters) {
+  return (
+    matchesClientPartner(row.clientPartnerId, filters.clientPartner) &&
+    (!filters.openOnly || hasOpenItems(row))
+  );
+}
+
+/** Rows shown in the table: every filter applied. */
+export function filterTodayRows(rows: readonly TodayRow[], filters: TodayFilters) {
+  return rows.filter(
+    (row) => matchesScope(row, filters) && (!filters.stage || row.stage === filters.stage),
+  );
+}
+
+/**
+ * Client count per stage card, in board order. The cards follow the Client
+ * Partner and "only open items" filters but not the stage filter, so the other
+ * cards keep their numbers while one is selected.
+ */
+export function stageCounts(rows: readonly TodayRow[], filters: TodayFilters) {
+  const counts = new Map<ClientPhase, number>(TODAY_STAGES.map((stage) => [stage, 0]));
+  for (const row of rows) {
+    if (matchesScope(row, filters)) counts.set(row.stage, (counts.get(row.stage) ?? 0) + 1);
+  }
+  return TODAY_STAGES.map((stage) => ({ stage, count: counts.get(stage) ?? 0 }));
+}
+
+/** Clicking the selected stage card clears the stage filter. */
+export function toggleStage(current: TodayFilters["stage"], stage: ClientPhase) {
+  return current === stage ? "" : stage;
+}
+
+export function isFiltered(filters: TodayFilters) {
+  return Boolean(filters.stage || filters.clientPartner || filters.openOnly);
+}
+
+/** "In stage" cell: "12 days", or null when the view does not have the value yet. */
+export function formatDaysInStage(days: number | null) {
+  if (days === null || !Number.isFinite(days)) return null;
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+export function isLongInStage(days: number | null) {
+  return days !== null && days > LONG_IN_STAGE_DAYS;
+}
+
+/** "Last update" cell: "Today" or "3d ago". */
+export function formatLastUpdate(days: number) {
+  return days <= 0 ? "Today" : `${days}d ago`;
+}
+
+export function isStaleUpdate(days: number) {
+  return days >= STALE_UPDATE_DAYS;
+}

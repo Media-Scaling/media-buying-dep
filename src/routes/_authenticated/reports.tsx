@@ -75,8 +75,8 @@ function ReportsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Reports"
-        section="reports"
+        eyebrow="Reports"
+        title="By client"
         description={`Meta Ads results for ${currentLabel}${
           period.compare ? `, compared with ${compareLabel(period)}` : ""
         }. Each day counts once: when reports overlap, the shortest one wins.`}

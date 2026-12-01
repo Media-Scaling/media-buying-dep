@@ -1,31 +1,79 @@
 import { useId } from "react";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MaskedInput } from "@/components/app/masked-input";
+import {
+  formatIntegerTyping,
+  formatMoneyBlur,
+  formatMoneyTyping,
+  formatPercentTyping,
+} from "@/lib/us-format";
+
+export type MetricInputFormat = "money" | "integer" | "percent";
+
+const MASKS: Record<MetricInputFormat, (raw: string) => string> = {
+  money: formatMoneyTyping,
+  integer: formatIntegerTyping,
+  percent: formatPercentTyping,
+};
 
 /**
- * A single funnel metric field (Spend, Leads, Bookings, ...) in the report form.
+ * A number field that formats in US style as you type: money "$3,100.00"
+ * (2 decimals on blur), counts "1,200", percents "12.5%".
+ */
+export function NumberMaskInput({
+  format,
+  value,
+  onChange,
+  ...props
+}: {
+  format: MetricInputFormat;
+  value: string;
+  onChange: (value: string) => void;
+  id?: string | undefined;
+  placeholder?: string | undefined;
+  "aria-label"?: string | undefined;
+  "aria-describedby"?: string | undefined;
+  className?: string | undefined;
+}) {
+  return (
+    <MaskedInput
+      {...props}
+      inputMode={format === "integer" ? "numeric" : "decimal"}
+      value={value}
+      onValueChange={onChange}
+      mask={MASKS[format]}
+      blurMask={format === "money" ? formatMoneyBlur : undefined}
+      className={`tabular-nums ${props.className ?? ""}`}
+    />
+  );
+}
+
+/**
+ * A single funnel metric field (Ad spend, Leads, Booked calls, ...) in the report form.
  */
 export function MetricInput({
   label,
   value,
   placeholder,
+  format,
   onChange,
 }: {
   label: string;
   value: string;
-  placeholder?: string;
+  placeholder?: string | undefined;
+  format: MetricInputFormat;
   onChange: (v: string) => void;
 }) {
   const id = useId();
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <NumberMaskInput
         id={id}
-        inputMode="decimal"
+        format={format}
         value={value}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     </div>
   );

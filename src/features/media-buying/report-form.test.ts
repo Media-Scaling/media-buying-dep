@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import type { PerformanceReport } from "../../lib/am.ts";
 import {
   calculateReportMetrics,
+  describeReportOverlap,
   findOverlappingReports,
+  matchReportPeriodPreset,
+  metricsToInputs,
+  metricValueToInput,
+  reportPeriodPresetRange,
   findReportForPeriod,
   eachDay,
   parseReportMetricInputs,
@@ -175,11 +180,11 @@ assert.equal(preview.cost_per_sale, null);
 // Parsing the form into the saved values
 assert.deepEqual(
   parseReportMetricInputs({
-    spend: "1.234,50",
+    spend: "$1,234.50",
     clicks: "300",
     page_views: "240",
     sales: "",
-    revenue: "9000",
+    revenue: "$9,000.00",
   }),
   {
     spend: 1234.5,
@@ -198,10 +203,91 @@ assert.throws(
   () => parseReportMetricInputs({ page_views: "abc" }, "Campaign 2"),
   /Campaign 2 page views/,
 );
+// US only now: the European "1.234,50" is rejected instead of guessed.
+assert.throws(() => parseReportMetricInputs({ spend: "1.234,50" }), /Ad spend must be a valid/);
+assert.deepEqual(parseReportMetricInputs({ impressions: "85,000", booked_calls: "1,200" }), {
+  spend: null,
+  impressions: 85000,
+  clicks: null,
+  page_views: null,
+  leads: null,
+  booked_calls: 1200,
+  sales: null,
+  revenue: null,
+});
 assert.deepEqual(
   REPORT_METRIC_FIELDS.map((field) => field.key),
   ["spend", "impressions", "clicks", "page_views", "leads", "booked_calls", "sales", "revenue"],
 );
+assert.deepEqual(
+  REPORT_METRIC_FIELDS.filter((field) => field.group === "ads").map((field) => field.key),
+  ["spend", "impressions", "clicks", "page_views"],
+);
+
+// Saved values shown in the form, and back again
+const loaded = metricsToInputs({ spend: 3100, impressions: 85000, clicks: null, revenue: 0.5 });
+assert.equal(loaded.spend, "$3,100.00");
+assert.equal(loaded.impressions, "85,000");
+assert.equal(loaded.clicks, "");
+assert.equal(loaded.revenue, "$0.50");
+assert.equal(loaded.sales, "");
+assert.deepEqual(parseReportMetricInputs(loaded), {
+  spend: 3100,
+  impressions: 85000,
+  clicks: null,
+  page_views: null,
+  leads: null,
+  booked_calls: null,
+  sales: null,
+  revenue: 0.5,
+});
+const spendField = REPORT_METRIC_FIELDS[0];
+assert.equal(metricValueToInput(spendField, 1234567.8), "$1,234,567.80");
+assert.equal(metricValueToInput(spendField, null), "");
+
+// Period presets on the business calendar: this week / this month run to today,
+// last week / last month are whole periods
+const wednesday = new Date("2026-11-25T16:00:00Z");
+assert.deepEqual(reportPeriodPresetRange("this_week", wednesday), {
+  periodStart: "2026-11-23",
+  periodEnd: "2026-11-25",
+});
+assert.deepEqual(reportPeriodPresetRange("last_week", wednesday), {
+  periodStart: "2026-11-16",
+  periodEnd: "2026-11-22",
+});
+assert.deepEqual(reportPeriodPresetRange("this_month", wednesday), {
+  periodStart: "2026-11-01",
+  periodEnd: "2026-11-25",
+});
+assert.deepEqual(reportPeriodPresetRange("last_month", wednesday), {
+  periodStart: "2026-10-01",
+  periodEnd: "2026-10-31",
+});
+// Sunday still belongs to the week that started on Monday.
+assert.deepEqual(reportPeriodPresetRange("this_week", new Date("2026-11-29T16:00:00Z")), {
+  periodStart: "2026-11-23",
+  periodEnd: "2026-11-29",
+});
+// 03:00 UTC Monday is still Sunday evening in New York.
+assert.deepEqual(reportPeriodPresetRange("this_week", new Date("2026-11-30T03:00:00Z")), {
+  periodStart: "2026-11-23",
+  periodEnd: "2026-11-29",
+});
+assert.deepEqual(reportPeriodPresetRange("last_month", new Date("2026-01-15T16:00:00Z")), {
+  periodStart: "2025-12-01",
+  periodEnd: "2025-12-31",
+});
+assert.deepEqual(reportPeriodPresetRange("this_month", new Date("2028-02-10T16:00:00Z")), {
+  periodStart: "2028-02-01",
+  periodEnd: "2028-02-10",
+});
+assert.equal(matchReportPeriodPreset("2026-11-16", "2026-11-22", wednesday), "last_week");
+assert.equal(matchReportPeriodPreset("2026-11-01", "2026-11-25", wednesday), "this_month");
+assert.equal(matchReportPeriodPreset("2026-11-01", "2026-11-30", wednesday), null);
+assert.equal(matchReportPeriodPreset("2026-11-10", "2026-11-16", wednesday), null);
+assert.equal(matchReportPeriodPreset(null, "2026-11-16", wednesday), null);
+assert.throws(() => validateReportPeriod("", "2026-09-01"), /MM\/DD\/YYYY/);
 
 // Overlapping reports
 const report = (
@@ -259,5 +345,64 @@ assert.equal(owners.get("2026-09-15"), "sep");
 assert.equal(owners.get("2026-10-03"), "oct-1-8");
 assert.equal(owners.get("2026-10-09"), "rolling");
 assert.deepEqual(eachDay("2026-02-27", "2026-03-01"), ["2026-02-27", "2026-02-28", "2026-03-01"]);
+
+// Overlap notices under the dates
+const novMonth = report("nov", "2026-11-01", "2026-11-30", "2026-11-30T10:00:00Z");
+const novWeek = report("nov-week", "2026-11-10", "2026-11-16", "2026-11-17T10:00:00Z");
+const novDay = report("nov-12", "2026-11-12", "2026-11-12", "2026-11-12T10:00:00Z");
+const firstHalf = report("nov-1-15", "2026-11-01", "2026-11-15", "2026-11-15T10:00:00Z");
+
+assert.deepEqual(describeReportOverlap([novMonth], "2026-11-01", "2026-11-30"), [
+  {
+    kind: "replaces",
+    title: "Replaces the saved report for Nov 1–30, 2026.",
+    detail: "Same period: the old numbers are overwritten, nothing is added.",
+  },
+]);
+assert.deepEqual(describeReportOverlap([novMonth], "2026-11-10", "2026-11-16"), [
+  {
+    kind: "inside",
+    title: "Inside the Nov 1–30, 2026 report.",
+    detail:
+      "This report counts for Nov 10–16. The Nov 1–30, 2026 report only counts for the other days.",
+  },
+]);
+// Inside two reports: the most specific one is named.
+assert.equal(
+  describeReportOverlap([novMonth, novWeek], "2026-11-12", "2026-11-12")[0]?.title,
+  "Inside the Nov 10–16, 2026 report.",
+);
+assert.deepEqual(describeReportOverlap([novWeek, novDay], "2026-11-01", "2026-11-30"), [
+  {
+    kind: "contains",
+    title: "Contains 2 shorter reports.",
+    detail: "Those reports keep their days; this report only counts for the rest.",
+  },
+]);
+assert.deepEqual(describeReportOverlap([novDay], "2026-11-10", "2026-11-16"), [
+  {
+    kind: "contains",
+    title: "Contains 1 shorter report.",
+    detail: "That report keeps its days; this report only counts for the rest.",
+  },
+]);
+assert.deepEqual(describeReportOverlap([firstHalf], "2026-11-10", "2026-11-20"), [
+  {
+    kind: "partial",
+    title: "Overlaps the Nov 1–15, 2026 report on Nov 10–15.",
+    detail: "Each day counts once: the shorter report wins the shared days.",
+  },
+]);
+// Exact match of the week, inside the month, containing a day.
+assert.deepEqual(
+  describeReportOverlap([novMonth, novWeek, novDay], "2026-11-10", "2026-11-16").map(
+    (notice) => notice.kind,
+  ),
+  ["replaces", "inside", "contains"],
+);
+assert.deepEqual(describeReportOverlap([novMonth], "2026-12-01", "2026-12-07"), []);
+assert.deepEqual(describeReportOverlap([novMonth], "2026-11-16", "2026-11-10"), []);
+assert.deepEqual(describeReportOverlap([novMonth], null, "2026-11-10"), []);
+assert.deepEqual(describeReportOverlap([], "2026-11-10", "2026-11-16"), []);
 
 console.log("report form tests passed");

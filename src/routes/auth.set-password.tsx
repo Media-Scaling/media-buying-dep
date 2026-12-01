@@ -26,7 +26,7 @@ function SetPasswordPage() {
         description="Finish setting up your Media Buying Hub account."
         submitLabel="Create password"
         invalidMessage="This invitation is invalid or has expired. Ask a manager to send a new one."
-        onSuccess={() => navigate({ to: "/dashboard", replace: true })}
+        onSuccess={() => navigate({ to: "/today", replace: true })}
         onInvalidBack={() => navigate({ to: "/auth" })}
       />
     </div>

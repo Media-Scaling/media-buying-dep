@@ -73,7 +73,7 @@ function AuthCallbackPage() {
         setError(profileAccessMessage(access));
         return;
       }
-      navigate({ to: "/dashboard", replace: true });
+      navigate({ to: "/today", replace: true });
     }
 
     void finish();

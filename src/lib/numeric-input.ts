@@ -1,3 +1,5 @@
+import { normalizeUsNumber } from "./us-format.ts";
+
 export type NumberInputOptions = {
   label: string;
   required?: boolean;
@@ -8,7 +10,10 @@ export type NumberInputOptions = {
 
 export type NumberInputResult = { ok: true; value: number | null } | { ok: false; error: string };
 
-/** Parses common English and European numeric formats without ever returning NaN. */
+/**
+ * Parses a US-formatted number ("1,234.56", "$3,100.00", "12.5%") without ever
+ * returning NaN. European "1.234,56" is not accepted (the Hub is US only).
+ */
 export function parseNumberInput(raw: string, options: NumberInputOptions): NumberInputResult {
   const input = raw.trim();
   if (!input) {
@@ -17,7 +22,7 @@ export function parseNumberInput(raw: string, options: NumberInputOptions): Numb
       : { ok: true, value: null };
   }
 
-  const normalized = normalizeNumber(input);
+  const normalized = normalizeUsNumber(input);
   if (normalized === null) return invalidNumber(options.label);
 
   const value = Number(normalized);
@@ -35,55 +40,9 @@ export function parseNumberInput(raw: string, options: NumberInputOptions): Numb
   return { ok: true, value };
 }
 
-function normalizeNumber(input: string) {
-  if (/[\s\u00a0\u202f]/.test(input)) return null;
-  const compact = input;
-  if (!/^[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)$/.test(compact)) return null;
-
-  const sign = compact.startsWith("-") ? "-" : compact.startsWith("+") ? "+" : "";
-  const unsigned = sign ? compact.slice(1) : compact;
-  const commas = unsigned.match(/,/g)?.length ?? 0;
-  const dots = unsigned.match(/\./g)?.length ?? 0;
-
-  if (commas > 0 && dots > 0) {
-    const decimalSeparator = unsigned.lastIndexOf(",") > unsigned.lastIndexOf(".") ? "," : ".";
-    const groupingSeparator = decimalSeparator === "," ? "." : ",";
-    if ((decimalSeparator === "," ? commas : dots) !== 1) return null;
-
-    const parts = unsigned.split(decimalSeparator);
-    const integerPart = parts[0] ?? "";
-    const fractionPart = parts[1] ?? "";
-    if (!fractionPart || !validGroupedInteger(integerPart, groupingSeparator)) return null;
-    return `${sign}${integerPart.split(groupingSeparator).join("")}.${fractionPart}`;
-  }
-
-  const separator = commas ? "," : dots ? "." : null;
-  if (!separator) return `${sign}${unsigned}`;
-
-  const separatorCount = separator === "," ? commas : dots;
-  if (separatorCount > 1) {
-    return validGroupedInteger(unsigned, separator)
-      ? `${sign}${unsigned.split(separator).join("")}`
-      : null;
-  }
-
-  const parts = unsigned.split(separator);
-  const integerPart = parts[0] ?? "";
-  const fractionPart = parts[1] ?? "";
-  if (!fractionPart) return null;
-  const looksLikeThousands = /^\d{1,3}$/.test(integerPart) && fractionPart.length === 3;
-  if (looksLikeThousands && integerPart !== "0") return null;
-  return `${sign}${integerPart || "0"}.${fractionPart}`;
-}
-
-function validGroupedInteger(value: string, separator: string) {
-  const [first = "", ...rest] = value.split(separator);
-  return /^\d{1,3}$/.test(first) && rest.every((part) => /^\d{3}$/.test(part));
-}
-
 function invalidNumber(label: string): NumberInputResult {
   return {
     ok: false,
-    error: `${label} must be a valid number. Use 1,234.56 or 1.234,56; avoid ambiguous values such as 1,234.`,
+    error: `${label} must be a valid number, like 1,234.56.`,
   };
 }

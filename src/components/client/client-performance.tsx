@@ -1,24 +1,27 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { mediaBuyingKeys } from "@/features/media-buying/query-keys";
 import { getReportCampaigns, useClientReports } from "@/features/media-buying/queries";
 import {
-  findOverlappingReports,
+  describeReportOverlap,
   findReportForPeriod,
-  formatReportPeriod,
+  matchReportPeriodPreset,
+  metricsToInputs,
   parseReportMetricInputs,
   previewReportMetrics,
   REPORT_METRIC_FIELDS,
+  REPORT_PERIOD_PRESETS,
   reportCoverage,
-  reportPeriodMode,
+  reportPeriodPresetRange,
   todayDateInput,
   validateReportPeriod,
+  type ReportMetricField,
   type ReportMetricInputs,
   type ReportMetricKey,
   type ReportMetricValues,
-  type ReportPeriodMode,
+  type ReportPeriodPreset,
 } from "@/features/media-buying/report-form";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { useCanWrite } from "@/features/management/queries";
@@ -26,14 +29,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MetricInput } from "@/components/app/metrics";
-import {
-  OVERLAP_RULE_TEXT,
-  PerformanceMonthCard,
-  ReportHistoryTable,
-} from "@/components/client/performance-overview";
+import { MaskedInput } from "@/components/app/masked-input";
+import { MetricInput, NumberMaskInput } from "@/components/app/metrics";
+import { PerformanceMonthCard, ReportHistoryTable } from "@/components/client/performance-overview";
 import type { PerformanceReport, ReportCampaign } from "@/lib/am";
 import { formatCurrency, formatPercentage, formatRoasValue } from "@/lib/format";
+import { formatDateTyping, formatUsDate, parseUsDate } from "@/lib/us-format";
+import { cn } from "@/lib/utils";
 
 type CampaignDraft = {
   id: string | null;
@@ -46,18 +48,21 @@ function emptyCampaignDraft(): CampaignDraft {
 }
 
 const METRIC_PLACEHOLDERS: Record<ReportMetricKey, string> = {
-  spend: "e.g. 1,250.00",
+  spend: "e.g. $1,250.00",
   impressions: "e.g. 85,000",
   clicks: "e.g. 1,200",
   page_views: "e.g. 850",
   leads: "e.g. 60",
   booked_calls: "e.g. 12",
   sales: "e.g. 3",
-  revenue: "e.g. 9,000.00",
+  revenue: "e.g. $9,000.00",
 };
 
-function fieldLabel(field: (typeof REPORT_METRIC_FIELDS)[number]) {
-  return field.money ? `${field.label} (USD)` : field.label;
+const ADS_FIELDS = REPORT_METRIC_FIELDS.filter((field) => field.group === "ads");
+const SALES_FIELDS = REPORT_METRIC_FIELDS.filter((field) => field.group === "sales");
+
+function fieldFormat(field: ReportMetricField) {
+  return field.money ? ("money" as const) : ("integer" as const);
 }
 
 /** The form strings as the preview helper expects them (missing = empty). */
@@ -74,6 +79,12 @@ function previewInputs(metrics: ReportMetricInputs) {
   };
 }
 
+/** Error for one typed date: shown once the date is complete or the field was left. */
+function dateInputError(text: string, left: boolean) {
+  if (!text || parseUsDate(text)) return null;
+  return text.length >= 10 || left ? "Enter a real date as MM/DD/YYYY." : null;
+}
+
 export function ClientPerformance({
   clientId,
   openOnLoad = false,
@@ -87,13 +98,13 @@ export function ClientPerformance({
   const reports = data ?? [];
   const canWrite = useCanWrite();
   const [showForm, setShowForm] = useState(false);
-  const [periodMode, setPeriodMode] = useState<ReportPeriodMode>("daily");
-  const [reportDate, setReportDate] = useState(todayDateInput);
-  const [periodStart, setPeriodStart] = useState(todayDateInput);
-  const [periodEnd, setPeriodEnd] = useState(todayDateInput);
+  const [startInput, setStartInput] = useState(() => formatUsDate(todayDateInput()));
+  const [endInput, setEndInput] = useState(() => formatUsDate(todayDateInput()));
+  const [leftDate, setLeftDate] = useState({ start: false, end: false });
   const [metrics, setMetrics] = useState<ReportMetricInputs>({});
   const [notes, setNotes] = useState("");
   const [campaigns, setCampaigns] = useState<CampaignDraft[]>([]);
+  const [showCampaigns, setShowCampaigns] = useState(false);
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
   const [originalCampaignIds, setOriginalCampaignIds] = useState<string[]>([]);
   const [loadingExisting, setLoadingExisting] = useState(false);
@@ -101,16 +112,22 @@ export function ClientPerformance({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const loadRequest = useRef(0);
+  const startRef = useRef<HTMLInputElement>(null);
   const coverage = useMemo(() => reportCoverage(data ?? []), [data]);
   const calculated = previewReportMetrics(previewInputs(metrics));
   const openedOnLoad = useRef(false);
-  const selectedStart = periodMode === "daily" ? reportDate : periodStart;
-  const selectedEnd = periodMode === "daily" ? reportDate : periodEnd;
-  const overlapping = showForm
-    ? findOverlappingReports(reports, selectedStart, selectedEnd).filter(
-        (report) => report.id !== editingReportId,
-      )
-    : [];
+
+  const periodStart = parseUsDate(startInput);
+  const periodEnd = parseUsDate(endInput);
+  const activePreset = matchReportPeriodPreset(periodStart, periodEnd);
+  const startError = dateInputError(startInput, leftDate.start);
+  const endError = dateInputError(endInput, leftDate.end);
+  const rangeError =
+    periodStart && periodEnd && periodEnd < periodStart
+      ? "The end date must be on or after the start date."
+      : null;
+  const dateError = startError ?? endError ?? rangeError;
+  const notices = showForm ? describeReportOverlap(reports, periodStart, periodEnd) : [];
 
   function setMetric(key: ReportMetricKey, value: string) {
     setMetrics((current) => ({ ...current, [key]: value }));
@@ -134,16 +151,16 @@ export function ClientPerformance({
     setMetrics({});
     setNotes("");
     setCampaigns([]);
+    setShowCampaigns(false);
     setEditingReportId(null);
     setOriginalCampaignIds([]);
   }
 
   function resetForm() {
-    const today = todayDateInput();
-    setPeriodMode("daily");
-    setReportDate(today);
-    setPeriodStart(today);
-    setPeriodEnd(today);
+    const today = formatUsDate(todayDateInput());
+    setStartInput(today);
+    setEndInput(today);
+    setLeftDate({ start: false, end: false });
     clearReportValues();
     setError(null);
   }
@@ -155,10 +172,8 @@ export function ClientPerformance({
     setLoadingExisting(true);
     setError(null);
     setEditingReportId(report.id);
-    setPeriodMode(reportPeriodMode(report));
-    setReportDate(report.period);
-    setPeriodStart(report.period);
-    setPeriodEnd(report.period_end);
+    setStartInput(formatUsDate(report.period));
+    setEndInput(formatUsDate(report.period_end));
     setMetrics(metricsToInputs(report));
     setNotes(report.notes ?? "");
 
@@ -167,6 +182,7 @@ export function ClientPerformance({
       if (requestId !== loadRequest.current) return;
       setCampaigns(existingCampaigns.map(campaignToDraft));
       setOriginalCampaignIds(existingCampaigns.map((campaign) => campaign.id));
+      setShowCampaigns(existingCampaigns.length > 0);
     } catch (loadError) {
       if (requestId !== loadRequest.current) return;
       setCampaigns([]);
@@ -188,6 +204,11 @@ export function ClientPerformance({
     setShowForm(true);
   }
 
+  function closeReportForm() {
+    setShowForm(false);
+    resetForm();
+  }
+
   // "Add report" from the Clients inspector lands here with the form open.
   useEffect(() => {
     if (!openOnLoad || openedOnLoad.current || isLoading || !canWrite) return;
@@ -197,38 +218,48 @@ export function ClientPerformance({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openOnLoad, isLoading, canWrite]);
 
-  function selectPeriod(mode: ReportPeriodMode, start: string, end: string) {
-    setPeriodMode(mode);
-    setReportDate(start);
-    setPeriodStart(start);
-    setPeriodEnd(end);
-
-    const existing = end >= start ? findReportForPeriod(reports, start, end) : null;
+  /**
+   * A complete, valid period was entered. A saved report for exactly this
+   * period opens for editing (saving overwrites it). Moving away from a
+   * report being edited starts a new, empty one; a new draft keeps its values.
+   */
+  function periodSelected(start: string, end: string) {
+    const existing = findReportForPeriod(reports, start, end);
     if (existing) {
-      void loadExistingReport(existing);
+      if (existing.id !== editingReportId) void loadExistingReport(existing);
       return;
     }
-    clearReportValues();
+    if (editingReportId) clearReportValues();
     setError(null);
   }
 
-  function changePeriodMode(mode: ReportPeriodMode) {
-    const today = todayDateInput();
-    if (mode === "daily") {
-      selectPeriod("daily", today, today);
-      return;
-    }
-    selectPeriod("range", `${today.slice(0, 7)}-01`, today);
+  function changeStart(text: string) {
+    setStartInput(text);
+    const start = parseUsDate(text);
+    if (start && periodEnd && periodEnd >= start) periodSelected(start, periodEnd);
+  }
+
+  function changeEnd(text: string) {
+    setEndInput(text);
+    const end = parseUsDate(text);
+    if (end && periodStart && end >= periodStart) periodSelected(periodStart, end);
+  }
+
+  function selectPreset(preset: ReportPeriodPreset) {
+    const range = reportPeriodPresetRange(preset);
+    setStartInput(formatUsDate(range.periodStart));
+    setEndInput(formatUsDate(range.periodEnd));
+    setLeftDate({ start: false, end: false });
+    periodSelected(range.periodStart, range.periodEnd);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setLeftDate({ start: true, end: true });
     let selectedPeriod: { periodStart: string; periodEnd: string };
     try {
-      selectedPeriod = validateReportPeriod(
-        periodMode === "daily" ? reportDate : periodStart,
-        periodMode === "daily" ? reportDate : periodEnd,
-      );
+      if (startError || endError) throw new Error(startError ?? endError ?? "");
+      selectedPeriod = validateReportPeriod(periodStart ?? "", periodEnd ?? "");
     } catch (periodError) {
       setError((periodError as Error).message);
       return;
@@ -250,6 +281,8 @@ export function ClientPerformance({
 
     setSaving(true);
     setError(null);
+    // Same client and exact period updates the saved row (unique client_id, period,
+    // period_end); every metric is sent, so emptied fields become NULL.
     const { data: saved, error: err } = await supabase
       .from("performance_reports")
       .upsert(
@@ -324,139 +357,152 @@ export function ClientPerformance({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[19px] font-bold tracking-[-0.015em]">Performance</h2>
-        {canWrite && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (showForm) {
-                setShowForm(false);
-                resetForm();
-              } else {
-                openReportForm();
-              }
-            }}
-          >
-            {showForm ? "Cancel" : "Log report"}
+        {canWrite && !showForm && (
+          <Button type="button" size="sm" variant="outline" onClick={openReportForm}>
+            Log report
           </Button>
         )}
       </div>
 
       {canWrite && showForm && (
-        <form onSubmit={submit} className="space-y-4 rounded-xl bg-card shadow-card p-4">
-          <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">Reporting period</span>
+        <form
+          onSubmit={submit}
+          aria-label={editingReportId ? "Edit report" : "Log report"}
+          className="max-w-[720px] rounded-xl bg-card p-4 shadow-card sm:p-5"
+        >
+          <FormSection title="Period" first>
+            <div role="group" aria-label="Period presets" className="flex flex-wrap gap-1.5">
+              {REPORT_PERIOD_PRESETS.map((preset) => (
+                <Button
+                  key={preset.value}
+                  type="button"
+                  size="sm"
+                  variant={activePreset === preset.value ? "default" : "outline"}
+                  aria-pressed={activePreset === preset.value}
+                  onClick={() => selectPreset(preset.value)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
               <Button
                 type="button"
                 size="sm"
-                variant={periodMode === "daily" ? "default" : "outline"}
-                onClick={() => changePeriodMode("daily")}
+                variant={activePreset === null ? "default" : "outline"}
+                aria-pressed={activePreset === null}
+                onClick={() => startRef.current?.focus()}
               >
-                Single day
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={periodMode === "range" ? "default" : "outline"}
-                onClick={() => changePeriodMode("range")}
-              >
-                Date range
+                Custom
               </Button>
             </div>
 
-            {periodMode === "daily" ? (
-              <div className="max-w-xs space-y-1.5">
-                <Label htmlFor="report-date">Date</Label>
-                <Input
-                  id="report-date"
-                  type="date"
-                  value={reportDate}
-                  onChange={(e) => selectPeriod("daily", e.target.value, e.target.value)}
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="report-period-start">Start date</Label>
+                <MaskedInput
+                  ref={startRef}
+                  id="report-period-start"
+                  inputMode="numeric"
+                  placeholder="MM/DD/YYYY"
+                  maxLength={10}
+                  value={startInput}
+                  onValueChange={changeStart}
+                  mask={formatDateTyping}
+                  caretAnchor="end"
+                  onBlur={() => setLeftDate((current) => ({ ...current, start: true }))}
+                  aria-invalid={Boolean(startError || rangeError)}
+                  aria-describedby={dateError ? "report-period-error" : undefined}
+                  className="tabular-nums"
                 />
               </div>
-            ) : (
-              <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="report-period-start">Start date</Label>
-                  <Input
-                    id="report-period-start"
-                    type="date"
-                    value={periodStart}
-                    onChange={(e) => selectPeriod("range", e.target.value, periodEnd)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="report-period-end">End date</Label>
-                  <Input
-                    id="report-period-end"
-                    type="date"
-                    min={periodStart}
-                    value={periodEnd}
-                    onChange={(e) => selectPeriod("range", periodStart, e.target.value)}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="report-period-end">End date</Label>
+                <MaskedInput
+                  id="report-period-end"
+                  inputMode="numeric"
+                  placeholder="MM/DD/YYYY"
+                  maxLength={10}
+                  value={endInput}
+                  onValueChange={changeEnd}
+                  mask={formatDateTyping}
+                  caretAnchor="end"
+                  onBlur={() => setLeftDate((current) => ({ ...current, end: true }))}
+                  aria-invalid={Boolean(endError || rangeError)}
+                  aria-describedby={dateError ? "report-period-error" : undefined}
+                  className="tabular-nums"
+                />
               </div>
+            </div>
+            {dateError && (
+              <p id="report-period-error" className="mt-2 text-[13px] text-destructive">
+                {dateError}
+              </p>
             )}
 
-            <p className="text-xs text-muted-foreground">
-              Saving the same client and exact day or date range updates the existing report.
-            </p>
-            {overlapping.length > 0 && (
-              <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning">
-                <p className="font-medium">
-                  Overlaps {overlapping.length} saved report{overlapping.length === 1 ? "" : "s"}:{" "}
-                  {overlapping
-                    .map((report) => formatReportPeriod(report.period, report.period_end))
-                    .join(", ")}
-                  .
-                </p>
-                <p className="mt-0.5">{OVERLAP_RULE_TEXT}</p>
-              </div>
-            )}
-          </div>
+            <div aria-live="polite" className={cn("space-y-2", notices.length > 0 && "mt-3")}>
+              {notices.map((notice) => (
+                <div
+                  key={`${notice.kind}-${notice.title}`}
+                  className="rounded-lg bg-info-soft px-3 py-2 text-[13px] leading-snug"
+                >
+                  <p className="font-semibold text-foreground">{notice.title}</p>
+                  <p className="mt-0.5 text-muted-foreground">{notice.detail}</p>
+                </div>
+              ))}
+            </div>
+          </FormSection>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {REPORT_METRIC_FIELDS.map((field) => (
-              <MetricInput
-                key={field.key}
-                label={fieldLabel(field)}
-                value={metrics[field.key] ?? ""}
-                placeholder={METRIC_PLACEHOLDERS[field.key]}
-                onChange={(value) => setMetric(field.key, value)}
-              />
-            ))}
-          </div>
-          <div
-            aria-live="polite"
-            className="rounded-lg bg-sunk px-3 py-2.5 text-xs text-muted-foreground dark:bg-fill"
-          >
-            <p className="font-semibold text-foreground">Calculated</p>
-            <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-              {[
+          <FormSection title="Ads">
+            <div className="grid grid-cols-2 gap-3">
+              {ADS_FIELDS.map((field) => (
+                <MetricInput
+                  key={field.key}
+                  label={field.label}
+                  format={fieldFormat(field)}
+                  value={metrics[field.key] ?? ""}
+                  placeholder={METRIC_PLACEHOLDERS[field.key]}
+                  onChange={(value) => setMetric(field.key, value)}
+                />
+              ))}
+            </div>
+            <CalculatedLine
+              label="Calculated ads rates"
+              items={[
                 ["CTR", formatPercentage(calculated.ctr)],
                 ["CPC", formatCurrency(calculated.cpc)],
                 ["Connect rate", formatPercentage(calculated.connect_rate)],
+              ]}
+            />
+          </FormSection>
+
+          <FormSection title="Sales">
+            <div className="grid grid-cols-2 gap-3">
+              {SALES_FIELDS.map((field) => (
+                <MetricInput
+                  key={field.key}
+                  label={field.label}
+                  format={fieldFormat(field)}
+                  value={metrics[field.key] ?? ""}
+                  placeholder={METRIC_PLACEHOLDERS[field.key]}
+                  onChange={(value) => setMetric(field.key, value)}
+                />
+              ))}
+            </div>
+            <CalculatedLine
+              label="Calculated sales rates"
+              items={[
                 ["CPL", formatCurrency(calculated.cpl)],
-                ["Cost per booking", formatCurrency(calculated.cost_per_booked_call)],
+                ["Booking rate", formatPercentage(calculated.booking_rate)],
+                ["Close rate", formatPercentage(calculated.close_rate)],
                 ["Cost per sale", formatCurrency(calculated.cost_per_sale)],
                 ["ROAS", formatRoasValue(calculated.roas)],
-              ].map(([label, value]) => (
-                <div key={label} className="flex gap-1">
-                  <dt>{label}</dt>
-                  <dd className="font-semibold text-foreground tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-1.5">
-              All fields are optional: leave a field empty when it was not tracked (it is not the
-              same as 0). Number formats accepted: 1,234.56 or 1.234,56.
+              ]}
+            />
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              Leave a field empty if it was not tracked. Empty is not the same as 0.
             </p>
-          </div>
+          </FormSection>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="report-notes">Notes</Label>
+          <FormSection title="Notes" titleFor="report-notes">
             <Textarea
               id="report-notes"
               rows={2}
@@ -464,82 +510,110 @@ export function ClientPerformance({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Summarize performance, decisions, and next steps"
             />
+          </FormSection>
+
+          <div className="mt-4 border-t border-border pt-4">
+            <button
+              type="button"
+              aria-expanded={showCampaigns}
+              aria-controls="report-campaigns"
+              onClick={() => setShowCampaigns((open) => !open)}
+              className="flex w-full items-center justify-between gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+              <span className="text-[15px] font-semibold">
+                Campaign breakdown{" "}
+                <span className="font-normal text-muted-foreground">
+                  {campaigns.length > 0
+                    ? `(${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"})`
+                    : "(optional)"}
+                </span>
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0 text-muted-foreground transition-transform",
+                  showCampaigns && "rotate-180",
+                )}
+              />
+            </button>
+            {showCampaigns && (
+              <div id="report-campaigns" className="mt-3 space-y-2">
+                {campaigns.map((c, i) => {
+                  const preview = previewReportMetrics(previewInputs(c.metrics));
+                  return (
+                    <fieldset key={i} className="space-y-2 rounded-lg border border-border p-2.5">
+                      <legend className="sr-only">Campaign {i + 1}</legend>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          aria-label={`Campaign ${i + 1} name`}
+                          placeholder="Campaign name"
+                          value={c.campaign_name}
+                          onChange={(e) => updateCampaignName(i, e.target.value)}
+                          className="min-w-0 flex-1"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Remove campaign ${i + 1}`}
+                          onClick={() => setCampaigns((rows) => rows.filter((_, idx) => idx !== i))}
+                          className="shrink-0 text-muted-foreground hover:text-destructive"
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {REPORT_METRIC_FIELDS.map((field) => (
+                          <NumberMaskInput
+                            key={field.key}
+                            format={fieldFormat(field)}
+                            aria-label={`Campaign ${i + 1} ${field.label.toLowerCase()}`}
+                            placeholder={field.label}
+                            value={c.metrics[field.key] ?? ""}
+                            onChange={(value) => updateCampaignMetric(i, field.key, value)}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        CPL {formatCurrency(preview.cpl)} · Connect rate{" "}
+                        {formatPercentage(preview.connect_rate)} · Cost per sale{" "}
+                        {formatCurrency(preview.cost_per_sale)} · ROAS{" "}
+                        {formatRoasValue(preview.roas)}
+                      </p>
+                    </fieldset>
+                  );
+                })}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setCampaigns((c) => [...c, emptyCampaignDraft()])}
+                >
+                  + Add campaign
+                </Button>
+              </div>
+            )}
           </div>
 
-          {editingReportId && (
-            <p className="text-xs text-muted-foreground">
-              Updating the existing report for {formatReportPeriod(periodStart, periodEnd)}.
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {error}
             </p>
           )}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>Campaign breakdown (optional)</Label>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setCampaigns((c) => [...c, emptyCampaignDraft()])}
-              >
-                + Add campaign
-              </Button>
-            </div>
-            {campaigns.map((c, i) => {
-              const preview = previewReportMetrics(previewInputs(c.metrics));
-              return (
-                <fieldset key={i} className="space-y-2 rounded-lg border border-border p-2.5">
-                  <legend className="sr-only">Campaign {i + 1}</legend>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      aria-label={`Campaign ${i + 1} name`}
-                      placeholder="Campaign name"
-                      value={c.campaign_name}
-                      onChange={(e) => updateCampaignName(i, e.target.value)}
-                      className="min-w-0 flex-1"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove campaign ${i + 1}`}
-                      onClick={() => setCampaigns((rows) => rows.filter((_, idx) => idx !== i))}
-                      className="shrink-0 text-muted-foreground hover:text-destructive"
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-                    {REPORT_METRIC_FIELDS.map((field) => (
-                      <Input
-                        key={field.key}
-                        inputMode="decimal"
-                        aria-label={`Campaign ${i + 1} ${field.label.toLowerCase()}`}
-                        placeholder={field.label}
-                        value={c.metrics[field.key] ?? ""}
-                        onChange={(e) => updateCampaignMetric(i, field.key, e.target.value)}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    CPL {formatCurrency(preview.cpl)} · Connect rate{" "}
-                    {formatPercentage(preview.connect_rate)} · Cost per sale{" "}
-                    {formatCurrency(preview.cost_per_sale)} · ROAS {formatRoasValue(preview.roas)}
-                  </p>
-                </fieldset>
-              );
-            })}
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={closeReportForm}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={saving || loadingExisting}>
+              {loadingExisting
+                ? "Loading..."
+                : saving
+                  ? "Saving..."
+                  : editingReportId
+                    ? "Update report"
+                    : "Save report"}
+            </Button>
           </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" size="sm" disabled={saving || loadingExisting}>
-            {loadingExisting
-              ? "Loading..."
-              : saving
-                ? "Saving..."
-                : editingReportId
-                  ? "Update report"
-                  : "Save report"}
-          </Button>
         </form>
       )}
 
@@ -570,15 +644,50 @@ export function ClientPerformance({
   );
 }
 
-function numberToInput(value: number | null | undefined) {
-  return value === null || value === undefined ? "" : String(value);
+/** One titled block of the report form, separated from the previous one by a rule. */
+function FormSection({
+  title,
+  titleFor,
+  first = false,
+  children,
+}: {
+  title: string;
+  /** For a single-field section: the title is that field's label. */
+  titleFor?: string;
+  first?: boolean;
+  children: ReactNode;
+}) {
+  const heading = "text-[15px] font-semibold tracking-[-0.01em]";
+  return (
+    <section className={first ? "" : "mt-4 border-t border-border pt-4"}>
+      {titleFor ? (
+        <Label htmlFor={titleFor} className={cn("mb-2 block", heading)}>
+          {title}
+        </Label>
+      ) : (
+        <h3 className={cn("mb-2", heading)}>{title}</h3>
+      )}
+      {children}
+    </section>
+  );
 }
 
-/** Saved values back into form strings (empty = not reported). */
-function metricsToInputs(row: Partial<Record<ReportMetricKey, number | null>>): ReportMetricInputs {
-  const inputs: ReportMetricInputs = {};
-  for (const field of REPORT_METRIC_FIELDS) inputs[field.key] = numberToInput(row[field.key]);
-  return inputs;
+/** Live rates under a block of fields; "—" until both inputs of a rate are filled. */
+function CalculatedLine({ label, items }: { label: string; items: Array<[string, string]> }) {
+  return (
+    <dl
+      aria-label={label}
+      aria-live="polite"
+      className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"
+    >
+      {items.map(([name, value]) => (
+        <div key={name} className="flex gap-1">
+          <dt>{name}</dt>
+          <dd className="font-semibold text-foreground tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function campaignToDraft(campaign: ReportCampaign): CampaignDraft {
