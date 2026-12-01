@@ -7,7 +7,7 @@ import {
   seriesRpcArgs,
   toClientPerformance,
   toMetricSeriesPoint,
-  toPerformanceSummary,
+  toManagementDashboard,
   toPipelineSeriesPoint,
 } from "./performance-model.ts";
 
@@ -65,73 +65,85 @@ assert.deepEqual(Object.keys(performanceKeyParams(periodRpcArgs({ range }))), [
   "p_to",
 ]);
 
-// Summary row (numeric values may arrive as strings).
-const summary = toPerformanceSummary({
+// Management dashboard row (numeric values may arrive as strings).
+const dashboard = toManagementDashboard({
   period_from: "2026-11-01",
-  period_to: "2026-11-23",
-  period_days: 23,
+  period_to: "2026-11-30",
+  period_days: 30,
+  as_of: "2026-11-30",
   compare_from: "2026-10-01",
-  compare_to: "2026-10-23",
-  compare_days: 23,
-  clients_in_scope: 4,
+  compare_to: "2026-10-31",
+  compare_days: 31,
+  compare_as_of: "2026-10-31",
+  clients_in_scope: 9,
+  active_clients: 7,
+  new_clients_30d: 1,
+  new_clients_120d: 1,
   report_count: 5,
   clients_with_data: 3,
-  covered_days: 23,
-  covered_client_days: 33,
-  covered_from: "2026-11-01",
-  covered_to: "2026-11-23",
+  covered_days: 30,
+  covered_client_days: 60,
   spend: "3400.00",
-  clicks: "332",
-  page_views: "186",
-  leads: "35.0",
-  booked_calls: "6.2",
-  connect_rate: "93.00",
+  revenue: "10370.00",
   roas: "3.05",
-  opt_in_rate: "18.82",
-  booking_rate: "17.71",
-  close_rate: null,
+  sales: "4",
+  close_rate: "25.00",
+  cost_per_sale: "850.00",
+  leads: "35.0",
+  booked_calls: "16",
+  booking_rate: "45.71",
+  compare_active_clients: null,
+  compare_new_clients_30d: null,
+  compare_new_clients_120d: null,
   compare_report_count: 1,
   compare_clients_with_data: 1,
-  compare_covered_days: 23,
-  compare_covered_client_days: 23,
+  compare_covered_days: 31,
+  compare_covered_client_days: 31,
   compare_spend: "2300.00",
-  compare_page_views: null,
-  compare_opt_in_rate: "12.50",
-  compare_close_rate: "25.00",
+  compare_revenue: null,
 });
-assert.equal(summary.clientsInScope, 4);
-assert.equal(summary.current.spend, 3400);
-assert.equal(summary.current.connect_rate, 93);
-assert.equal(summary.current.sales, null);
-assert.deepEqual(summary.current.range, { from: "2026-11-01", to: "2026-11-23" });
-// 3 clients reported but only 33 of 69 client-days are covered -> partial.
-assert.equal(summary.current.coverage.isPartial, true);
-assert.equal(summary.previous?.spend, 2300);
-assert.equal(summary.previous?.page_views, null);
-assert.equal(summary.previous?.coverage.isPartial, false);
-// 0009 funnel step rates come straight from the database (percent).
-assert.equal(summary.current.opt_in_rate, 18.82);
-assert.equal(summary.current.booking_rate, 17.71);
-assert.equal(summary.current.close_rate, null);
-assert.equal(summary.previous?.opt_in_rate, 12.5);
-assert.equal(summary.previous?.close_rate, 25);
-assert.equal(summary.previous?.booking_rate, null);
+assert.equal(dashboard.clientsInScope, 9);
+assert.equal(dashboard.current.spend, 3400);
+assert.equal(dashboard.current.roas, 3.05);
+assert.equal(dashboard.current.cost_per_sale, 850);
+assert.equal(dashboard.current.booking_rate, 45.71);
+assert.equal(dashboard.current.active_clients, 7);
+assert.equal(dashboard.current.new_clients_30d, 1);
+assert.equal(dashboard.current.asOf, "2026-11-30");
+assert.equal(dashboard.current.reportCount, 5);
+assert.deepEqual(dashboard.current.range, { from: "2026-11-01", to: "2026-11-30" });
+// 3 clients reported but only 60 of 90 client-days are covered -> partial.
+assert.equal(dashboard.current.coverage.isPartial, true);
+assert.equal(dashboard.current.coverage.clientsInScope, 9);
+// NULL stays NULL (not reported / before the client history starts), never 0.
+assert.equal(dashboard.previous?.active_clients, null);
+assert.equal(dashboard.previous?.revenue, null);
+assert.equal(dashboard.previous?.sales, null);
+assert.equal(dashboard.previous?.spend, 2300);
+assert.equal(dashboard.previous?.asOf, "2026-10-31");
+assert.equal(dashboard.previous?.coverage.days, 31);
+assert.equal(dashboard.previous?.coverage.isPartial, false);
 
-const noCompare = toPerformanceSummary({
-  period_from: "2026-11-01",
-  period_to: "2026-11-23",
-  period_days: 23,
+const emptyDashboard = toManagementDashboard({
+  period_from: "2026-12-01",
+  period_to: "2026-12-31",
+  period_days: 31,
+  as_of: "2026-12-01",
   compare_from: null,
   clients_in_scope: 2,
+  active_clients: 0,
+  new_clients_30d: 0,
+  new_clients_120d: 0,
   report_count: 0,
   clients_with_data: 0,
   covered_days: 0,
   covered_client_days: 0,
 });
-assert.equal(noCompare.previous, null);
-assert.equal(noCompare.current.coverage.isEmpty, true);
-assert.equal(noCompare.current.coverage.isPartial, false);
-assert.equal(noCompare.current.spend, null);
+assert.equal(emptyDashboard.previous, null);
+assert.equal(emptyDashboard.current.coverage.isEmpty, true);
+assert.equal(emptyDashboard.current.coverage.isPartial, false);
+assert.equal(emptyDashboard.current.spend, null);
+assert.equal(emptyDashboard.current.active_clients, 0);
 
 // Coverage rule
 assert.equal(

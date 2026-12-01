@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BarChart3, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useClientsData } from "@/features/portfolio/queries";
-import { usePerformanceByClient, usePerformanceSummary } from "@/features/media-buying/queries";
+import { usePerformanceByClient } from "@/features/media-buying/queries";
+import { ManagementDashboard } from "@/features/media-buying/components/management-dashboard";
 import {
   formatMetricValue,
   formatRangeLabel,
@@ -11,7 +12,6 @@ import {
 import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
 import type { ClientPerformance, MetricKey } from "@/features/media-buying/performance-model";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { CoverageNote } from "@/components/app/coverage-note";
 import { EmptyState } from "@/components/app/empty-state";
 import { MetricDelta } from "@/components/app/metric-delta";
 import { PageHeader } from "@/components/app/page-band";
@@ -19,7 +19,6 @@ import { PeriodControls } from "@/components/app/period-controls";
 import { compareLabel, usePeriodState, type PeriodState } from "@/components/app/use-period-state";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { SortableTh } from "@/components/app/sortable-th";
-import { StatCard, StatGrid } from "@/components/app/stat-card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
       {
         name: "description",
         content:
-          "Portfolio-wide Meta Ads performance for any period: spend, leads, bookings, sales, revenue and their change vs a comparison period, per client.",
+          "Portfolio-wide results for any period: clients, ad spend, revenue, ROAS, sales and the sales funnel, with their change vs a comparison period, per client.",
       },
       { property: "og:title", content: "Reports | Media Buying Hub" },
       { property: "og:description", content: "Portfolio-wide Meta Ads performance." },
@@ -40,8 +39,6 @@ export const Route = createFileRoute("/_authenticated/reports")({
   validateSearch: (search: Record<string, unknown>): PeriodSearch => parsePeriodSearch(search),
   component: ReportsPage,
 });
-
-const SUMMARY_CARDS: MetricKey[] = ["spend", "leads", "cpl", "booked_calls", "roas"];
 
 type SortKey = "client" | "coverage" | "spend" | "leads" | "cpl" | "booked" | "revenue" | "roas";
 
@@ -67,8 +64,9 @@ const SHORT_LABEL: Partial<Record<MetricKey, string>> = {
 };
 
 /**
- * Minimal period report: the same period controls as the Overview, portfolio
- * totals with their change, and one row per client from performance_by_client.
+ * Period report: the same period controls and management dashboard block as
+ * the Overview (management_dashboard), then one row per client from
+ * performance_by_client.
  */
 function ReportsPage() {
   const period = usePeriodState();
@@ -81,79 +79,12 @@ function ReportsPage() {
         section="reports"
         description={`Meta Ads results for ${currentLabel}${
           period.compare ? `, compared with ${compareLabel(period)}` : ""
-        }. Reports that span several days count pro rata for the days inside the period.`}
+        }. Each day counts once: when reports overlap, the shortest one wins.`}
         actions={<PeriodControls state={period} />}
       />
-      <SummarySection period={period} />
+      <ManagementDashboard period={period} />
       <ClientTable period={period} />
     </div>
-  );
-}
-
-function SummarySection({ period }: { period: PeriodState }) {
-  const summary = usePerformanceSummary({
-    range: period.range,
-    compare: period.compare,
-    ...period.filters,
-    activeOnly: false,
-  });
-
-  if (summary.isPending)
-    return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-busy="true">
-        {SUMMARY_CARDS.map((key) => (
-          <div key={key} className="h-[128px] animate-pulse rounded-xl bg-card shadow-card" />
-        ))}
-      </div>
-    );
-  if (summary.isError || !summary.data)
-    return (
-      <QueryFeedback
-        error
-        loadingLabel=""
-        errorLabel="Couldn't load the period totals."
-        onRetry={() => void summary.refetch()}
-        retrying={summary.isFetching}
-      />
-    );
-
-  const { current, previous } = summary.data;
-  const versus = period.compare ? compareLabel(period) : null;
-  return (
-    <section aria-label="Period totals" className="space-y-2">
-      <StatGrid count={SUMMARY_CARDS.length}>
-        {SUMMARY_CARDS.map((key) => {
-          const info = metricInfo(key);
-          return (
-            <StatCard
-              key={key}
-              label={info.label}
-              value={formatMetricValue(current[key], info.format)}
-              footer={
-                versus ? (
-                  <>
-                    <MetricDelta
-                      current={current[key]}
-                      previous={previous ? previous[key] : null}
-                      format={info.format}
-                      better={info.better}
-                    />
-                    <span className="text-muted-foreground">vs {versus}</span>
-                  </>
-                ) : undefined
-              }
-            />
-          );
-        })}
-      </StatGrid>
-      {current.coverage.isEmpty ? (
-        <p className="px-1 text-xs text-muted-foreground">No reports in this period yet.</p>
-      ) : (
-        <div className="px-1">
-          <CoverageNote totals={current} />
-        </div>
-      )}
-    </section>
   );
 }
 

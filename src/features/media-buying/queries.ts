@@ -7,8 +7,8 @@ import {
   periodRpcArgs,
   seriesRpcArgs,
   toClientPerformance,
+  toManagementDashboard,
   toMetricSeriesPoint,
-  toPerformanceSummary,
   type PerformancePeriodParams,
   type PerformanceSeriesParams,
 } from "./performance-model";
@@ -72,17 +72,23 @@ export function useClientMonthToDatePerformance(clientId: string) {
 
 // --- Period comparison and daily series (migration 0008) ---
 
-/** Totals for a period and, optionally, a comparison period (Overview / Reports cards). */
-export async function getPerformanceSummary(params: PerformancePeriodParams) {
-  const { data, error } = await supabase.rpc("performance_summary", periodRpcArgs(params)).single();
+/**
+ * The management dashboard block (Overview and the top of Reports): client
+ * counts, results and the sales funnel for a period and, optionally, a
+ * comparison period. Same arguments as performance_by_client.
+ */
+export async function getManagementDashboard(params: PerformancePeriodParams) {
+  const { data, error } = await supabase
+    .rpc("management_dashboard", periodRpcArgs(params))
+    .single();
   if (error) throw error;
-  return toPerformanceSummary(data as Record<string, unknown>);
+  return toManagementDashboard(data as Record<string, unknown>);
 }
 
-export function usePerformanceSummary(params: PerformancePeriodParams, enabled = true) {
+export function useManagementDashboard(params: PerformancePeriodParams, enabled = true) {
   return useQuery({
-    queryKey: mediaBuyingKeys.performanceSummary(performanceKeyParams(periodRpcArgs(params))),
-    queryFn: () => getPerformanceSummary(params),
+    queryKey: mediaBuyingKeys.managementDashboard(performanceKeyParams(periodRpcArgs(params))),
+    queryFn: () => getManagementDashboard(params),
     enabled: enabled && isValidRange(params.range),
     placeholderData: keepPreviousData,
   });

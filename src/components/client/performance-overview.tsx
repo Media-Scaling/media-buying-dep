@@ -31,7 +31,7 @@ const OWNER_COLORS = [
 ];
 
 export const OVERLAP_RULE_TEXT =
-  "Each day counts once. When reports overlap, the shortest period wins (daily › week › month › 30-day window); on a tie, the report inside the month, then the most recent.";
+  "Each day counts once. When reports overlap, the most specific (shortest) report wins; a longer report only adds what the shorter reports inside it do not already cover. This applies per field, so a report only counts in the fields it filled.";
 
 function monthLabel(day: string) {
   return new Intl.DateTimeFormat("en-US", {

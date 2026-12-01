@@ -5,50 +5,40 @@ import {
   describeChange,
   formatMetricValue,
   funnelBarScale,
-  funnelSteps,
   metricInfo,
-  type FunnelStepKey,
 } from "@/features/media-buying/period-display";
-import type { MetricKey, PerformanceMetrics } from "@/features/media-buying/performance-model";
+import type { DashboardPeriod } from "@/features/media-buying/performance-model";
 import { cn } from "@/lib/utils";
 
+/** The values the sales funnel reads; all come from management_dashboard. */
+export type FunnelValues = Pick<
+  DashboardPeriod,
+  "leads" | "booked_calls" | "sales" | "booking_rate" | "close_rate" | "cost_per_sale"
+>;
+
 type FunnelColumn = {
-  key: "clicks" | "page_views" | "leads" | "booked_calls" | "sales";
+  key: "leads" | "booked_calls" | "sales";
   label: string;
-  /** Conversion label under the column ("Connect 71%"). */
-  step: { key: FunnelStepKey; label: string } | null;
-  /** Related metric shown in the tooltip (cost per step, or connect rate). */
-  related: MetricKey;
+  /** Conversion from the previous column, shown under it ("Booked 46%"). */
+  step: { key: "booking_rate" | "close_rate"; label: string } | null;
+  /** Related metric shown in the tooltip. */
+  related: "booking_rate" | "cost_per_sale" | null;
   barClass: string;
 };
 
 const COLUMNS: FunnelColumn[] = [
-  { key: "clicks", label: "Clicks", step: null, related: "cpc", barClass: "bg-primary" },
-  {
-    key: "page_views",
-    label: "Page views",
-    step: { key: "connect", label: "Connect" },
-    related: "connect_rate",
-    barClass: "bg-primary/85",
-  },
-  {
-    key: "leads",
-    label: "Leads",
-    step: { key: "optIn", label: "Opt-in" },
-    related: "cpl",
-    barClass: "bg-primary/70",
-  },
+  { key: "leads", label: "Leads", step: null, related: null, barClass: "bg-primary" },
   {
     key: "booked_calls",
-    label: "Bookings",
-    step: { key: "booked", label: "Booked" },
-    related: "cost_per_booking",
-    barClass: "bg-primary/55",
+    label: "Booked calls",
+    step: { key: "booking_rate", label: "Booked" },
+    related: "booking_rate",
+    barClass: "bg-primary/70",
   },
   {
     key: "sales",
     label: "Sales",
-    step: { key: "close", label: "Close" },
+    step: { key: "close_rate", label: "Close" },
     related: "cost_per_sale",
     barClass: "bg-success",
   },
@@ -61,8 +51,8 @@ function stepText(value: number | null) {
 }
 
 /**
- * Funnel of the period (Clicks to Sales): the value centered on top of each
- * column, its change below, the current bar beside a grey previous-period
+ * Sales funnel of the period (Leads to Booked calls to Sales, summed over every
+ * client in scope): the value centered on top of each column, its change below, the current bar beside a grey previous-period
  * bar, and the step conversion under each column. Each column is a button
  * that shows an Apple Health style tooltip on hover, focus or tap (Escape
  * closes it).
@@ -73,16 +63,14 @@ export function FunnelChart({
   currentLabel,
   previousLabel,
 }: {
-  current: PerformanceMetrics;
+  current: FunnelValues;
   /** null = no comparison period. */
-  previous: PerformanceMetrics | null;
+  previous: FunnelValues | null;
   currentLabel: string;
   previousLabel: string | null;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const baseId = useId();
-  const steps = funnelSteps(current);
-  const previousSteps = previous ? funnelSteps(previous) : null;
   const max = Math.max(
     0,
     ...COLUMNS.flatMap((column) => [current[column.key] ?? 0, previous?.[column.key] ?? 0]),
@@ -91,9 +79,10 @@ export function FunnelChart({
   return (
     <div
       role="group"
-      aria-label={`Funnel, ${currentLabel}${previousLabel ? ` compared with ${previousLabel}` : ""}`}
+      className="mx-auto max-w-[640px]"
+      aria-label={`Sales funnel, ${currentLabel}${previousLabel ? ` compared with ${previousLabel}` : ""}`}
     >
-      <div className="grid grid-cols-5 items-end gap-2 sm:gap-[18px]">
+      <div className="grid grid-cols-3 items-end gap-3 sm:gap-6">
         {COLUMNS.map((column, index) => {
           const value = current[column.key];
           const before = previous ? previous[column.key] : null;
@@ -186,7 +175,7 @@ export function FunnelChart({
           );
         })}
       </div>
-      <div className="mt-2.5 grid grid-cols-5 gap-2 text-center sm:gap-[18px]">
+      <div className="mt-2.5 grid grid-cols-3 gap-3 text-center sm:gap-6">
         {COLUMNS.map((column) => (
           <div key={column.key} className="min-w-0">
             <p className="truncate text-xs font-semibold">{column.label}</p>
@@ -194,11 +183,9 @@ export function FunnelChart({
               {column.step ? (
                 <>
                   <span className="hidden sm:inline">{column.step.label} </span>
-                  {stepText(steps[column.step.key])}
+                  {stepText(current[column.step.key])}
                   <span className="sr-only">
-                    {previousSteps
-                      ? ` (${previousLabel}: ${stepText(previousSteps[column.step.key])})`
-                      : ""}
+                    {previous ? ` (${previousLabel}: ${stepText(previous[column.step.key])})` : ""}
                   </span>
                 </>
               ) : (
@@ -227,13 +214,12 @@ function FunnelTooltip({
   id: string;
   column: FunnelColumn;
   index: number;
-  current: PerformanceMetrics;
-  previous: PerformanceMetrics | null;
+  current: FunnelValues;
+  previous: FunnelValues | null;
   currentLabel: string;
   previousLabel: string | null;
 }) {
   const info = metricInfo(column.key);
-  const related = metricInfo(column.related);
   const value = current[column.key];
   const before = previous ? previous[column.key] : null;
   const change = describeChange({
@@ -284,17 +270,19 @@ function FunnelTooltip({
           </span>
         </>
       )}
-      <span
-        className={cn(
-          "mt-0.5 flex justify-between gap-2",
-          !previous && "mt-1.5 border-t border-separator pt-1.5",
-        )}
-      >
-        <span className="truncate text-muted-foreground">{related.label}</span>
-        <span className="tabular-nums">
-          {formatMetricValue(current[column.related], related.format)}
+      {column.related && (
+        <span
+          className={cn(
+            "mt-0.5 flex justify-between gap-2",
+            !previous && "mt-1.5 border-t border-separator pt-1.5",
+          )}
+        >
+          <span className="truncate text-muted-foreground">{metricInfo(column.related).label}</span>
+          <span className="tabular-nums">
+            {formatMetricValue(current[column.related], metricInfo(column.related).format)}
+          </span>
         </span>
-      </span>
+      )}
     </span>
   );
 }

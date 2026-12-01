@@ -13,10 +13,10 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       {
         name: "description",
         content:
-          "Every ads client's progress: clients per delivery stage, VSLs recorded and ads live.",
+          "Management dashboard: active and new clients, ad spend, revenue, ROAS, sales and the sales funnel for any period, plus clients per delivery stage.",
       },
       { property: "og:title", content: "Overview | Media Buying Hub" },
-      { property: "og:description", content: "Every ads client's progress at a glance." },
+      { property: "og:description", content: "Clients, results and the sales funnel at a glance." },
     ],
   }),
   validateSearch: (search: Record<string, unknown>): PeriodSearch => parsePeriodSearch(search),

@@ -9,6 +9,7 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | Data                                         | Single home                                                       | Notes                                                                                                        |
 | -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`. Moves on its own when the current stage's requirements are all Approved (section 13) |
+| Onboarding start                             | `clients.onboarding_started_at`                                   | Written only by trigger (section 14.1); drives "new clients"                                                  |
 | Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.    |
 | Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
 | Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                               |
@@ -93,12 +94,12 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   to preview an unsaved form (pinned by `test:business-calendar`).
 - **Report period**: a report covers `period`..`period_end` (calendar dates, inclusive).
   **Month to date** = first day of the business month through business today. Each day
-  counts once: on overlapping days the shortest report wins, then the one with fewer days
-  outside the month, then the most recently saved; a report contributes the share of its
-  totals for the days it owns. **Previous window** = the same number of days at the start
-  of the previous month. Since `0008` this rule lives in one function,
-  `private.report_day_owners(from, to, client_ids)`, used by the month-to-date views and
-  every period RPC.
+  counts once and the most specific report wins; since `0015` the rule is applied field by
+  field and a report puts its remainder (not its average) on the days it owns. The precise
+  rule is in section 14.2. **Previous window** = the same number of days at the start
+  of the previous month. Ownership lives in `private.report_day_owners(from, to, client_ids)`
+  and the value of each day in `private.report_day_values(from, to, client_ids)` (`0015`),
+  used by the month-to-date views and every period RPC.
 - **Timestamps** are `timestamptz` in the database and shown in the viewer's local time
   (`formatDateTime`). Date-only values (`period`, ad-test dates) are calendar dates and are
   shown without timezone shifts (`formatDate`).
@@ -169,6 +170,11 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   row creation for new requirements and new clients, archived rows out of the counts,
   auto-advance (and when it must not happen), history, snapshots and the `client_assets` mirror,
   and always rolls back.
+- Management dashboard and overlapping reports: `supabase/tests/management_dashboard.sql`
+  (section 14) checks the `onboarding_started_at` trigger, the overlap rule (week inside month,
+  three levels, partial overlap, same span rejected, same length shifted, gaps, a week without
+  revenue), the dashboard math, filters, comparison, client counts, AM / viewer scope, and
+  always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -292,9 +298,11 @@ grants, comments and existing columns.
 **How a range is counted** (one rule for every view and RPC, `private.performance_totals`):
 
 1. Each (client, day) in the range is owned by one report (section 3).
-2. A report counts **pro-rata by day**: `(days it owns inside the range) / (its days)` of its
-   totals. A Nov 1–30 report counts 23/30 in Nov 1–23 and 7/30 in Nov 24–30; a report that
-   only partly overlaps the range is never counted whole nor dropped.
+2. A report counts **by day**: each day it owns gets a per-day value. Without overlapping
+   reports that is `total / its days`, so a Nov 1–30 report counts 23/30 in Nov 1–23 and
+   7/30 in Nov 24–30; a report that only partly overlaps the range is never counted whole
+   nor dropped. **Since `0015`** a report with more specific reports inside its span puts
+   only its remainder on its own days, field by field (section 14.2).
 3. Sums are `NULL` when no counted report filled that field (`NULL` = not reported, `0` =
    reported zero). Blended ratios come from the sums, never from averaging ratios.
 4. Connect rate, cost per sale and ROAS only use reports that filled their own field: connect
@@ -310,8 +318,9 @@ grants, comments and existing columns.
    sums. The portfolio view sums rounded per-client values, so its old columns can differ by
    a cent or 0.1 from `performance_summary` over the same clients.
 
-**Daily series** (`performance_series`): a report is spread evenly over its days; each day it
-owns gets `totals / its days` (all values 2 decimals). Summing a series over a range gives
+**Daily series** (`performance_series`): each day gets the value from
+`private.report_day_values` (section 14.2; `totals / its days` when nothing overlaps; all
+values 2 decimals). Summing a series over a range gives
 the range totals.
 
 **RPCs** (`SECURITY INVOKER`: RLS decides the clients and reports; viewers and managers see
@@ -550,3 +559,109 @@ before the new screens keeps working; meanwhile a change to a `client_assets` ro
 the matching requirement (`trg_93_mirror_asset_to_requirement`) without a second event or
 `last_update` touch, and it can auto-advance the client. `client_assets`, the mirror, the
 `client_asset` enum and `stage_requirements.legacy_asset` are dropped in the cleanup sprint (C10).
+
+## 14. Management dashboard and overlapping reports (migration `0015`)
+
+Decided 2026-12-01 (backlog C11, C15). The Overview becomes a management dashboard that shows
+the same headline block as the top of Reports. Every indicator is defined once, in
+`public.management_dashboard`; both screens render it.
+
+### 14.1 `clients.onboarding_started_at`
+
+`timestamptz`, nullable: when the client first entered the `Onboarding` stage. Written only by
+`trg_02_onboarding_started_at` (`private.set_onboarding_started_at()`):
+
+- insert with `phase = 'Onboarding'` → `now()`; insert in any other stage → `NULL`;
+- update that moves `phase` to `Onboarding` while the column is `NULL` → `now()`;
+- the first entry is kept: leaving and re-entering Onboarding does not overwrite it ("new"
+  means new to the agency, not a restart of the process);
+- API users (`authenticated`) cannot write it (their value is ignored); privileged roles
+  (migrations, service role, SQL editor) can set or correct it.
+
+It is a bookkeeping field (`private.client_bookkeeping_fields()`): it never moves
+`last_update` or writes a history event on its own. `client_overview` appends it.
+
+Backfill (in `0015`): the first logged move to Onboarding (`client.created` with phase
+Onboarding, `client.updated` with `changes.phase.to = 'Onboarding'`); otherwise `created_at`
+when the client started in Onboarding (its first daily snapshot, or its current phase when it
+has none). Clients imported in a later stage stay `NULL` and never count as new. Result on
+2026-12-01: 1 of the 9 clients (Nicole Zwally, `2026-11-21 00:44 UTC` = business day
+2026-11-20); the other 8 were imported in Build or Paused on 2026-11-20 with no history, so
+they are `NULL`. A correct date can be set by hand with a privileged SQL update.
+
+### 14.2 Overlapping reports: the exact rule
+
+Applied separately to each field (spend, impressions, clicks, page views, leads, bookings,
+sales, revenue). A report takes part in a field only if it filled that field.
+
+1. **Each (client, day, field) counts once.** It belongs to the most specific report that
+   filled the field and covers the day: the shortest period; on a tie, the one with fewer days
+   outside that day's calendar month; then the most recently saved (`updated_at`, `created_at`,
+   `id`). Two reports with the same span cannot exist (unique `client_id, period, period_end`).
+2. **A report puts its remainder on the days it owns.** Reports are valued from the shortest
+   period up. For a report R and a field: `remainder = R.total − (sum of the values that
+   strictly shorter reports hold on the other days of R's span)`, never below 0, spread evenly
+   over the days of R's span that no strictly shorter report holds. Same-length reports never
+   reduce each other; they split the shared days by the tie-breaks.
+
+Consequences:
+
+| Case | Reports | Result |
+| --- | --- | --- |
+| Week inside month | Mar 1–31 $3,100; Mar 8–14 $1,400 | March $3,100; the week $1,400; Mar 1–7 $495.83 (1,700 / 24 × 7) |
+| Three levels | + Mar 10 $500 | March $3,100; the week $1,400; Mar 10 $500; Mar 11–14 $600 |
+| Partial overlap | Mar 1–15 $1,500; Mar 10–20 $2,200 | Mar 1–20 $2,500; Mar 1–15 $1,500 |
+| Same length, shifted | Feb 26–Mar 4 $700; Mar 1–7 $1,400 | Feb $300; March $1,400 |
+| Gaps | Mar 1–5 $500; Mar 11–15 $1,000 | Mar 1–15 $1,500 over 10 covered days; Mar 6–10 no data |
+| Week without revenue | Month revenue $31,000; week revenue empty | March revenue $31,000; ROAS uses the spend of the days that have revenue |
+| No overlap | any | `total / its days` per day, as before `0015` |
+
+A report fully covered by shorter ones adds nothing for that field. If shorter reports add up
+to more than the longer one, the longer one adds 0 (the data is inconsistent; the totals are
+then above the longer report).
+
+What was broken before `0015` (C15): a report always spread its whole total over its days, so
+a month with a week inside counted the week twice (the example above summed to $3,800 instead
+of $3,100; the partial overlap to $3,100 instead of $2,500), and ownership was per day for all
+fields at once, so a weekly report without sales or revenue erased the month's sales and
+revenue on its days.
+
+`report_count`, `covered_days`, `covered_client_days` and `clients_with_data` still use the
+whole-day owner (`private.report_day_owners`, any field). `private.report_day_values` feeds
+`private.performance_totals` (month-to-date views, `performance_summary`,
+`performance_by_client`, `management_dashboard`) and `performance_series`; their signatures
+and columns did not change. The client report form preview (`reportCoverage` in
+`report-form.ts`) still mirrors ownership only.
+
+### 14.3 `public.management_dashboard`
+
+`management_dashboard(p_from date, p_to date, p_compare_from date DEFAULT NULL,
+p_compare_to date DEFAULT NULL, p_client_ids uuid[] DEFAULT NULL, p_client_partner_ids
+uuid[] DEFAULT NULL, p_niche_ids uuid[] DEFAULT NULL, p_active_only boolean DEFAULT false)`,
+`SECURITY INVOKER`, same arguments, scope and errors as `performance_summary` (section 10):
+filters match the client's current CP and niche, NULL or empty = no filter; ranges need both
+ends, `to >= from`, at most 731 days (`22023`). Returns one row:
+
+| Column | Definition |
+| --- | --- |
+| `period_from`, `period_to`, `period_days` | The period |
+| `as_of` | `least(p_to, business today)`: the day the client counts refer to |
+| `compare_from`, `compare_to`, `compare_days`, `compare_as_of` | Same for the comparison (`NULL` without one) |
+| `clients_in_scope` | Clients matching the filters (RLS applies) |
+| `active_clients` | In scope and not paused or churned (`client_overview.is_inactive`) on `as_of` |
+| `new_clients_30d` | Active and `onboarding_started_at` (business date) in `as_of − 29 .. as_of` |
+| `new_clients_120d` | Active and `onboarding_started_at` in `as_of − 119 .. as_of` |
+| `report_count`, `clients_with_data`, `covered_days`, `covered_client_days` | Data coverage, as in `performance_summary` |
+| `spend`, `revenue`, `sales`, `leads`, `booked_calls` | Totals (section 14.2); `NULL` = not reported |
+| `roas` | revenue / spend of the days with revenue |
+| `cost_per_sale` | spend of the days with sales / sales (CAC) |
+| `close_rate` | sales × 100 / bookings of the days with sales |
+| `booking_rate` | bookings × 100 / leads |
+| `compare_*` | The same indicators for the comparison period (`NULL` without one) |
+
+Client counts for `as_of` on or after business today come from `client_overview`; for an
+earlier day, from `client_daily_snapshots` (latest row on or before the day; deleted, paused
+and churned clients are not active). Before the first snapshot (2026-11-20) they are `NULL`.
+Results come from `private.performance_totals`, so they always equal `performance_summary`
+for the same arguments. The sales funnel is `leads → booked_calls → sales` summed over every
+client in scope.

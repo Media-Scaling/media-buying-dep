@@ -1,18 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { BarChart3, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Legend } from "@/components/app/empty-state";
-import { FunnelChart } from "@/components/app/funnel-chart";
-import { MetricRow } from "@/components/app/metric-delta";
+import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader, SectionTitle } from "@/components/app/page-band";
 import { PeriodControls } from "@/components/app/period-controls";
 import { usePeriodState, type PeriodState } from "@/components/app/use-period-state";
-import { CoverageNote } from "@/components/app/coverage-note";
-import { QueryFeedback } from "@/components/app/query-feedback";
 import { Sparkline } from "@/components/app/sparkline";
 import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
-import { usePerformanceSummary } from "@/features/media-buying/queries";
+import {
+  ManagementDashboard,
+  ManagementDashboardSkeleton,
+} from "@/features/media-buying/components/management-dashboard";
 import { formatDayLabel, formatRangeLabel } from "@/features/media-buying/period-display";
 import type { PipelineSeriesPoint } from "@/features/media-buying/performance-model";
 import { businessDate } from "@/lib/business-calendar";
@@ -33,7 +32,11 @@ export type OverviewScreenProps = {
   canWrite: boolean;
 };
 
-/** The dashboard Logan asked for: every ads client's progress at a glance. */
+/**
+ * The management dashboard: the same block as the top of Reports (clients,
+ * results, sales funnel from management_dashboard), then the pipeline stage
+ * counts with their history.
+ */
 export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenProps) {
   const period = usePeriodState();
   const scoped = useMemo(() => rows.filter(period.matchesClient), [rows, period]);
@@ -69,8 +72,8 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
         </section>
       ) : (
         <>
+          <ManagementDashboard period={period} canWrite={canWrite} />
           <PipelineCards period={period} pipeline={pipeline} />
-          <FunnelSection period={period} canWrite={canWrite} />
         </>
       )}
     </div>
@@ -160,7 +163,10 @@ function PipelineCards({
   const comparePoint = compareSeries.data?.[0] ?? null;
 
   return (
-    <section aria-label="Pipeline">
+    <section aria-labelledby="overview-pipeline" className="space-y-2.5">
+      <div id="overview-pipeline">
+        <SectionTitle title="Pipeline" />
+      </div>
       <StatGrid count={PIPELINE_CARDS.length}>
         {PIPELINE_CARDS.map((card) => {
           // Today the live view is the source; a past range ends on its last day's snapshot.
@@ -256,121 +262,15 @@ function PipelineDelta({
   );
 }
 
-// --- Funnel and costs ---
-
-const COST_METRICS = ["spend", "cpl", "cost_per_booking", "revenue", "roas"] as const;
-
-function FunnelSection({ period, canWrite }: { period: PeriodState; canWrite: boolean }) {
-  const summary = usePerformanceSummary({
-    range: period.range,
-    compare: period.compare,
-    ...period.filters,
-    activeOnly: false,
-  });
-  const currentLabel = formatRangeLabel(period.range, period.currentYear);
-  const previousLabel = period.compare
-    ? formatRangeLabel(period.compare, period.currentYear)
-    : null;
-  const data = summary.data;
-  const current = data?.current ?? null;
-  const previous = data?.previous ?? null;
-
-  return (
-    <section aria-labelledby="overview-funnel" className="space-y-2.5">
-      <div id="overview-funnel">
-        <SectionTitle
-          title="Funnel"
-          aside={
-            <Legend
-              items={[
-                { label: currentLabel, fill: "bg-primary" },
-                ...(previousLabel ? [{ label: previousLabel, fill: "bg-fill-strong" }] : []),
-              ]}
-            />
-          }
-        />
-      </div>
-
-      {summary.isPending ? (
-        <div className="flex flex-wrap gap-3.5" aria-busy="true" aria-label="Loading funnel">
-          <div className="h-[300px] min-w-0 flex-[1_1_520px] animate-pulse rounded-xl bg-card shadow-card" />
-          <div className="h-[240px] min-w-0 flex-[1_1_300px] animate-pulse rounded-xl bg-card shadow-card" />
-        </div>
-      ) : summary.isError || !current ? (
-        <QueryFeedback
-          error
-          loadingLabel=""
-          errorLabel="Couldn't load the period totals."
-          onRetry={() => void summary.refetch()}
-          retrying={summary.isFetching}
-        />
-      ) : current.coverage.isEmpty ? (
-        <div className="rounded-xl bg-card shadow-card">
-          <EmptyState
-            compact
-            icon={BarChart3}
-            title="No reports in this period yet"
-            description={
-              canWrite
-                ? `Nothing was reported for ${currentLabel}. Reports are logged per client: open a client and add a report.`
-                : `Nothing was reported for ${currentLabel}.`
-            }
-            action={
-              canWrite && (
-                <Button asChild>
-                  <Link to="/clients">Add report</Link>
-                </Button>
-              )
-            }
-          />
-        </div>
-      ) : (
-        <div className={cn("flex flex-wrap gap-3.5", summary.isFetching && "opacity-70")}>
-          <div className="min-w-0 flex-[1_1_520px] rounded-xl bg-card p-4 shadow-card sm:p-5">
-            <FunnelChart
-              current={current}
-              previous={previous}
-              currentLabel={currentLabel}
-              previousLabel={previousLabel}
-            />
-            <CoverageNote totals={current} />
-          </div>
-          <ul
-            aria-label="Costs and return"
-            className="min-w-0 flex-[1_1_300px] self-start overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator"
-          >
-            {COST_METRICS.map((metric) => (
-              <MetricRow
-                key={metric}
-                metric={metric}
-                current={current[metric]}
-                previous={previous ? previous[metric] : undefined}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
-
 /** Loading placeholder with the same silhouette as the Overview. */
 export function OverviewSkeleton() {
   return (
-    <div className="space-y-8" aria-busy="true" aria-label="Loading overview">
+    <div className="space-y-7" aria-busy="true" aria-label="Loading overview">
       <div className="space-y-2">
         <div className="h-4 w-40 animate-pulse rounded-md bg-fill" />
         <div className="h-9 w-56 animate-pulse rounded-lg bg-fill" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className="h-[150px] animate-pulse rounded-xl bg-card shadow-card" />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-3.5">
-        <div className="h-72 min-w-0 flex-[1_1_520px] animate-pulse rounded-xl bg-card shadow-card" />
-        <div className="h-60 min-w-0 flex-[1_1_300px] animate-pulse rounded-xl bg-card shadow-card" />
-      </div>
+      <ManagementDashboardSkeleton />
     </div>
   );
 }

@@ -51,7 +51,10 @@ const screens = {
   closeModelList: closeModelKeys.all,
   crmList: crmKeys.all,
   team: managementKeys.team(),
-  periodSummary: mediaBuyingKeys.performanceSummary({ p_from: "2026-11-01", p_to: "2026-11-23" }),
+  managementDashboard: mediaBuyingKeys.managementDashboard({
+    p_from: "2026-11-01",
+    p_to: "2026-11-23",
+  }),
   periodByClient: mediaBuyingKeys.performanceByClient({ p_from: "2026-11-01", p_to: "2026-11-23" }),
   metricSeries: mediaBuyingKeys.performanceSeries({ p_from: "2026-11-01", p_to: "2026-11-23" }),
   pipelineSeries: portfolioKeys.pipelineSeries({ p_from: "2026-11-01", p_to: "2026-11-23" }),
@@ -141,10 +144,11 @@ assert.ok(!covered("clients", screens.crmList), "client edits do not refetch lis
 assert.ok(covered("team", screens.team));
 assert.ok(!covered("team", screens.clientMonthToDate), "team changes do not refetch reports");
 
-// Period comparison and sparklines (0008): saving a report refreshes them; a
-// client change (CP, niche, pause) changes the scope; pipeline history follows
+// Period comparison, sparklines (0008) and the management dashboard (0015):
+// saving a report refreshes them; a client change (CP, niche, pause, entering
+// Onboarding) changes the scope and client counts; pipeline history follows
 // client, requirement (VSL) and status changes.
-for (const key of [screens.periodSummary, screens.periodByClient, screens.metricSeries]) {
+for (const key of [screens.managementDashboard, screens.periodByClient, screens.metricSeries]) {
   for (const source of [
     "performance_reports",
     "clients",

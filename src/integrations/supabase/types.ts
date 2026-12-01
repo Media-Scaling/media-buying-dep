@@ -454,6 +454,7 @@ export type Database = {
           onboarding_form:
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
+          onboarding_started_at: string | null
           phase: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket: number | null
@@ -483,6 +484,7 @@ export type Database = {
           onboarding_form?:
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
+          onboarding_started_at?: string | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id: string
           ticket?: number | null
@@ -512,6 +514,7 @@ export type Database = {
           onboarding_form?:
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
+          onboarding_started_at?: string | null
           phase?: Database["public"]["Enums"]["client_phase"]
           status_id?: string
           ticket?: number | null
@@ -1173,6 +1176,7 @@ export type Database = {
           onboarding_form:
             | Database["public"]["Enums"]["onboarding_form_status"]
             | null
+          onboarding_started_at: string | null
           phase: Database["public"]["Enums"]["client_phase"] | null
           pipeline_column: Database["public"]["Enums"]["client_phase"] | null
           risk_score: number | null
@@ -1415,6 +1419,61 @@ export type Database = {
           id: string
           name: string
           outcome: string
+        }[]
+      }
+      management_dashboard: {
+        Args: {
+          p_active_only?: boolean
+          p_client_ids?: string[]
+          p_client_partner_ids?: string[]
+          p_compare_from?: string
+          p_compare_to?: string
+          p_from: string
+          p_niche_ids?: string[]
+          p_to: string
+        }
+        Returns: {
+          active_clients: number
+          as_of: string
+          booked_calls: number
+          booking_rate: number
+          clients_in_scope: number
+          clients_with_data: number
+          close_rate: number
+          compare_active_clients: number
+          compare_as_of: string
+          compare_booked_calls: number
+          compare_booking_rate: number
+          compare_clients_with_data: number
+          compare_close_rate: number
+          compare_cost_per_sale: number
+          compare_covered_client_days: number
+          compare_covered_days: number
+          compare_days: number
+          compare_from: string
+          compare_leads: number
+          compare_new_clients_120d: number
+          compare_new_clients_30d: number
+          compare_report_count: number
+          compare_revenue: number
+          compare_roas: number
+          compare_sales: number
+          compare_spend: number
+          compare_to: string
+          cost_per_sale: number
+          covered_client_days: number
+          covered_days: number
+          leads: number
+          new_clients_120d: number
+          new_clients_30d: number
+          period_days: number
+          period_from: string
+          period_to: string
+          report_count: number
+          revenue: number
+          roas: number
+          sales: number
+          spend: number
         }[]
       }
       offboard_team_member: {

@@ -1,17 +1,12 @@
 import type { DateRange } from "../../lib/compare-periods.ts";
 import { metricChange } from "../../lib/compare-periods.ts";
 import { formatCurrency, formatDecimal } from "../../lib/format.ts";
-import {
-  PERFORMANCE_METRICS,
-  type MetricKey,
-  type PerformanceMetrics,
-} from "./performance-model.ts";
+import { PERFORMANCE_METRICS, type MetricKey, type PeriodCoverage } from "./performance-model.ts";
 
 /**
  * Presentation helpers for the period screens (Overview, Clients inspector,
- * Reports). They only format values the database already computed; the one
- * derived number here is the funnel step ratio (a division of two DB totals),
- * documented on `funnelSteps`.
+ * Reports). They only format values the database already computed, including
+ * the funnel step rates (booking_rate, close_rate).
  */
 
 const MONTHS_SHORT = [
@@ -151,6 +146,51 @@ export function describeChange({
   return { text: `${arrow} ${amount}`, tone, spoken: `${word} ${amount}` };
 }
 
+/**
+ * Change of a client count ("+2", "−1", "No change"): absolute, because a
+ * percent of a handful of clients reads badly. An increase is positive.
+ */
+export function describeCountChange(
+  current: number | null | undefined,
+  previous: number | null | undefined,
+): ChangeDisplay {
+  const change = metricChange(current, previous);
+  if (change.delta === null) return { text: "—", tone: "none", spoken: "no comparison" };
+  if (change.delta === 0) return { text: "No change", tone: "neutral", spoken: "no change" };
+  const amount = formatDecimal(Math.abs(change.delta), { maximumFractionDigits: 0 });
+  return change.delta > 0
+    ? { text: `+${amount}`, tone: "positive", spoken: `up ${amount}` }
+    : { text: `−${amount}`, tone: "negative", spoken: `down ${amount}` };
+}
+
+function plural(count: number, word: string) {
+  return `${formatDecimal(count, { maximumFractionDigits: 0 })} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * Coverage line of the management dashboard: what the totals are based on and,
+ * when some reported client has days without data, how much is missing.
+ */
+export function dashboardCoverageText(input: { reportCount: number; coverage: PeriodCoverage }) {
+  const { reportCount, coverage } = input;
+  if (reportCount === 0 || coverage.isEmpty) {
+    return { summary: "No reports in this period yet.", partial: null };
+  }
+  const summary = `Based on ${plural(reportCount, "report")} from ${coverage.clientsWithData} of ${plural(
+    coverage.clientsInScope,
+    "client",
+  )}.`;
+  if (!coverage.isPartial) return { summary, partial: null };
+  const partial =
+    coverage.coveredDays < coverage.days
+      ? `${coverage.coveredDays} of ${plural(coverage.days, "day")} reported. Totals may be understated.`
+      : `${coverage.coveredClientDays} of ${plural(
+          coverage.clientsWithData * coverage.days,
+          "client day",
+        )} reported. Totals may be understated.`;
+  return { summary, partial };
+}
+
 /** Tailwind text color of a change tone. */
 export const CHANGE_TONE_CLASS: Record<ChangeTone, string> = {
   positive: "text-success",
@@ -174,28 +214,6 @@ export function formatMetricValue(value: number | null | undefined, format: Metr
     default:
       return formatDecimal(value, { maximumFractionDigits: 1 });
   }
-}
-
-export type FunnelStepKey = "connect" | "optIn" | "booked" | "close";
-
-export type FunnelSteps = Record<FunnelStepKey, number | null>;
-
-/**
- * Conversion between consecutive funnel columns, as percentages, straight from
- * the database (0009): connect_rate (page views / clicks), opt_in_rate (leads /
- * page views), booking_rate (bookings / leads) and close_rate (sales /
- * bookings). Connect, opt-in and close only count reports that filled their
- * denominator field, so partial reporting does not inflate them.
- */
-export function funnelSteps(
-  metrics: Pick<PerformanceMetrics, "connect_rate" | "opt_in_rate" | "booking_rate" | "close_rate">,
-): FunnelSteps {
-  return {
-    connect: metrics.connect_rate,
-    optIn: metrics.opt_in_rate,
-    booked: metrics.booking_rate,
-    close: metrics.close_rate,
-  };
 }
 
 /**

@@ -1,9 +1,9 @@
 import { isValidRange, type DateRange } from "../../lib/compare-periods.ts";
 
 /**
- * Typed shapes and argument builders for the period RPCs of migrations 0008 and
- * 0009 (performance_summary, performance_by_client, performance_series,
- * pipeline_series). Every metric and ratio is computed by the database; this
+ * Typed shapes and argument builders for the period RPCs of migrations 0008,
+ * 0009 and 0015 (management_dashboard, performance_by_client,
+ * performance_series, pipeline_series). Every metric and ratio is computed by the database; this
  * file only normalizes numbers and builds stable cache keys.
  */
 
@@ -81,18 +81,55 @@ export type PeriodCoverage = {
   isPartial: boolean;
 };
 
-export type PeriodTotals = PerformanceTotals & {
-  range: DateRange;
-  clients_with_data: number;
-  covered_client_days: number;
-  coverage: PeriodCoverage;
-};
+/** Results of the management dashboard (0015); every value comes from the database. */
+export type DashboardResultKey = Extract<
+  MetricKey,
+  | "spend"
+  | "revenue"
+  | "roas"
+  | "sales"
+  | "close_rate"
+  | "cost_per_sale"
+  | "leads"
+  | "booked_calls"
+  | "booking_rate"
+>;
 
-export type PerformanceSummary = {
+export const DASHBOARD_RESULT_KEYS: readonly DashboardResultKey[] = [
+  "spend",
+  "revenue",
+  "roas",
+  "sales",
+  "close_rate",
+  "cost_per_sale",
+  "leads",
+  "booked_calls",
+  "booking_rate",
+];
+
+export type DashboardClientKey = "active_clients" | "new_clients_30d" | "new_clients_120d";
+
+export const DASHBOARD_CLIENT_KEYS: readonly DashboardClientKey[] = [
+  "active_clients",
+  "new_clients_30d",
+  "new_clients_120d",
+];
+
+/** One period of management_dashboard. NULL = not reported (or no client history yet). */
+export type DashboardPeriod = Record<DashboardResultKey, number | null> &
+  Record<DashboardClientKey, number | null> & {
+    range: DateRange;
+    /** The day the client counts refer to: the period end, or today if earlier. */
+    asOf: string | null;
+    reportCount: number;
+    coverage: PeriodCoverage;
+  };
+
+export type ManagementDashboard = {
   clientsInScope: number;
-  current: PeriodTotals;
+  current: DashboardPeriod;
   /** null when no comparison period was requested. */
-  previous: PeriodTotals | null;
+  previous: DashboardPeriod | null;
 };
 
 export type ClientPerformance = {
@@ -282,35 +319,33 @@ export function periodCoverage(input: {
   };
 }
 
-function periodTotals(row: Raw, prefix: "" | "compare_", clientsInScope: number): PeriodTotals {
-  const base = totals(row, prefix);
+function dashboardPeriod(row: Raw, prefix: "" | "compare_", clientsInScope: number) {
+  const value = (key: string) => toNumber(row[`${prefix}${key}`]);
+  const period = {} as DashboardPeriod;
+  for (const key of DASHBOARD_RESULT_KEYS) period[key] = value(key);
+  for (const key of DASHBOARD_CLIENT_KEYS) period[key] = value(key);
   const rangeFrom = prefix ? row["compare_from"] : row["period_from"];
   const rangeTo = prefix ? row["compare_to"] : row["period_to"];
-  const days = toInt(prefix ? row["compare_days"] : row["period_days"]);
-  const clientsWithData = toInt(row[`${prefix}clients_with_data`]);
-  const coveredClientDays = toInt(row[`${prefix}covered_client_days`]);
-  return {
-    ...base,
-    range: { from: String(rangeFrom ?? ""), to: String(rangeTo ?? "") },
-    clients_with_data: clientsWithData,
-    covered_client_days: coveredClientDays,
-    coverage: periodCoverage({
-      days,
-      coveredDays: base.covered_days,
-      clientsInScope,
-      clientsWithData,
-      coveredClientDays,
-    }),
-  };
+  period.range = { from: String(rangeFrom ?? ""), to: String(rangeTo ?? "") };
+  period.asOf = (row[`${prefix}as_of`] as string | null | undefined) ?? null;
+  period.reportCount = toInt(row[`${prefix}report_count`]);
+  period.coverage = periodCoverage({
+    days: toInt(prefix ? row["compare_days"] : row["period_days"]),
+    coveredDays: toInt(row[`${prefix}covered_days`]),
+    clientsInScope,
+    clientsWithData: toInt(row[`${prefix}clients_with_data`]),
+    coveredClientDays: toInt(row[`${prefix}covered_client_days`]),
+  });
+  return period;
 }
 
-/** One row of performance_summary -> { current, previous }. */
-export function toPerformanceSummary(row: Raw): PerformanceSummary {
+/** The one row of management_dashboard -> { current, previous }. */
+export function toManagementDashboard(row: Raw): ManagementDashboard {
   const clientsInScope = toInt(row["clients_in_scope"]);
   return {
     clientsInScope,
-    current: periodTotals(row, "", clientsInScope),
-    previous: row["compare_from"] ? periodTotals(row, "compare_", clientsInScope) : null,
+    current: dashboardPeriod(row, "", clientsInScope),
+    previous: row["compare_from"] ? dashboardPeriod(row, "compare_", clientsInScope) : null,
   };
 }
 

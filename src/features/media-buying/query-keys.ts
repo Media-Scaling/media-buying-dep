@@ -11,9 +11,9 @@ export const mediaBuyingKeys = {
   monthToDate: (clientId: string) => [...mediaBuyingKeys.all, "month-to-date", clientId] as const,
   reportCampaigns: (reportId: string | null) =>
     [...mediaBuyingKeys.all, "report-campaigns", reportId] as const,
-  /** performance_summary: one period (+ comparison) for the Overview / Reports cards. */
-  performanceSummary: (params: RpcKeyParams) =>
-    [...mediaBuyingKeys.all, "performance-summary", params] as const,
+  /** management_dashboard: the shared block of the Overview and Reports (0015). */
+  managementDashboard: (params: RpcKeyParams) =>
+    [...mediaBuyingKeys.all, "management-dashboard", params] as const,
   /** performance_by_client: the clients list / inspector rows. */
   performanceByClient: (params: RpcKeyParams) =>
     [...mediaBuyingKeys.all, "performance-by-client", params] as const,
