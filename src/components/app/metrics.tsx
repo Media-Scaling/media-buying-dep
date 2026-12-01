@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type FocusEvent, type KeyboardEvent, type Ref } from "react";
 import { Label } from "@/components/ui/label";
 import { MaskedInput } from "@/components/app/masked-input";
 import {
@@ -33,7 +33,14 @@ export function NumberMaskInput({
   placeholder?: string | undefined;
   "aria-label"?: string | undefined;
   "aria-describedby"?: string | undefined;
+  "aria-invalid"?: boolean | undefined;
+  "aria-required"?: boolean | undefined;
   className?: string | undefined;
+  disabled?: boolean | undefined;
+  autoFocus?: boolean | undefined;
+  onKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
+  onBlur?: ((event: FocusEvent<HTMLInputElement>) => void) | undefined;
+  ref?: Ref<HTMLInputElement>;
 }) {
   return (
     <MaskedInput

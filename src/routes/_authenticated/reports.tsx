@@ -289,7 +289,7 @@ function ClientTable({ period }: { period: PeriodState }) {
                     <Link
                       to="/clients/$clientId"
                       params={{ clientId: performance.client_id }}
-                      search={{ section: "performance" }}
+                      search={{ section: "results" }}
                       className="font-semibold hover:underline"
                     >
                       {client.business || client.name}

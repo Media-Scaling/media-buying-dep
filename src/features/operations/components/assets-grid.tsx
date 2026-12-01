@@ -124,7 +124,7 @@ export function AssetsGrid({
                     <Link
                       to="/clients/$clientId"
                       params={{ clientId: client.client_id }}
-                      search={{ section: "assets" }}
+                      search={{ section: "requirements" }}
                       className="block truncate text-[13.5px] font-bold text-foreground hover:underline"
                     >
                       {clientName}

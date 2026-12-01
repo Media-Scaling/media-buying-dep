@@ -56,6 +56,24 @@ export function clientStatusTone(color: string | null | undefined) {
   }
 }
 
+/** Solid dot of a status (client page header and Details row), same hue as the chip. */
+export function clientStatusDot(color: string | null | undefined) {
+  switch (color as ClientStatusColor) {
+    case "blue":
+      return "bg-info";
+    case "amber":
+      return "bg-warning";
+    case "green":
+      return "bg-success";
+    case "red":
+      return "bg-destructive";
+    case "purple":
+      return "bg-violet";
+    default:
+      return "bg-grey";
+  }
+}
+
 export const CLIENT_STATUS_BEHAVIORS: Array<{ value: ClientStatus; label: string }> = [
   { value: "Active", label: "Active — ads work in progress" },
   { value: "Onboarding", label: "Onboarding — being onboarded" },

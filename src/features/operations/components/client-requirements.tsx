@@ -1,6 +1,5 @@
-import { Check, ChevronRight, ExternalLink, ListChecks } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { ChevronRight, ExternalLink, ListChecks } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EmptyState, Legend } from "@/components/app/empty-state";
@@ -17,7 +16,6 @@ import {
 } from "../api/requirement-queries";
 import {
   NO_REQUIREMENTS_TEXT,
-  REQUIREMENT_STAGES,
   approvedCount,
   groupClientRequirements,
   isRequirementStage,
@@ -25,39 +23,15 @@ import {
   stageIndex,
   type ActiveClientRequirement,
   type RequirementStage,
-  type StageGroup,
 } from "../model/requirements";
 import { SETUP_STATUS, setupStatusFill } from "../model/setup";
 import { AssetStatusMenu } from "./asset-status-menu";
+import { useAutoAdvanceNotice } from "./use-auto-advance-notice";
 
 /**
- * Shows a toast when the client's stage changes right after this viewer
- * approved a requirement (the database moved it). Returns a function to call
- * before saving an approval.
- */
-function useAutoAdvanceNotice(phase: string | undefined) {
-  const expecting = useRef<{ phase: string; until: number } | null>(null);
-  useEffect(() => {
-    const pending = expecting.current;
-    if (!pending || !phase || phase === pending.phase) return;
-    expecting.current = null;
-    if (Date.now() <= pending.until) {
-      toast.success(`Stage moved to ${phase}`, {
-        description: "Every requirement of the previous stage is approved.",
-      });
-    }
-  }, [phase]);
-  return (status: string) => {
-    if (status === "Approved" && phase) {
-      expecting.current = { phase, until: Date.now() + 15_000 };
-    }
-  };
-}
-
-/**
- * The client's requirements: a track of the 7 stages, the checklist of the
- * current stage (status, link and note, saved in place) and the other stages
- * in a collapsed section. When the last requirement of the current stage is
+ * The client's requirements: the checklist of the current stage (status, link
+ * and note, saved in place) and the other stages in a collapsed section. The
+ * stage track and the "n of m approved" count are in the client page header. When the last requirement of the current stage is
  * approved, the database moves the client to the next stage and the page
  * refreshes with it.
  */
@@ -75,8 +49,6 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
   const currentGroup = current ? groups.find((group) => group.stage === current) : undefined;
   const otherGroups = groups.filter((group) => group.stage !== current && group.items.length > 0);
   const otherCount = otherGroups.reduce((sum, group) => sum + group.items.length, 0);
-  const done = overview?.stage_requirements_done ?? 0;
-  const total = overview?.stage_requirements_total ?? 0;
 
   async function save(row: ActiveClientRequirement, patch: RequirementPatch) {
     if (patch.status) expectAdvance(patch.status);
@@ -87,22 +59,7 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
     <div className="space-y-4">
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
         <div className="space-y-4 p-[18px] sm:p-5">
-          <SectionTitle
-            title={current ? `${current} requirements` : "Requirements"}
-            aside={
-              current && total > 0 ? (
-                <span
-                  className={cn(
-                    "text-xs tabular-nums",
-                    done >= total ? "font-semibold text-success" : "text-muted-foreground",
-                  )}
-                >
-                  {done} of {total} approved
-                </span>
-              ) : undefined
-            }
-          />
-          <StageTrack groups={groups} current={current} paused={phase === "Paused"} />
+          <SectionTitle title={current ? `${current} requirements` : "Requirements"} />
           <p className="text-xs text-muted-foreground">
             {phase === "Paused"
               ? "Paused clients don't move automatically. Requirements can still be updated."
@@ -186,67 +143,6 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
         </Collapsible>
       )}
     </div>
-  );
-}
-
-/** The 7 stages as steps: past stages checked, the current one highlighted. */
-export function StageTrack({
-  groups,
-  current,
-  paused = false,
-}: {
-  groups: StageGroup<ActiveClientRequirement>[];
-  current: RequirementStage | null;
-  paused?: boolean;
-}) {
-  const currentIndex = current ? stageIndex(current) : -1;
-  return (
-    <ol
-      aria-label={paused ? "Delivery stages (paused)" : "Delivery stages"}
-      className="grid grid-cols-7 gap-1"
-    >
-      {REQUIREMENT_STAGES.map((stage, index) => {
-        const group = groups.find((item) => item.stage === stage);
-        const total = group?.items.length ?? 0;
-        const approved = group ? approvedCount(group.items) : 0;
-        const state = index < currentIndex ? "past" : index === currentIndex ? "current" : "next";
-        return (
-          <li
-            key={stage}
-            aria-current={state === "current" ? "step" : undefined}
-            className="min-w-0"
-            title={`${stage}${total ? `: ${approved} of ${total} approved` : ": no requirements"}`}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "block h-[5px] rounded-[3px]",
-                state === "next" ? "bg-muted" : toneFill[phaseTone[stage]],
-                state === "past" && "opacity-60",
-              )}
-            />
-            <span
-              className={cn(
-                "mt-1.5 items-center gap-0.5 text-[11px] leading-tight",
-                // Phones show only the current stage's name; the bar segments carry the rest.
-                state === "current"
-                  ? "flex font-semibold whitespace-nowrap text-foreground sm:truncate"
-                  : "sr-only text-muted-foreground sm:not-sr-only sm:flex sm:truncate",
-              )}
-            >
-              {state === "past" && <Check className="size-3 shrink-0" aria-hidden="true" />}
-              <span className="sm:truncate">{stage}</span>
-              <span className="sr-only">
-                {state === "past" ? " (done)" : state === "current" ? " (current)" : ""}
-              </span>
-            </span>
-            <span className="hidden text-[11px] text-muted-foreground tabular-nums sm:block">
-              {total ? `${approved}/${total}` : "—"}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

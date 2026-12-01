@@ -1,6 +1,7 @@
 export { SetupPage } from "./pages/setup-page";
 export { TestSlotsPage } from "./pages/test-slots-page";
-export { ClientRequirements, StageTrack } from "./components/client-requirements";
+export { ClientRequirements } from "./components/client-requirements";
+export { useAutoAdvanceNotice } from "./components/use-auto-advance-notice";
 export { ClientTestSlots } from "./components/client-test-slots";
 export {
   useClientRequirements,

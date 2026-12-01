@@ -26,7 +26,7 @@ export const SEARCH_GROUPS: ReadonlyArray<{ key: SearchGroupKey; label: string }
 ];
 
 /** Client page tab each result opens (`?section=` on /clients/$clientId). */
-export type ClientSection = "assets" | "ad-tests" | "performance";
+export type ClientSection = "requirements" | "ad-tests" | "results";
 
 export type SearchResult = {
   /** Unique across groups (used for option ids and React keys). */
@@ -228,7 +228,7 @@ export function searchAssets(
         id: `asset:${row.id}`,
         group: "assets",
         clientId: row.client_id,
-        section: "assets",
+        section: "requirements",
         title: label,
         detail: `${clientName} · ${stage}`,
         badge: row.status,
@@ -356,7 +356,7 @@ export function searchReports(
         id: `report:${report.id}`,
         group: "reports",
         clientId: report.client_id,
-        section: "performance",
+        section: "results",
         title: label,
         detail: clientName,
         avatarName: clientName,

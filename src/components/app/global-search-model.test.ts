@@ -69,7 +69,7 @@ assert.equal(searchClients(clients, "acme")[0]?.badge, "Churn");
 const assets = searchAssets([...allSent("c1"), ...allSent("c2")], byId, "VSL script Extropy");
 assert.deepEqual(
   assets.map((r) => [r.title, r.clientId, r.section]),
-  [["VSL script", "c1", "assets"]],
+  [["VSL script", "c1", "requirements"]],
 );
 assert.equal(searchAssets(allSent("c1"), byId, "extropy").length, 0);
 assert.ok(searchAssets([...allSent("c1"), ...allSent("c2")], byId, "vsl").length <= MAX_PER_GROUP);
@@ -142,7 +142,7 @@ const reports = [
 assert.equal(reportLabel(reports[0]!, 2026), "Nov 1 to 23");
 assert.deepEqual(
   searchReports(reports, byId, "Nov 1 to 23 extropy", 2026).map((r) => [r.id, r.section]),
-  [["report:r1", "performance"]],
+  [["report:r1", "results"]],
 );
 assert.deepEqual(
   searchReports(reports, byId, "extropy report", 2026).map((r) => r.id),

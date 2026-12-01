@@ -106,7 +106,7 @@ export function ClientInspector({
             <Link
               to="/clients/$clientId"
               params={{ clientId: row.client_id }}
-              search={{ section: "performance", addReport: 1 }}
+              search={{ section: "results", addReport: 1 }}
             >
               Add report
             </Link>

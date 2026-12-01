@@ -1,36 +1,39 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
+import { useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { canAccess, canWrite } from "@/features/management/access-control";
-import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
 import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
-import { operationsKeys } from "@/features/operations";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/app/page-band";
-import { ClientFieldsSections } from "@/components/client/client-fields-sections";
-import { useClientLookupOptions } from "@/components/client/use-client-lookup-options";
-import { amDisplayName } from "@/lib/am";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { NumberMaskInput } from "@/components/app/metrics";
+import {
+  useClientLookupOptions,
+  type LookupFieldState,
+} from "@/components/client/use-client-lookup-options";
+import { CLIENT_OFFERS } from "@/lib/am";
+import { parseUsNumber } from "@/lib/us-format";
 import {
   DUPLICATE_CLIENT_MESSAGE,
   clientIdentityError,
   findClientByIdentity,
 } from "@/lib/client-identity";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/clients/new")({
   head: () => ({
     meta: [
-      { title: "Add client | Media Buying Hub" },
+      { title: "New client | Media Buying Hub" },
       {
         name: "description",
-        content: "Register a new client. The 9-asset checklist is created automatically.",
+        content: "Register a new client. Its stage requirements are created automatically.",
       },
-      { property: "og:title", content: "Add client | Media Buying Hub" },
+      { property: "og:title", content: "New client | Media Buying Hub" },
       { property: "og:description", content: "Client registration." },
     ],
   }),
@@ -38,27 +41,69 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
   component: NewClientPage,
 });
 
+/** The four fields a new client needs; everything else can wait for the client page. */
+const REQUIRED_FIELDS = [
+  ["name", "Name"],
+  ["business", "Company"],
+  ["client_partner_id", "Client Partner"],
+  ["offer", "Offer"],
+] as const;
+
+type RequiredKey = (typeof REQUIRED_FIELDS)[number][0];
+
+const groupClass =
+  "overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator";
+const controlClass =
+  "h-9 w-[60%] min-w-0 border-0 bg-transparent px-0 text-right text-[15px] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:outline-none disabled:opacity-60";
+
+/** One row of a grouped form: label left, borderless control right (iOS settings style). */
+function FieldRow({
+  id,
+  label,
+  invalid = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  invalid?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        "flex min-h-[48px] items-center justify-between gap-3 px-4 py-1 transition-colors focus-within:bg-primary-soft/60",
+        invalid && "bg-destructive-soft/60",
+      )}
+    >
+      <label
+        htmlFor={id}
+        className={cn(
+          "shrink-0 text-[15px]",
+          invalid ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </label>
+      {children}
+    </li>
+  );
+}
+
 function NewClientPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: accountManagers } = useAccountManagers();
+  const formId = useId();
   const { data: profile } = useCurrentProfile();
   const { data: clientStatuses } = useClientStatuses();
-  const lookupFields = useClientLookupOptions();
+  const lookups = useClientLookupOptions();
   // Same rule as the Clients list: writers with import access get the CSV import.
   const canImport = canWrite(profile?.role) && canAccess(profile?.role, "portfolio.import");
   const [values, setValues] = useState<Record<string, string>>({ phase: "Onboarding" });
-  const [defaultedCp, setDefaultedCp] = useState(false);
+  const [missing, setMissing] = useState<RequiredKey[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // A manager picks the internal owner; anyone else creating a client owns it.
-  useEffect(() => {
-    if (defaultedCp || !profile) return;
-    if (!profile.is_manager) setValues((v) => ({ ...v, assigned_am_id: profile.id }));
-    setDefaultedCp(true);
-  }, [defaultedCp, profile]);
-
+  // Default status: the default Onboarding status of the catalog (as before C14).
   useEffect(() => {
     if (values["status_id"]) return;
     const activeStatuses = activeClientStatuses(clientStatuses);
@@ -68,26 +113,103 @@ function NewClientPage() {
     if (defaultStatus) setValues((v) => ({ ...v, status_id: defaultStatus.id }));
   }, [clientStatuses, values]);
 
+  const id = (key: string) => `${formId}-${key}`;
+  const set = (key: string, value: string) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    if (missing.includes(key as RequiredKey) && value.trim()) {
+      setMissing((current) => current.filter((item) => item !== key));
+    }
+  };
+  const isMissing = (key: RequiredKey) => missing.includes(key);
+
+  const textInput = (key: string, placeholder: string, required = false) => (
+    <input
+      id={id(key)}
+      value={values[key] ?? ""}
+      placeholder={placeholder}
+      autoComplete="off"
+      aria-required={required || undefined}
+      aria-invalid={(required && isMissing(key as RequiredKey)) || undefined}
+      onChange={(event) => set(key, event.target.value)}
+      className={controlClass}
+    />
+  );
+
+  const listSelect = (
+    key: string,
+    options: ReadonlyArray<{ value: string; label: string }>,
+    placeholder: string,
+    { required = false, loading = false }: { required?: boolean; loading?: boolean } = {},
+  ) => (
+    <select
+      id={id(key)}
+      value={values[key] ?? ""}
+      aria-required={required || undefined}
+      aria-invalid={(required && isMissing(key as RequiredKey)) || undefined}
+      aria-busy={loading || undefined}
+      onChange={(event) => set(key, event.target.value)}
+      className={cn(controlClass, "cursor-pointer [text-align-last:right]")}
+    >
+      <option value="">{loading ? "Loading..." : placeholder}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const lookupOptions = (field: LookupFieldState) =>
+    field.options.map((option) => ({ value: option.id, label: option.label }));
+
+  const moneyInput = (key: string, placeholder: string) => (
+    <NumberMaskInput
+      id={id(key)}
+      format="money"
+      value={values[key] ?? ""}
+      placeholder={placeholder}
+      onChange={(value) => set(key, value)}
+      className={controlClass}
+    />
+  );
+
+  const listProblems = [lookups.clientPartner, lookups.niche, lookups.closeModel, lookups.crm]
+    .map((field) => field.problem)
+    .filter((problem): problem is string => Boolean(problem));
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setError(null);
-
     if (!profile) {
       setError("Your profile is still loading. Please try again.");
-      setSaving(false);
       return;
     }
-    const name = values["name"]?.trim() ?? "";
-    const statusId = values["status_id"] ?? "";
-    if (!name || !statusId) {
-      setError("Client name and status are required.");
-      setSaving(false);
+    const empty = REQUIRED_FIELDS.filter(([key]) => !values[key]?.trim()).map(([key]) => key);
+    if (empty.length > 0) {
+      setMissing(empty);
+      const labels = REQUIRED_FIELDS.filter(([key]) => empty.includes(key)).map(([, l]) => l);
+      setError(`Fill in ${labels.join(", ")}.`);
+      document.getElementById(id(empty[0]!))?.focus();
       return;
+    }
+    const statusId = values["status_id"] ?? "";
+    if (!statusId) {
+      setError("Client statuses are still loading. Please try again.");
+      return;
+    }
+    for (const key of ["ticket", "monthly_ad_budget"]) {
+      const raw = values[key]?.trim() ?? "";
+      if (raw && parseUsNumber(raw) === null) {
+        setError("Enter amounts like $5,000.00.");
+        return;
+      }
     }
 
+    setSaving(true);
+    const name = values["name"]!.trim();
+    const business = values["business"]!.trim();
     try {
-      const existing = await findClientByIdentity(name, values["business"]?.trim() || null);
+      const existing = await findClientByIdentity(name, business);
       if (existing) {
         setError(DUPLICATE_CLIENT_MESSAGE);
         setSaving(false);
@@ -99,13 +221,14 @@ function NewClientPage() {
       return;
     }
 
+    // Owner as before C14: whoever creates the client owns it, unless a
+    // manager creates it (managers set the owner later on the client page).
     const payload = {
       ...clientPayloadFromForm(values),
       name,
       status_id: statusId,
-      assigned_am_id: profile.is_manager ? values["assigned_am_id"] || null : profile.id,
+      assigned_am_id: profile.is_manager ? null : profile.id,
     };
-
     const { data, error: insertError } = await supabase
       .from("clients")
       .insert(payload)
@@ -121,46 +244,111 @@ function NewClientPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto w-full max-w-[560px] space-y-4">
       <Link
         to="/clients"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Clients
+        <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> Clients
       </Link>
-      <PageHeader
-        title="Add client"
-        description="Only the name and status are required. The 9 assets, from intro deck to ad account, are created automatically."
-        actions={
-          canImport ? (
-            <Button asChild variant="secondary">
-              <Link to="/clients/import">Import CSV</Link>
-            </Button>
-          ) : undefined
-        }
-      />
 
-      <form onSubmit={onSubmit} className="overflow-hidden rounded-xl bg-card shadow-card">
-        <ClientFieldsSections
-          values={values}
-          onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
-          statusOptions={activeClientStatuses(clientStatuses)}
-          accountManagers={accountManagers ?? []}
-          clientPartnerField={lookupFields.clientPartner}
-          nicheField={lookupFields.niche}
-          closeModelField={lookupFields.closeModel}
-          crmField={lookupFields.crm}
-          canAssignOwner={Boolean(profile?.is_manager)}
-          ownerLockedName={amDisplayName(profile)}
-          ownerLockedHint="New clients you create are owned by you."
-        />
-        <div className="flex flex-wrap items-center gap-3 border-t border-border bg-sunk px-[18px] py-3 sm:px-5">
-          {error ? (
+      <header>
+        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">New client</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          Only the first block is needed. The rest can be filled in later on the client page.
+          {canImport && (
+            <>
+              {" "}
+              <Link
+                to="/clients/import"
+                className="rounded-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+              >
+                Import CSV
+              </Link>
+            </>
+          )}
+        </p>
+      </header>
+
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <ul className={groupClass} aria-label="Required">
+          <FieldRow id={id("name")} label="Name" invalid={isMissing("name")}>
+            {textInput("name", "Jane Doe", true)}
+          </FieldRow>
+          <FieldRow id={id("business")} label="Company" invalid={isMissing("business")}>
+            {textInput("business", "Bluefin Health", true)}
+          </FieldRow>
+          <FieldRow
+            id={id("client_partner_id")}
+            label="Client Partner"
+            invalid={isMissing("client_partner_id")}
+          >
+            {listSelect("client_partner_id", lookupOptions(lookups.clientPartner), "Choose", {
+              required: true,
+              loading: lookups.clientPartner.loading,
+            })}
+          </FieldRow>
+          <FieldRow id={id("offer")} label="Offer" invalid={isMissing("offer")}>
+            {listSelect(
+              "offer",
+              CLIENT_OFFERS.map((offer) => ({ value: offer, label: offer })),
+              "Choose",
+              { required: true },
+            )}
+          </FieldRow>
+        </ul>
+
+        <Collapsible>
+          <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-md py-1 text-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
+            <ChevronRight
+              className="size-4 transition-transform group-data-[state=open]:rotate-90"
+              aria-hidden="true"
+            />
+            More details (optional)
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2">
+            <ul className={groupClass} aria-label="More details">
+              <FieldRow id={id("niche_id")} label="Niche">
+                {listSelect("niche_id", lookupOptions(lookups.niche), "None", {
+                  loading: lookups.niche.loading,
+                })}
+              </FieldRow>
+              <FieldRow id={id("ticket")} label="Ticket">
+                {moneyInput("ticket", "$5,000.00")}
+              </FieldRow>
+              <FieldRow id={id("close_model_id")} label="Close model">
+                {listSelect("close_model_id", lookupOptions(lookups.closeModel), "None", {
+                  loading: lookups.closeModel.loading,
+                })}
+              </FieldRow>
+              <FieldRow id={id("crm_id")} label="CRM">
+                {listSelect("crm_id", lookupOptions(lookups.crm), "None", {
+                  loading: lookups.crm.loading,
+                })}
+              </FieldRow>
+              <FieldRow id={id("monthly_ad_budget")} label="Monthly ad budget">
+                {moneyInput("monthly_ad_budget", "$10,000.00")}
+              </FieldRow>
+              <FieldRow id={id("ad_account_id")} label="Ad account ID">
+                {textInput("ad_account_id", "act_123456789")}
+              </FieldRow>
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+
+        {listProblems.length > 0 && (
+          <ul className="space-y-0.5 text-xs text-muted-foreground">
+            {listProblems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {error && (
             <p role="alert" className="mr-auto text-sm font-medium text-destructive">
               {error}
             </p>
-          ) : (
-            <p className="mr-auto text-xs text-muted-foreground">* required</p>
           )}
           <Button type="button" variant="ghost" asChild>
             <Link to="/clients">Cancel</Link>

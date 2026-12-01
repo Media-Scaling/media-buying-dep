@@ -62,18 +62,6 @@ export { CLIENT_PHASES };
 
 export type ClientFormValues = Record<string, string>;
 
-export function clientToFormValues(client: Client | null, statusId: string): ClientFormValues {
-  const values: ClientFormValues = { status_id: statusId, phase: client?.phase ?? "Onboarding" };
-  values["assigned_am_id"] = client?.assigned_am_id ?? "";
-  for (const [key] of CLIENT_TEXT_FIELDS) values[key] = client?.[key] ?? "";
-  for (const [key] of CLIENT_ENUM_FIELDS) values[key] = client?.[key] ?? "";
-  for (const [key] of CLIENT_LOOKUP_FIELDS) values[key] = client?.[key] ?? "";
-  for (const [key] of CLIENT_AMOUNT_FIELDS)
-    values[key] = client?.[key] == null ? "" : String(client[key]);
-  for (const [key] of CLIENT_LONG_TEXT_FIELDS) values[key] = client?.[key] ?? "";
-  return values;
-}
-
 /** Turns form values into a clients payload. Empty strings become null. */
 export function clientPayloadFromForm(values: ClientFormValues) {
   const payload: TablesUpdate<"clients"> = {
