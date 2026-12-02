@@ -339,7 +339,7 @@ function ClientsPage() {
   }, [data]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageBand
         title="Clients"
         description="Every ads client with its Client Partner, offer, stage and assets."
@@ -454,7 +454,7 @@ function ClientsPage() {
       </div>
 
       {canWrite && selectedClientIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-primary-soft px-4 py-3">
           <p className="text-sm font-semibold text-primary">
             {selectedClientIds.size} client{selectedClientIds.size === 1 ? "" : "s"} selected
           </p>
@@ -462,7 +462,7 @@ function ClientsPage() {
             value={bulkStatusId}
             onChange={(event) => setBulkStatusId(event.target.value)}
             aria-label="New status for the selected clients"
-            className="h-9 min-w-48 rounded-lg border border-input bg-card px-3 text-sm"
+            className="h-8 min-w-48 rounded-lg border border-input bg-card px-2.5 text-sm"
           >
             <option value="">Choose new status</option>
             {activeClientStatuses(clientStatuses).map((clientStatus) => (
@@ -493,15 +493,15 @@ function ClientsPage() {
 
       <div
         className={cn(
-          selectedRow && isDesktop && "grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5",
+          selectedRow && isDesktop && "grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6",
         )}
       >
         <div className="min-w-0 overflow-x-auto rounded-xl bg-card shadow-card">
           <table className="w-full min-w-[880px] text-sm">
-            <thead className="border-b border-border text-left">
+            <thead className="border-b border-separator bg-sunk text-left">
               <tr>
                 {canWrite && (
-                  <th className="w-10 px-3 py-2.5">
+                  <th className="h-9 w-10 px-3">
                     <Checkbox
                       aria-label="Select all visible clients"
                       checked={allRowsSelected ? true : someRowsSelected ? "indeterminate" : false}
@@ -661,12 +661,12 @@ function ClientsPage() {
                       selectClient(client.id);
                     }}
                     className={cn(
-                      "cursor-pointer border-b border-border transition-colors last:border-0",
-                      client.id === selectedClientId ? "bg-primary-soft" : "hover:bg-muted/60",
+                      "cursor-pointer border-b border-separator transition-colors last:border-0",
+                      client.id === selectedClientId ? "bg-primary-soft" : "hover:bg-muted/40",
                     )}
                   >
                     {canWrite && (
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-2.5">
                         <Checkbox
                           aria-label={`Select ${client.name}`}
                           checked={selectedClientIds.has(client.id)}
@@ -674,7 +674,7 @@ function ClientsPage() {
                         />
                       </td>
                     )}
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2.5">
                       <div className="flex items-center gap-3">
                         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-[11px] font-bold text-primary">
                           {clientInitials(client.name)}
@@ -696,12 +696,12 @@ function ClientsPage() {
                       </div>
                     </td>
                     {visibleColumnSet.has("am") && (
-                      <td className="px-3 py-3 text-muted-foreground">
+                      <td className="px-3 py-2.5 text-muted-foreground">
                         {cpDisplayName(client.client_partner)}
                       </td>
                     )}
                     {visibleColumnSet.has("priority") && (
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-2.5">
                         {client.offer ? (
                           <Chip tone="bg-info-soft text-info">{client.offer}</Chip>
                         ) : (
@@ -710,19 +710,19 @@ function ClientsPage() {
                       </td>
                     )}
                     {visibleColumnSet.has("product") && (
-                      <td className="px-3 py-3 text-muted-foreground">
+                      <td className="px-3 py-2.5 text-muted-foreground">
                         {overview.niche_name ?? "—"}
                       </td>
                     )}
                     {visibleColumnSet.has("status") && (
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-2.5">
                         <Chip tone={clientStatusTone(clientStatus?.color)}>
                           {clientStatus?.name ?? overview.status_name}
                         </Chip>
                       </td>
                     )}
                     {visibleColumnSet.has("phase") && (
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-2.5">
                         <span className="block text-[13px] font-medium">{overview.phase}</span>
                         <StageBar
                           phase={overview.phase}
@@ -732,12 +732,12 @@ function ClientsPage() {
                       </td>
                     )}
                     {visibleColumnSet.has("checklist") && (
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-2.5">
                         <AssetBar done={overview.assets_done} total={total} className="w-32" />
                       </td>
                     )}
                     {visibleColumnSet.has("updated") && (
-                      <td className="px-3 py-3 text-xs text-muted-foreground tabular-nums">
+                      <td className="px-3 py-2.5 text-muted-foreground tabular-nums">
                         {formatDate(client.last_update)}
                       </td>
                     )}
@@ -753,7 +753,7 @@ function ClientsPage() {
             onKeyDown={(event) => {
               if (event.key === "Escape") selectClient(null);
             }}
-            className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl bg-card p-5 shadow-card"
+            className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-xl bg-card p-4 shadow-card sm:p-5"
           >
             <ClientInspector
               row={selectedRow}
@@ -785,7 +785,7 @@ function ClientsPage() {
   );
 }
 
-/** Iniciais do cliente para o quadradinho da primeira coluna. */
+/** Client initials for the small tile in the first column. */
 function clientInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const first = parts[0]?.[0] ?? "?";

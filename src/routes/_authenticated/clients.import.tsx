@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/app/page-band";
+import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 
 export const Route = createFileRoute("/_authenticated/clients/import")({
@@ -221,7 +222,7 @@ function ClientImportPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Clients"
         title="Import clients"
@@ -233,9 +234,9 @@ function ClientImportPage() {
         }
       />
 
-      <section className="space-y-4 rounded-xl bg-card shadow-card p-5">
+      <section className="space-y-4 rounded-xl bg-card p-4 shadow-card sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold">1. Import settings</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             The client_partner, niche, close_model and crm columns must match names in Settings →
             Client lists. owner_email is optional and sets the internal owner, the app user who can
@@ -345,20 +346,20 @@ function Preview({
   onImport: () => Promise<void>;
 }) {
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <div>
-        <h2 className="text-sm font-semibold">3. Review preview</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">3. Review preview</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {fileName} · Nothing has been saved yet.
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatGrid count={4}>
         <SummaryCard label="Rows" value={String(preview.rows.length)} />
         <SummaryCard label="New" value={String(preview.newCount)} />
         <SummaryCard label="Already exists" value={String(preview.existingCount)} />
         <SummaryCard label="With errors" value={String(preview.invalidCount)} />
-      </div>
+      </StatGrid>
 
       {preview.issues.length > 0 && (
         <Alert variant="destructive">
@@ -375,39 +376,42 @@ function Preview({
 
       <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full min-w-[850px] text-sm">
-          <thead className="border-b border-border text-left">
+          <thead className="border-b border-separator bg-sunk text-left">
             <tr>
-              <th className="px-3 py-2 font-medium">Row</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Business</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Client Partner</th>
-              <th className="px-3 py-2 font-medium">Owner</th>
-              <th className="px-3 py-2 font-medium">Validation</th>
+              <th className="h-9 px-3 font-semibold">Row</th>
+              <th className="h-9 px-3 font-semibold">Client</th>
+              <th className="h-9 px-3 font-semibold">Business</th>
+              <th className="h-9 px-3 font-semibold">Status</th>
+              <th className="h-9 px-3 font-semibold">Client Partner</th>
+              <th className="h-9 px-3 font-semibold">Owner</th>
+              <th className="h-9 px-3 font-semibold">Validation</th>
             </tr>
           </thead>
           <tbody>
             {preview.rows.map((row) => {
               const payload = row.payload;
               return (
-                <tr key={row.rowNumber} className="border-b border-border align-top last:border-0">
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                <tr
+                  key={row.rowNumber}
+                  className="border-b border-separator align-top transition-colors last:border-0 hover:bg-muted/40"
+                >
+                  <td className="px-3 py-2.5 font-mono text-[13px] text-muted-foreground">
                     {row.rowNumber}
                   </td>
-                  <td className="px-3 py-2 font-medium">{row.raw.name || "—"}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{row.raw.business || "—"}</td>
-                  <td className="px-3 py-2 text-muted-foreground">
+                  <td className="px-3 py-2.5 font-medium">{row.raw.name || "—"}</td>
+                  <td className="px-3 py-2.5 font-mono text-[13px]">{row.raw.business || "—"}</td>
+                  <td className="px-3 py-2.5 text-muted-foreground">
                     {payload?.status || row.raw.status || "Onboarding"}
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground">
+                  <td className="px-3 py-2.5 text-muted-foreground">
                     {payload?.client_partner || row.raw.client_partner || "—"}
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground">
+                  <td className="px-3 py-2.5 text-muted-foreground">
                     {payload?.assigned_am_id
                       ? (amNames.get(payload.assigned_am_id) ?? "Unknown")
                       : row.raw.owner_email || "—"}
                   </td>
-                  <td className="max-w-[420px] px-3 py-2">
+                  <td className="max-w-[420px] px-3 py-2.5">
                     {row.issues.length ? (
                       <ul className="list-disc space-y-1 pl-4 text-xs text-destructive">
                         {row.issues.map((issue, index) => (
@@ -434,7 +438,7 @@ function Preview({
 
       {results && <ImportReport results={results} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card shadow-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 shadow-card sm:p-5">
         <p className="text-sm text-muted-foreground">
           {results
             ? "This file has been processed. Select it again to start a new import."
@@ -471,21 +475,24 @@ function ImportReport({ results }: { results: ImportResult[] }) {
 
       <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className="w-full min-w-[650px] text-sm">
-          <thead className="border-b border-border text-left">
+          <thead className="border-b border-separator bg-sunk text-left">
             <tr>
-              <th className="px-3 py-2 font-medium">Row</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Business</th>
-              <th className="px-3 py-2 font-medium">Result</th>
+              <th className="h-9 px-3 font-semibold">Row</th>
+              <th className="h-9 px-3 font-semibold">Client</th>
+              <th className="h-9 px-3 font-semibold">Business</th>
+              <th className="h-9 px-3 font-semibold">Result</th>
             </tr>
           </thead>
           <tbody>
             {results.map((result) => (
-              <tr key={result.sourceRow} className="border-b border-border last:border-0">
-                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+              <tr
+                key={result.sourceRow}
+                className="border-b border-separator transition-colors last:border-0 hover:bg-muted/40"
+              >
+                <td className="px-3 py-2.5 font-mono text-[13px] text-muted-foreground">
                   {result.sourceRow}
                 </td>
-                <td className="px-3 py-2 font-medium">
+                <td className="px-3 py-2.5 font-medium">
                   {result.clientId ? (
                     <Link
                       to="/clients/$clientId"
@@ -498,8 +505,8 @@ function ImportReport({ results }: { results: ImportResult[] }) {
                     result.clientName
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs">{result.business ?? "—"}</td>
-                <td className="px-3 py-2 text-xs font-medium">
+                <td className="px-3 py-2.5">{result.business ?? "—"}</td>
+                <td className="px-3 py-2.5 font-medium">
                   {result.outcome === "created" ? (
                     <span className="text-success">Created</span>
                   ) : (

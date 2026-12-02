@@ -78,14 +78,14 @@ export function ManagementDashboard({
   const empty = current.reportCount === 0 || current.coverage.isEmpty;
 
   return (
-    <div className={cn("space-y-7", query.isFetching && "opacity-70")}>
+    <div className={cn("space-y-6", query.isFetching && "opacity-70")}>
       <ClientsSection
         period={period}
         current={current}
         previous={previousLabel ? previous : null}
       />
 
-      <section aria-labelledby="dashboard-results" className="space-y-2.5">
+      <section aria-labelledby="dashboard-results" className="space-y-3">
         <div id="dashboard-results">
           <SectionTitle
             title="Results"
@@ -113,7 +113,8 @@ export function ManagementDashboard({
             />
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3.5 2xl:grid-cols-6">
+          // Three per row until very wide screens: six money figures don't fit at lg.
+          <StatGrid count={RESULT_CARDS.length} className="lg:grid-cols-3 2xl:grid-cols-6">
             {RESULT_CARDS.map((card) => {
               const info = metricInfo(card.key);
               return (
@@ -137,13 +138,13 @@ export function ManagementDashboard({
                 />
               );
             })}
-          </div>
+          </StatGrid>
         )}
         {!empty && <CoverageLine summary={coverage.summary} partial={coverage.partial} />}
       </section>
 
       {!empty && (
-        <section aria-labelledby="dashboard-funnel" className="space-y-2.5">
+        <section aria-labelledby="dashboard-funnel" className="space-y-3">
           <div id="dashboard-funnel">
             <SectionTitle
               title="Sales funnel"
@@ -179,7 +180,7 @@ function ClientsSection({
   const asOf = current.asOf ? formatDayLabel(current.asOf, period.currentYear) : null;
   const previousAsOf = previous?.asOf ? formatDayLabel(previous.asOf, period.currentYear) : null;
   return (
-    <section aria-labelledby="dashboard-clients" className="space-y-2.5">
+    <section aria-labelledby="dashboard-clients" className="space-y-3">
       <div id="dashboard-clients">
         <SectionTitle
           title="Clients"
@@ -246,7 +247,7 @@ function CoverageLine({ summary, partial }: { summary: string; partial: string |
 /** Loading placeholder with the same silhouette as the block. */
 export function ManagementDashboardSkeleton() {
   return (
-    <div className="space-y-7" aria-busy="true" aria-label="Loading dashboard">
+    <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3.5">
         {Array.from({ length: 3 }, (_, index) => (
           <div

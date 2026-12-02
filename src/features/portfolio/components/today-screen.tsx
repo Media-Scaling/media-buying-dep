@@ -67,7 +67,7 @@ export function TodayScreen() {
     setFilters((current) => ({ ...current, ...patch }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Daily management"
         title="Today"
@@ -142,7 +142,7 @@ function StageCards({
     <div
       role="group"
       aria-label="Filter by stage"
-      className="grid grid-cols-4 gap-2 md:grid-cols-8"
+      className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:p-0 md:grid-cols-8"
     >
       {counts.map(({ stage, count }) => {
         const pressed = selected === stage;
@@ -153,7 +153,7 @@ function StageCards({
             aria-pressed={pressed}
             onClick={() => onSelect(stage)}
             className={cn(
-              "flex min-w-0 flex-col items-start rounded-xl bg-card px-3 py-2.5 text-left shadow-card transition-shadow focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
+              "flex w-[124px] min-w-0 shrink-0 snap-start flex-col items-start rounded-xl bg-card px-3 py-2.5 text-left shadow-card sm:w-auto transition-shadow focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
               pressed ? "bg-primary-soft shadow-[0_0_0_1.5px_var(--primary)]" : "hover:bg-fill",
             )}
           >
@@ -185,7 +185,7 @@ function Filters({
 }) {
   const openOnlyId = useId();
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex flex-wrap items-center gap-2">
       <PillSelect
         label="Client Partner"
         value={filters.clientPartner}
@@ -222,21 +222,21 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
     <div className="min-w-0 overflow-x-auto rounded-xl bg-card shadow-card">
       <table className="w-full min-w-[860px] text-sm">
         <caption className="sr-only">Clients with their stage and open requirements</caption>
-        <thead className="border-b border-border text-left text-xs text-muted-foreground">
+        <thead className="border-b border-separator bg-sunk text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="px-4 py-2.5 font-semibold">
+            <th scope="col" className="h-9 px-3 font-semibold">
               Client
             </th>
-            <th scope="col" className="px-3 py-2.5 font-semibold">
+            <th scope="col" className="h-9 px-3 font-semibold">
               Stage
             </th>
-            <th scope="col" className="px-3 py-2.5 font-semibold">
+            <th scope="col" className="h-9 px-3 font-semibold">
               To do now
             </th>
-            <th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">
+            <th scope="col" className="h-9 px-3 font-semibold whitespace-nowrap">
               In stage
             </th>
-            <th scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">
+            <th scope="col" className="h-9 px-3 font-semibold whitespace-nowrap">
               Last update
             </th>
           </tr>
@@ -267,8 +267,8 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
 function TodayTableRow({ row }: { row: TodayRow }) {
   const daysInStage = formatDaysInStage(row.daysInStage);
   return (
-    <tr className="border-b border-border align-top last:border-b-0">
-      <td className="px-4 py-3">
+    <tr className="border-b border-separator align-top transition-colors last:border-b-0 hover:bg-muted/40">
+      <td className="px-3 py-2.5">
         <Link
           to="/clients/$clientId"
           params={{ clientId: row.clientId }}
@@ -278,7 +278,7 @@ function TodayTableRow({ row }: { row: TodayRow }) {
         </Link>
         {row.business && <p className="mt-0.5 text-xs text-muted-foreground">{row.business}</p>}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <Chip tone={toneClass[phaseTone[row.stage]]}>{row.stage}</Chip>
         {row.total > 0 && (
           <AssetBar
@@ -289,12 +289,12 @@ function TodayTableRow({ row }: { row: TodayRow }) {
           />
         )}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <TodoCell row={row} />
       </td>
       <td
         className={cn(
-          "px-3 py-3 whitespace-nowrap tabular-nums",
+          "px-3 py-2.5 whitespace-nowrap tabular-nums",
           isLongInStage(row.daysInStage) && "font-semibold text-warning",
         )}
       >
@@ -309,7 +309,7 @@ function TodayTableRow({ row }: { row: TodayRow }) {
       </td>
       <td
         className={cn(
-          "px-4 py-3 whitespace-nowrap tabular-nums",
+          "px-3 py-2.5 whitespace-nowrap tabular-nums",
           isStaleUpdate(row.daysSinceUpdate) && "font-semibold text-warning",
         )}
       >

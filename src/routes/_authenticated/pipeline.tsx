@@ -64,7 +64,7 @@ function PipelinePage() {
   const filtered = Boolean(search || cpFilter || offer);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageBand
         title="Pipeline"
         description="One column per delivery stage. Open a card to update the client."

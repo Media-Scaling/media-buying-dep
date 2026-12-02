@@ -26,7 +26,7 @@ export function GroupedList({ className, children, ...props }: HTMLAttributes<HT
 }
 
 const rowClass =
-  "flex min-h-[52px] w-full items-center gap-3.5 px-4 py-2.5 text-left text-foreground transition-colors focus-visible:bg-accent focus-visible:outline-none";
+  "flex min-h-11 w-full items-center gap-3.5 px-4 py-2.5 text-left text-foreground transition-colors focus-visible:bg-accent focus-visible:outline-none";
 const interactiveRowClass = "cursor-pointer hover:bg-accent active:bg-fill";
 
 /**

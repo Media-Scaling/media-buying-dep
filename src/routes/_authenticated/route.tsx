@@ -188,7 +188,7 @@ function AuthedLayout() {
             onClick={toggleDesktopNavigation}
             aria-label={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="grid size-8 place-items-center rounded-[7px] text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none"
+            className="grid size-8 place-items-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring focus-visible:outline-none"
           >
             {navCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />

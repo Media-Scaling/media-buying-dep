@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Chip } from "@/components/app/chip";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 import { AccountManager, amDisplayName, formatDate, type UserRole } from "@/lib/am";
 import type { TeamAccessStatus } from "@/lib/team-access";
@@ -177,9 +179,10 @@ function TeamPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Settings"
+        eyebrow="Settings"
+        title="Team & access"
         description="The Media Buying team and Client Partners: roles, portfolio size and who can sign in."
         actions={
           <Button
@@ -235,13 +238,13 @@ function TeamPage() {
       )}
 
       {accessError && (
-        <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+        <div className="rounded-lg bg-warning-soft px-4 py-3 text-sm text-foreground">
           Authentication status is temporarily unavailable. Team profiles are still shown, but
           invitation actions are disabled.
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <StatGrid count={5}>
         <SummaryCard
           label="Active access"
           value={accessSummaryUnavailable ? "—" : String(activeAccessCount)}
@@ -257,26 +260,31 @@ function TeamPage() {
           value={String((amRows ?? []).find((r) => !r.am_id)?.clients ?? 0)}
           hint="no Client Partner"
         />
-      </div>
+      </StatGrid>
 
       <div className="overflow-x-auto rounded-xl bg-card shadow-card">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border text-left">
+        <table className="w-full min-w-[920px] text-sm">
+          <thead className="border-b border-separator bg-sunk text-left">
             <tr>
-              <th className="px-3 py-2 font-medium">Name</th>
-              <th className="px-3 py-2 font-medium">Email</th>
-              <th className="px-3 py-2 font-medium">Role</th>
-              <th className="px-3 py-2 font-medium">Access</th>
-              <th className="px-3 py-2 font-medium">Clients</th>
-              <th className="px-3 py-2 font-medium">Since</th>
-              <th className="px-3 py-2 font-medium" />
+              <th className="h-9 px-3 font-semibold">Name</th>
+              <th className="h-9 px-3 font-semibold">Email</th>
+              <th className="h-9 px-3 font-semibold">Role</th>
+              <th className="h-9 px-3 font-semibold">Access</th>
+              <th className="h-9 px-3 font-semibold">Clients</th>
+              <th className="h-9 px-3 font-semibold">Since</th>
+              <th className="h-9 px-3 font-semibold" />
             </tr>
           </thead>
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
-                  Loading...
+                <td colSpan={7} className="px-4 py-6">
+                  <QueryFeedback
+                    error={false}
+                    loadingLabel="Loading..."
+                    errorLabel=""
+                    onRetry={() => undefined}
+                  />
                 </td>
               </tr>
             )}
@@ -285,8 +293,11 @@ function TeamPage() {
               const pending = access?.state === "pending";
               const memberClientCount = clientsByAm.get(m.id) ?? 0;
               return (
-                <tr key={m.id} className="border-b border-border last:border-0 hover:bg-muted/40">
-                  <td className="px-3 py-2">
+                <tr
+                  key={m.id}
+                  className="border-b border-separator transition-colors last:border-0 hover:bg-muted/40"
+                >
+                  <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <UserAvatar
                         name={amDisplayName(m)}
@@ -315,20 +326,18 @@ function TeamPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{m.email ?? "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5 text-muted-foreground">{m.email ?? "—"}</td>
+                  <td className="px-3 py-2.5">
                     <RoleChip role={m.role} />
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5">
                     <AccessChip status={access} loading={accessLoading} unavailable={accessError} />
                   </td>
-                  <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                  <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
                     {m.is_active ? memberClientCount : "—"}
                   </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatDate(m.created_at)}
-                  </td>
-                  <td className="px-3 py-2 text-right text-xs whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-muted-foreground">{formatDate(m.created_at)}</td>
+                  <td className="px-3 py-2.5 text-right text-[13px] whitespace-nowrap">
                     {canTransfer && m.is_active && !pending && memberClientCount > 0 && (
                       <>
                         <button
@@ -502,7 +511,7 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl bg-card shadow-card p-4">
+    <form onSubmit={submit} className="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="invite-name">Full name</Label>

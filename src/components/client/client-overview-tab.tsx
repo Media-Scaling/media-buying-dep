@@ -1,6 +1,10 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { Chip } from "@/components/app/chip";
+import { GroupedList } from "@/components/app/grouped-list";
+import { SectionTitle } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { StatCard, StatGrid } from "@/components/app/stat-card";
 import { ClientDetails, ClientLinks } from "@/components/client/client-details";
 import { useCanWrite } from "@/features/management/queries";
 import {
@@ -25,24 +29,9 @@ import {
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { monthFigures, type ClientPageSection } from "@/features/portfolio/client-page-model";
 
-function BlockTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+function ListMessage({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-3">
-      <h2 className="text-[13px] font-semibold text-muted-foreground">{children}</h2>
-      {aside}
-    </div>
-  );
-}
-
-const listClass =
-  "overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator";
-
-function ListMessage({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
-  return (
-    <p
-      role={alert ? "alert" : undefined}
-      className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground shadow-card"
-    >
+    <p className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground shadow-card">
       {children}
     </p>
   );
@@ -101,27 +90,24 @@ function OpenRequirements({
     );
   } else if (query.isError) {
     body = (
-      <ListMessage alert>
-        Couldn't load the requirements.{" "}
-        <button
-          type="button"
-          onClick={() => void query.refetch()}
-          className="font-semibold text-primary underline"
-        >
-          Try again
-        </button>
-      </ListMessage>
+      <QueryFeedback
+        error
+        loadingLabel=""
+        errorLabel="Couldn't load the requirements."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
     );
   } else if (items.length === 0) {
     body = <ListMessage>{NO_REQUIREMENTS_TEXT}</ListMessage>;
   } else {
     body = (
-      <ul className={listClass}>
+      <GroupedList>
         {items.map((item) => {
           const name = item.stage_requirements.name;
           const href = item.link ? linkHref(item.link) : null;
           return (
-            <li key={item.id} className="flex min-h-[48px] items-center gap-3 px-4 py-2">
+            <li key={item.id} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
               {href && (
                 <a
@@ -144,19 +130,19 @@ function OpenRequirements({
             </li>
           );
         })}
-      </ul>
+      </GroupedList>
     );
   }
 
   return (
-    <section aria-labelledby="client-open-title">
-      <BlockTitle
+    <section aria-labelledby="client-open-title" className="space-y-3">
+      <SectionTitle
+        id="client-open-title"
+        title={stage ? `Open in ${stage}` : "Requirements"}
         aside={
           <LinkButton onClick={() => onOpenSection("requirements")}>All requirements</LinkButton>
         }
-      >
-        <span id="client-open-title">{stage ? `Open in ${stage}` : "Requirements"}</span>
-      </BlockTitle>
+      />
       {body}
     </section>
   );
@@ -167,24 +153,15 @@ function ThisMonth({ client }: { client: ClientOverviewRow }) {
   const figures = monthFigures(client);
   const reported = client.mtd_report_count > 0;
   return (
-    <section aria-labelledby="client-month-title">
-      <BlockTitle>
-        <span id="client-month-title">This month</span>
-      </BlockTitle>
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <section aria-labelledby="client-month-title" className="space-y-3">
+      <SectionTitle id="client-month-title" title="This month" />
+      {/* Two per row until the wide layout: the left column is too narrow for four. */}
+      <StatGrid count={figures.length} className="lg:grid-cols-2 2xl:grid-cols-4">
         {figures.map((figure) => (
-          <div
-            key={figure.label}
-            className="flex flex-col-reverse rounded-xl bg-card px-3.5 py-3 shadow-card"
-          >
-            <dt className="mt-0.5 text-xs text-muted-foreground">{figure.label}</dt>
-            <dd className="text-[22px] leading-tight font-semibold tracking-[-0.01em] tabular-nums">
-              {figure.value}
-            </dd>
-          </div>
+          <StatCard key={figure.label} label={figure.label} value={figure.value} />
         ))}
-      </dl>
-      <p className="mt-2 text-xs text-muted-foreground">
+      </StatGrid>
+      <p className="-mt-1 text-xs text-muted-foreground">
         {reported
           ? `Month to date, from ${client.mtd_report_count} ${client.mtd_report_count === 1 ? "report" : "reports"}.`
           : "No reports this month yet."}
@@ -215,24 +192,21 @@ function OpenAdTests({
     );
   } else if (query.isError) {
     body = (
-      <ListMessage alert>
-        Couldn't load the ad tests.{" "}
-        <button
-          type="button"
-          onClick={() => void query.refetch()}
-          className="font-semibold text-primary underline"
-        >
-          Try again
-        </button>
-      </ListMessage>
+      <QueryFeedback
+        error
+        loadingLabel=""
+        errorLabel="Couldn't load the ad tests."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
     );
   } else if (open.length === 0) {
     body = <ListMessage>No open ad tests.</ListMessage>;
   } else {
     body = (
-      <ul className={listClass}>
+      <GroupedList>
         {open.map((run) => (
-          <li key={run.id} className="flex min-h-[48px] items-center gap-3 px-4 py-2">
+          <li key={run.id} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1 truncate text-sm">
               {adTestTitle(run.test)}
               {run.test.format ? ` · ${run.test.format}` : ""}
@@ -240,17 +214,17 @@ function OpenAdTests({
             <Chip tone={adTestStatusTone[run.status]}>{run.status}</Chip>
           </li>
         ))}
-      </ul>
+      </GroupedList>
     );
   }
 
   return (
-    <section aria-labelledby="client-tests-title">
-      <BlockTitle
+    <section aria-labelledby="client-tests-title" className="space-y-3">
+      <SectionTitle
+        id="client-tests-title"
+        title="Ad tests"
         aside={<LinkButton onClick={() => onOpenSection("ad-tests")}>All ad tests</LinkButton>}
-      >
-        <span id="client-tests-title">Ad tests</span>
-      </BlockTitle>
+      />
       {body}
     </section>
   );

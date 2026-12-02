@@ -184,7 +184,7 @@ export function CompareMenu({ state }: { state: PeriodState }) {
                 aria-checked={selected}
                 onClick={() => choose(option.value)}
                 className={cn(
-                  "grid w-full grid-cols-[16px_minmax(0,1fr)] items-start gap-1.5 rounded-[7px] px-2.5 py-[7px] text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
+                  "grid w-full grid-cols-[16px_minmax(0,1fr)] items-start gap-1.5 rounded-md px-2.5 py-[7px] text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
                   selected ? "bg-primary-fill text-primary-fill-foreground" : "hover:bg-accent",
                 )}
               >

@@ -7,6 +7,7 @@ import { PageHeader, SectionTitle } from "@/components/app/page-band";
 import { PeriodControls } from "@/components/app/period-controls";
 import { usePeriodState, type PeriodState } from "@/components/app/use-period-state";
 import { Sparkline } from "@/components/app/sparkline";
+import { QueryFeedback } from "@/components/app/query-feedback";
 import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
 import {
   ManagementDashboard,
@@ -43,7 +44,7 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
   const pipeline = useMemo(() => inPipeline(scoped), [scoped]);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={todayLabel()}
         title="Overview"
@@ -163,7 +164,7 @@ function PipelineCards({
   const comparePoint = compareSeries.data?.[0] ?? null;
 
   return (
-    <section aria-labelledby="overview-pipeline" className="space-y-2.5">
+    <section aria-labelledby="overview-pipeline" className="space-y-3">
       <div id="overview-pipeline">
         <SectionTitle title="Pipeline" />
       </div>
@@ -207,16 +208,13 @@ function PipelineCards({
         })}
       </StatGrid>
       {series.isError && (
-        <p role="alert" className="mt-2 px-1 text-xs text-destructive">
-          Couldn't load the pipeline history.{" "}
-          <button
-            type="button"
-            className="font-semibold underline"
-            onClick={() => void series.refetch()}
-          >
-            Try again
-          </button>
-        </p>
+        <QueryFeedback
+          error
+          loadingLabel=""
+          errorLabel="Couldn't load the pipeline history."
+          onRetry={() => void series.refetch()}
+          retrying={series.isFetching}
+        />
       )}
     </section>
   );
@@ -265,7 +263,7 @@ function PipelineDelta({
 /** Loading placeholder with the same silhouette as the Overview. */
 export function OverviewSkeleton() {
   return (
-    <div className="space-y-7" aria-busy="true" aria-label="Loading overview">
+    <div className="space-y-6" aria-busy="true" aria-label="Loading overview">
       <div className="space-y-2">
         <div className="h-4 w-40 animate-pulse rounded-md bg-fill" />
         <div className="h-9 w-56 animate-pulse rounded-lg bg-fill" />

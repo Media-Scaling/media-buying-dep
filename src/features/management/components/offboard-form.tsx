@@ -80,29 +80,28 @@ export function OffboardForm({
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-3 rounded-lg border border-destructive/40 bg-card p-4"
-    >
+    <form onSubmit={submit} className="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5">
       <div>
-        <h2 className="text-sm font-semibold">Offboard {amDisplayName(member)}</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
+          Offboard {amDisplayName(member)}
+        </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Review the impact before confirming. Nothing is deleted and historical authorship remains
           intact.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-border bg-background p-3">
+        <div className="rounded-lg bg-sunk p-3">
           <p className="text-xs font-semibold text-muted-foreground">Access</p>
           <p className="mt-1 text-sm font-medium">Blocked immediately</p>
         </div>
-        <div className="rounded-lg border border-border bg-background p-3">
+        <div className="rounded-lg bg-sunk p-3">
           <p className="text-xs font-semibold text-muted-foreground">Portfolio</p>
           <p className="mt-1 text-sm font-medium">
             {clientCount} client{clientCount === 1 ? "" : "s"} transferred
           </p>
         </div>
-        <div className="rounded-lg border border-border bg-background p-3">
+        <div className="rounded-lg bg-sunk p-3">
           <p className="text-xs font-semibold text-muted-foreground">Groups</p>
           <p className="mt-1 text-sm font-medium">
             {groupImpactUnavailable
@@ -110,7 +109,7 @@ export function OffboardForm({
               : `${groupNames.length} membership${groupNames.length === 1 ? "" : "s"} removed`}
           </p>
         </div>
-        <div className="rounded-lg border border-border bg-background p-3">
+        <div className="rounded-lg bg-sunk p-3">
           <p className="text-xs font-semibold text-muted-foreground">Future restore</p>
           <p className="mt-1 text-sm font-medium">Returns as Client Partner</p>
         </div>
@@ -124,7 +123,7 @@ export function OffboardForm({
       {(clientNames.length > 0 || groupNames.length > 0) && (
         <div className="grid gap-3 text-xs sm:grid-cols-2">
           {clientNames.length > 0 && (
-            <div className="rounded-lg bg-muted/50 p-3">
+            <div className="rounded-lg bg-sunk p-3">
               <p className="font-semibold text-foreground">Affected clients</p>
               <p className="mt-1 text-muted-foreground">
                 {clientNames.slice(0, 6).join(", ")}
@@ -133,7 +132,7 @@ export function OffboardForm({
             </div>
           )}
           {groupNames.length > 0 && (
-            <div className="rounded-lg bg-muted/50 p-3">
+            <div className="rounded-lg bg-sunk p-3">
               <p className="font-semibold text-foreground">Operational groups</p>
               <p className="mt-1 text-muted-foreground">{groupNames.join(", ")}</p>
             </div>
@@ -174,16 +173,13 @@ export function OffboardForm({
             {splitOpen ? "Send every client to the default owner" : "Split the portfolio by client"}
           </button>
           {splitOpen && (
-            <div
-              id={`offboard-split-${member.id}`}
-              className="overflow-hidden rounded-lg border border-border"
-            >
-              <p className="border-b border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <div id={`offboard-split-${member.id}`} className="overflow-hidden rounded-lg bg-sunk">
+              <p className="border-b border-separator px-3 py-2 text-xs text-muted-foreground">
                 {defaultName
                   ? `Clients left on the default go to ${defaultName}.`
                   : "Pick an owner for each client, or choose a default owner above."}
               </p>
-              <ul className="max-h-[40dvh] divide-y divide-border overflow-y-auto">
+              <ul className="max-h-[40dvh] divide-y divide-separator overflow-y-auto">
                 {clients.map((client) => (
                   <li
                     key={client.id}

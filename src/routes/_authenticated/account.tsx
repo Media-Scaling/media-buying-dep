@@ -26,7 +26,7 @@ function AccountPage() {
   const profile = profileQuery.data;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader title="Account" description="Your profile and the password used to sign in." />
 
       {profile ? (

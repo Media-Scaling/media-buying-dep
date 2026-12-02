@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FileText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,7 +29,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { EmptyState } from "@/components/app/empty-state";
 import { MaskedInput } from "@/components/app/masked-input";
+import { SectionTitle } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
 import { MetricInput, NumberMaskInput } from "@/components/app/metrics";
 import { PerformanceMonthCard, ReportHistoryTable } from "@/components/client/performance-overview";
 import type { PerformanceReport, ReportCampaign } from "@/lib/am";
@@ -355,14 +358,16 @@ export function ClientPerformance({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[19px] font-bold tracking-[-0.015em]">Performance</h2>
-        {canWrite && !showForm && (
-          <Button type="button" size="sm" variant="outline" onClick={openReportForm}>
-            Log report
-          </Button>
-        )}
-      </div>
+      <SectionTitle
+        title="Performance"
+        aside={
+          canWrite && !showForm ? (
+            <Button type="button" size="sm" variant="outline" onClick={openReportForm}>
+              Log report
+            </Button>
+          ) : undefined
+        }
+      />
 
       {canWrite && showForm && (
         <form
@@ -512,7 +517,7 @@ export function ClientPerformance({
             />
           </FormSection>
 
-          <div className="mt-4 border-t border-border pt-4">
+          <div className="mt-4 border-t border-separator pt-4">
             <button
               type="button"
               aria-expanded={showCampaigns}
@@ -541,7 +546,7 @@ export function ClientPerformance({
                 {campaigns.map((c, i) => {
                   const preview = previewReportMetrics(previewInputs(c.metrics));
                   return (
-                    <fieldset key={i} className="space-y-2 rounded-lg border border-border p-2.5">
+                    <fieldset key={i} className="space-y-2 rounded-lg bg-sunk p-2.5">
                       <legend className="sr-only">Campaign {i + 1}</legend>
                       <div className="flex items-center gap-2">
                         <Input
@@ -620,14 +625,17 @@ export function ClientPerformance({
       <PerformanceMonthCard clientId={clientId} reports={reports} />
 
       {isLoading && (
-        <p className="rounded-xl bg-card shadow-card px-4 py-3 text-sm text-muted-foreground">
-          Loading...
-        </p>
+        <QueryFeedback
+          error={false}
+          loadingLabel="Loading..."
+          errorLabel=""
+          onRetry={() => undefined}
+        />
       )}
       {!isLoading && reports.length === 0 && (
-        <p className="rounded-xl bg-card shadow-card px-4 py-3 text-sm text-muted-foreground">
-          No performance reports logged yet.
-        </p>
+        <div className="rounded-xl bg-card shadow-card">
+          <EmptyState compact icon={FileText} title="No performance reports logged yet." />
+        </div>
       )}
       {reports.length > 0 && (
         <ReportHistoryTable
@@ -659,7 +667,7 @@ function FormSection({
 }) {
   const heading = "text-[15px] font-semibold tracking-[-0.01em]";
   return (
-    <section className={first ? "" : "mt-4 border-t border-border pt-4"}>
+    <section className={first ? "" : "mt-4 border-t border-separator pt-4"}>
       {titleFor ? (
         <Label htmlFor={titleFor} className={cn("mb-2 block", heading)}>
           {title}

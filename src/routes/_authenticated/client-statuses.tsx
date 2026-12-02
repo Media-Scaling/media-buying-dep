@@ -4,6 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Archive, Plus, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { Chip } from "@/components/app/chip";
+import { EmptyState } from "@/components/app/empty-state";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,23 +124,35 @@ function ClientStatusesPage() {
   }
 
   if (statusesQuery.isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading client statuses...</p>;
+    return (
+      <QueryFeedback
+        error={false}
+        loadingLabel="Loading client statuses..."
+        errorLabel=""
+        onRetry={() => undefined}
+      />
+    );
   }
 
   if (statusesQuery.error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive">
-        Couldn't load client statuses: {(statusesQuery.error as Error).message}
-      </div>
+      <QueryFeedback
+        error
+        loadingLabel=""
+        errorLabel={`Couldn't load client statuses: ${(statusesQuery.error as Error).message}`}
+        onRetry={() => void statusesQuery.refetch()}
+        retrying={statusesQuery.isFetching}
+      />
     );
   }
 
   const activeCount = statuses.filter((status) => status.is_active).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Settings"
+        eyebrow="Settings"
+        title="Client statuses"
         description="Control the names, order and colors of client statuses across the hub."
         actions={
           <Button type="button" size="sm" variant="cta" onClick={() => setCreateOpen(true)}>
@@ -147,36 +162,40 @@ function ClientStatusesPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <StatGrid count={3}>
         <SummaryCard label="Active statuses" value={String(activeCount)} />
         <SummaryCard label="Archived statuses" value={String(statuses.length - activeCount)} />
         <SummaryCard
           label="Clients mapped"
           value={String((clientsQuery.data ?? []).filter(({ client }) => client.status_id).length)}
         />
-      </div>
+      </StatGrid>
 
       {statuses.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
-          <Tags className="mx-auto size-8 text-muted-foreground" />
-          <h2 className="mt-3 text-base font-semibold">No client statuses configured</h2>
-          <Button type="button" size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" /> Add first status
-          </Button>
+        <div className="rounded-xl bg-card shadow-card">
+          <EmptyState
+            icon={Tags}
+            title="No client statuses configured"
+            action={
+              <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" /> Add first status
+              </Button>
+            }
+          />
         </div>
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
           <aside className="overflow-hidden rounded-xl bg-card shadow-card">
-            <div className="border-b border-border px-4 py-3">
-              <p className="text-xs font-semibold text-muted-foreground">Status catalog</p>
+            <div className="border-b border-separator px-4 py-3">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Status catalog</h2>
             </div>
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-separator">
               {statuses.map((status) => (
                 <button
                   key={status.id}
                   type="button"
                   onClick={() => setSelectedId(status.id)}
-                  className={`w-full px-4 py-3 text-left transition-colors ${
+                  className={`min-h-11 w-full px-4 py-2.5 text-left transition-colors ${
                     status.id === selected?.id ? "bg-primary/8" : "hover:bg-muted/40"
                   }`}
                 >
@@ -292,11 +311,11 @@ function StatusEditor({
   }
 
   return (
-    <form onSubmit={save} className="space-y-5 rounded-xl bg-card shadow-card p-5">
+    <form onSubmit={save} className="space-y-5 rounded-xl bg-card p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{status.name}</h2>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{status.name}</h2>
             <Chip tone={catalogStateTone(status.is_active)}>
               {status.is_active ? "Active" : "Archived"}
             </Chip>

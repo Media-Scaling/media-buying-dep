@@ -2,7 +2,9 @@ import { ExternalLink } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { GroupedList } from "@/components/app/grouped-list";
 import { NumberMaskInput } from "@/components/app/metrics";
+import { SectionTitle } from "@/components/app/page-band";
 import { useClientLookupOptions } from "@/components/client/use-client-lookup-options";
 import { useSaveClientField } from "@/components/client/use-save-client-field";
 import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/management/queries";
@@ -32,7 +34,7 @@ type Editor =
       problem?: string | null;
     };
 
-const rowBase = "flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2.5 text-sm";
+const rowBase = "flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-sm";
 const valueClass = "min-w-0 text-right font-medium break-words";
 
 function Empty() {
@@ -173,7 +175,7 @@ function DetailRow({
   }
 
   const controlClass =
-    "h-8 w-full max-w-[260px] rounded-[7px] border-primary bg-card px-2 text-right text-sm shadow-none focus-visible:ring-2 focus-visible:ring-ring";
+    "h-8 w-full max-w-[260px] rounded-md border-primary bg-card px-2 text-right text-sm shadow-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <li className={cn(rowBase, "bg-primary-soft/60")} aria-busy={saving || undefined}>
@@ -422,14 +424,9 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   ];
 
   return (
-    <section aria-labelledby="client-details-title">
-      <h2
-        id="client-details-title"
-        className="mb-2 text-[13px] font-semibold text-muted-foreground"
-      >
-        Details
-      </h2>
-      <ul className="overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator">
+    <section aria-labelledby="client-details-title" className="space-y-3">
+      <SectionTitle id="client-details-title" title="Details" />
+      <GroupedList>
         {rows.map((row) => (
           <DetailRow
             key={row.key}
@@ -441,9 +438,9 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
             onSave={(value) => save(row.key, value, row.label)}
           />
         ))}
-      </ul>
+      </GroupedList>
       {canWrite && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="-mt-1 text-xs text-muted-foreground">
           Click a row to edit it. Enter saves, Esc cancels.
         </p>
       )}
@@ -492,11 +489,9 @@ export function ClientLinks({ client }: { client: ClientOverviewRow }) {
   }
 
   return (
-    <section aria-labelledby="client-links-title">
-      <h2 id="client-links-title" className="mb-2 text-[13px] font-semibold text-muted-foreground">
-        Links
-      </h2>
-      <ul className="overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-separator">
+    <section aria-labelledby="client-links-title" className="space-y-3">
+      <SectionTitle id="client-links-title" title="Links" />
+      <GroupedList>
         {editing ? (
           <li className="space-y-2 bg-primary-soft/60 px-4 py-3" aria-busy={saving || undefined}>
             <label htmlFor={id} className="block text-sm text-muted-foreground">
@@ -528,7 +523,7 @@ export function ClientLinks({ client }: { client: ClientOverviewRow }) {
                 }
                 void commit(false);
               }}
-              className="rounded-[7px] border-primary bg-card text-sm"
+              className="rounded-md border-primary bg-card text-sm"
             />
             <p className="text-xs text-muted-foreground" role={saving ? "status" : undefined}>
               {saving ? "Saving..." : "Ctrl+Enter or leaving the field saves. Esc cancels."}
@@ -586,7 +581,7 @@ export function ClientLinks({ client }: { client: ClientOverviewRow }) {
             )}
           </>
         )}
-      </ul>
+      </GroupedList>
     </section>
   );
 }

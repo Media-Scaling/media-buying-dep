@@ -55,7 +55,7 @@ export function SegmentedControl({
               }
             }}
             className={cn(
-              "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[7px] px-3.5 text-[13px] whitespace-nowrap text-foreground transition-[background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
+              "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-[13px] whitespace-nowrap text-foreground transition-[background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
               active ? "bg-segment font-semibold shadow-segment" : "font-medium hover:bg-fill",
             )}
           >

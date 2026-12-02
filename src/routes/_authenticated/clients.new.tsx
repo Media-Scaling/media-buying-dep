@@ -12,6 +12,7 @@ import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NumberMaskInput } from "@/components/app/metrics";
+import { PageHeader } from "@/components/app/page-band";
 import {
   useClientLookupOptions,
   type LookupFieldState,
@@ -71,7 +72,7 @@ function FieldRow({
   return (
     <li
       className={cn(
-        "flex min-h-[48px] items-center justify-between gap-3 px-4 py-1 transition-colors focus-within:bg-primary-soft/60",
+        "flex min-h-11 items-center justify-between gap-3 px-4 py-1 transition-colors focus-within:bg-primary-soft/60",
         invalid && "bg-destructive-soft/60",
       )}
     >
@@ -244,33 +245,39 @@ function NewClientPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px] space-y-4">
-      <Link
-        to="/clients"
-        className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> Clients
-      </Link>
+    <div className="mx-auto w-full max-w-[560px] space-y-6">
+      <div>
+        <Link
+          to="/clients"
+          className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> Clients
+        </Link>
 
-      <header>
-        <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">New client</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Only the first block is needed. The rest can be filled in later on the client page.
-          {canImport && (
-            <>
-              {" "}
-              <Link
-                to="/clients/import"
-                className="rounded-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
-              >
-                Import CSV
-              </Link>
-            </>
-          )}
-        </p>
-      </header>
+        <div className="mt-2">
+          <PageHeader
+            title="New client"
+            description={
+              <>
+                Only the first block is needed. The rest can be filled in later on the client page.
+                {canImport && (
+                  <>
+                    {" "}
+                    <Link
+                      to="/clients/import"
+                      className="rounded-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      Import CSV
+                    </Link>
+                  </>
+                )}
+              </>
+            }
+          />
+        </div>
+      </div>
 
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-6">
         <ul className={groupClass} aria-label="Required">
           <FieldRow id={id("name")} label="Name" invalid={isMissing("name")}>
             {textInput("name", "Jane Doe", true)}

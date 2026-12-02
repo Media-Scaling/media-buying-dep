@@ -65,14 +65,14 @@ export function AssetsGrid({
               <th
                 scope="col"
                 rowSpan={2}
-                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2.5 text-left align-bottom sm:w-[240px] sm:max-w-[240px] sm:px-4"
+                className="sticky left-0 z-20 w-[150px] max-w-[150px] border-b border-separator bg-sunk px-3 py-2.5 text-left align-bottom sm:w-[240px] sm:max-w-[240px] sm:px-4"
               >
                 Client
               </th>
               <th
                 scope="col"
                 rowSpan={2}
-                className="border-b border-border px-2 py-2.5 text-center align-bottom"
+                className="border-b border-separator bg-sunk px-2 py-2.5 text-center align-bottom"
               >
                 Approved
               </th>
@@ -81,7 +81,7 @@ export function AssetsGrid({
                   key={group.stage}
                   scope="colgroup"
                   colSpan={group.items.length}
-                  className="border-b border-l border-border px-2 pt-2.5 pb-1.5 text-left text-xs font-semibold"
+                  className="border-b border-l border-separator bg-sunk px-2 pt-2.5 pb-1.5 text-left text-xs font-semibold"
                 >
                   <span className="flex items-center gap-1.5">
                     <span
@@ -100,7 +100,7 @@ export function AssetsGrid({
                     key={requirement.id}
                     scope="col"
                     className={cn(
-                      "border-b border-border px-1.5 py-2 text-center text-[12.5px] leading-tight font-semibold whitespace-normal",
+                      "border-b border-separator bg-sunk px-1.5 py-2 text-center text-xs leading-tight font-semibold whitespace-normal",
                       index === 0 && "border-l",
                     )}
                   >
@@ -119,13 +119,13 @@ export function AssetsGrid({
                 <tr key={client.client_id} className={cn("group", paused && "opacity-70")}>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 w-[150px] max-w-[150px] border-b border-border bg-card px-3 py-2 text-left font-normal shadow-[1px_0_0_var(--color-border)] group-last:border-b-0 group-hover:bg-sunk sm:w-[240px] sm:max-w-[240px] sm:px-4"
+                    className="sticky left-0 z-10 w-[150px] max-w-[150px] border-b border-separator bg-card px-3 py-2 text-left font-normal shadow-[1px_0_0_var(--color-border)] group-last:border-b-0 group-hover:bg-sunk sm:w-[240px] sm:max-w-[240px] sm:px-4"
                   >
                     <Link
                       to="/clients/$clientId"
                       params={{ clientId: client.client_id }}
                       search={{ section: "requirements" }}
-                      className="block truncate text-[13.5px] font-bold text-foreground hover:underline"
+                      className="block truncate text-sm font-bold text-foreground hover:underline"
                     >
                       {clientName}
                     </Link>
@@ -142,7 +142,7 @@ export function AssetsGrid({
                       )}
                     </span>
                   </th>
-                  <td className="border-b border-border px-2 py-2 text-center group-last:border-b-0">
+                  <td className="border-b border-separator px-2 py-2 text-center group-last:border-b-0">
                     <span
                       className={cn(
                         "text-[13px] font-medium tabular-nums",
@@ -163,7 +163,7 @@ export function AssetsGrid({
                           <td
                             key={requirement.id}
                             className={cn(
-                              "border-b border-border px-1 py-1.5 group-last:border-b-0",
+                              "border-b border-separator px-1 py-1.5 group-last:border-b-0",
                               index === 0 && "border-l",
                               isCurrent && "bg-primary-soft/40",
                             )}

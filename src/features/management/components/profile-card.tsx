@@ -110,9 +110,9 @@ export function ProfileCard({ profile }: { profile: AccountManager }) {
   return (
     <section
       aria-labelledby="profile-heading"
-      className="w-full max-w-2xl rounded-xl bg-card p-5 shadow-card"
+      className="w-full max-w-2xl rounded-xl bg-card p-4 shadow-card sm:p-5"
     >
-      <h2 id="profile-heading" className="text-[17px] font-semibold tracking-[-0.01em]">
+      <h2 id="profile-heading" className="text-[15px] font-semibold tracking-[-0.01em]">
         Profile
       </h2>
       <p className="mt-1 text-[13px] text-muted-foreground">

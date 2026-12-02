@@ -55,7 +55,7 @@ export function ClientInspector({
         <div className="flex min-w-0 items-center gap-3">
           <InitialsAvatar name={title} size={44} />
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[17px] leading-snug font-bold tracking-[-0.01em]">
+            <h2 id={titleId} className="text-[15px] leading-snug font-semibold tracking-[-0.01em]">
               {title}
             </h2>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -95,7 +95,7 @@ export function ClientInspector({
       <InspectorMetrics clientId={row.client_id} period={period} canWrite={canWrite} />
       <InspectorRequirements row={row} canWrite={canWrite} />
 
-      <div className="flex gap-2.5">
+      <div className="flex flex-wrap gap-2.5">
         <Button asChild className="flex-1">
           <Link to="/clients/$clientId" params={{ clientId: row.client_id }}>
             Open client
@@ -147,9 +147,9 @@ function InspectorMetrics({
     <section aria-label="Period metrics">
       <p className="mb-2 text-[13px] font-semibold text-muted-foreground">{heading}</p>
       {query.isPending ? (
-        <div className="h-[200px] animate-pulse rounded-xl bg-sunk dark:bg-fill" />
+        <div className="h-[200px] animate-pulse rounded-lg bg-sunk dark:bg-fill" />
       ) : query.isError ? (
-        <div role="alert" className="rounded-xl bg-destructive-soft px-3.5 py-3 text-[13px]">
+        <div role="alert" className="rounded-lg bg-destructive-soft px-3.5 py-3 text-[13px]">
           <p className="font-medium text-destructive">Couldn't load this client's metrics.</p>
           <button
             type="button"
@@ -160,7 +160,7 @@ function InspectorMetrics({
           </button>
         </div>
       ) : !current || current.report_count === 0 ? (
-        <div className="rounded-xl bg-sunk px-3.5 py-3 text-[13px] text-muted-foreground dark:bg-fill">
+        <div className="rounded-lg bg-sunk px-3.5 py-3 text-[13px] text-muted-foreground dark:bg-fill">
           No reports in {formatRangeLabel(period.range, period.currentYear)}.
           {canWrite && " Use Add report below."}
         </div>
@@ -168,7 +168,7 @@ function InspectorMetrics({
         <>
           <ul
             className={cn(
-              "overflow-hidden rounded-xl bg-sunk dark:bg-fill [&>li+li]:border-t [&>li+li]:border-separator",
+              "overflow-hidden rounded-lg bg-sunk dark:bg-fill [&>li+li]:border-t [&>li+li]:border-separator",
               query.isFetching && "opacity-70",
             )}
           >

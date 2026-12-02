@@ -22,7 +22,7 @@ export function SortableTh<K extends string>({
   return (
     <th
       aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
-      className={`px-3 py-2.5 text-xs font-semibold whitespace-nowrap ${align === "right" ? "text-right" : "text-left"}`}
+      className={`h-9 px-3 text-xs font-semibold whitespace-nowrap ${align === "right" ? "text-right" : "text-left"}`}
     >
       <button
         type="button"

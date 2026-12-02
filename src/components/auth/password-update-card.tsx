@@ -98,7 +98,11 @@ export function PasswordUpdateCard({
   }
 
   return (
-    <div className={brand ? authCardClass : "w-full max-w-md rounded-xl bg-card p-5 shadow-card"}>
+    <div
+      className={
+        brand ? authCardClass : "w-full max-w-2xl rounded-xl bg-card p-4 shadow-card sm:p-5"
+      }
+    >
       {brand ? (
         <>
           <AuthBrand />
@@ -107,7 +111,7 @@ export function PasswordUpdateCard({
         </>
       ) : (
         <>
-          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
           <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>
         </>
       )}

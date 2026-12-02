@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageHeader } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -56,28 +59,24 @@ function NotificationsPage() {
   const mutationError = markRead.error ?? markAllRead.error;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
-            Notifications
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Account assignments and operational updates for your portfolio.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={unreadCount === 0 || markAllRead.isPending}
-          onClick={() => markAllRead.mutate()}
-        >
-          <CheckCheck className="h-4 w-4" />
-          Mark all as read
-        </Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Notifications"
+        description="Account assignments and operational updates for your portfolio."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={unreadCount === 0 || markAllRead.isPending}
+            onClick={() => markAllRead.mutate()}
+          >
+            <CheckCheck className="h-4 w-4" />
+            Mark all as read
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant={unreadOnly ? "outline" : "default"}
           size="sm"
@@ -95,26 +94,34 @@ function NotificationsPage() {
       </div>
 
       {(error || mutationError) && (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-xl bg-destructive-soft p-4 text-sm font-medium text-destructive"
+        >
           {error ? "Notifications couldn't be loaded." : "Notification status couldn't be updated."}
         </p>
       )}
 
       <div className="overflow-hidden rounded-xl bg-card shadow-card">
-        {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading...</p>}
-        {!isLoading && !error && notifications?.length === 0 && (
-          <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-            <Bell className="h-6 w-6 text-muted-foreground" />
-            <p className="text-sm font-medium">
-              {unreadOnly ? "You're all caught up" : "No notifications yet"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              New client assignments will appear here.
-            </p>
+        {isLoading && (
+          <div className="p-4">
+            <QueryFeedback
+              error={false}
+              loadingLabel="Loading..."
+              errorLabel=""
+              onRetry={() => undefined}
+            />
           </div>
         )}
+        {!isLoading && !error && notifications?.length === 0 && (
+          <EmptyState
+            icon={Bell}
+            title={unreadOnly ? "You're all caught up" : "No notifications yet"}
+            description="New client assignments will appear here."
+          />
+        )}
         {(notifications?.length ?? 0) > 0 && (
-          <ol className="divide-y divide-border">
+          <ol className="divide-y divide-separator">
             {notifications?.map((notification) => {
               const client = notification.client_id
                 ? clientsById.get(notification.client_id)
@@ -124,7 +131,7 @@ function NotificationsPage() {
               return (
                 <li
                   key={notification.id}
-                  className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center ${
+                  className={`flex min-h-11 flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center ${
                     isUnread ? "bg-primary/[0.04]" : ""
                   }`}
                 >

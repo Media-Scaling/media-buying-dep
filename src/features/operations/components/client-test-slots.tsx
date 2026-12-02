@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/app/chip";
 import { EmptyState } from "@/components/app/empty-state";
+import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { useCanWrite } from "@/features/management/queries";
 import { useClientOverviewRow } from "@/features/portfolio/queries";
@@ -52,8 +53,8 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[19px] font-bold tracking-[-0.015em]">Ad tests</h2>
-          <p className="text-xs text-muted-foreground">
+          <SectionTitle title="Ad tests" />
+          <p className="mt-1 text-xs text-muted-foreground">
             {openCount} open · {winners} {winners === 1 ? "winner" : "winners"} · {runs.length}{" "}
             {runs.length === 1 ? "run" : "runs"}
           </p>
@@ -101,13 +102,13 @@ export function ClientTestSlots({ clientId }: { clientId: string }) {
           />
         )}
         {runs.length > 0 && (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-separator">
             {runs.map((run) => {
               const title = adTestTitle(run.test);
               return (
                 <li
                   key={run.id}
-                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+                  className="flex min-h-11 flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">

@@ -316,7 +316,7 @@ export function GlobalSearch({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "grid size-7 shrink-0 place-items-center rounded-[7px]",
+                              "grid size-7 shrink-0 place-items-center rounded-md",
                               active
                                 ? "bg-primary-fill-foreground/20"
                                 : "bg-fill text-muted-foreground",
@@ -327,7 +327,7 @@ export function GlobalSearch({
                         ) : (
                           <InitialsAvatar
                             name={result.avatarName}
-                            className="size-7 rounded-[7px] text-[11px]"
+                            className="size-7 rounded-md text-[11px]"
                           />
                         )}
                         <span className="min-w-0 flex-1">

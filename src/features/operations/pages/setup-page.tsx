@@ -106,7 +106,7 @@ export function SetupPage() {
   const totalCells = counts.total;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageBand
         eyebrow="Clients"
         title="Requirements"
@@ -134,7 +134,7 @@ export function SetupPage() {
           placeholder="Search client or business"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-60 dark:bg-fill"
+          className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
         />
         <PillSelect
           label="Client Partner"

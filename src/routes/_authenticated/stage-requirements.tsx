@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { phaseTone, toneFill } from "@/components/app/status-tone";
@@ -86,9 +87,10 @@ function StageRequirementsPage() {
   }, [query.data]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Settings"
+        eyebrow="Settings"
+        title="Stage requirements"
         description="What each delivery stage needs. When every requirement of a client's current stage is approved, the client moves to the next stage automatically."
       />
 
@@ -104,7 +106,7 @@ function StageRequirementsPage() {
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as RequirementStage)}
-          className="space-y-5"
+          className="space-y-6"
         >
           <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
             <TabsList aria-label="Stages">
@@ -183,9 +185,9 @@ function StagePanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-separator px-4 py-3">
           <span
             aria-hidden="true"
             className={cn("size-2.5 rounded-[3px]", toneFill[phaseTone[stage]])}
@@ -203,14 +205,11 @@ function StagePanel({
         </div>
 
         {active.length === 0 ? (
-          <div className="px-6 py-10 text-center">
-            <ListChecks className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="mt-3 text-sm text-muted-foreground">{NO_REQUIREMENTS_TEXT}</p>
-          </div>
+          <EmptyState compact icon={ListChecks} title={NO_REQUIREMENTS_TEXT} />
         ) : (
-          <ol className="divide-y divide-border">
+          <ol className="divide-y divide-separator">
             {active.map((entry, index) => (
-              <li key={entry.id} className="px-4 py-2.5">
+              <li key={entry.id} className="min-h-11 px-4 py-2.5">
                 {editingId === entry.id ? (
                   <RenameRow
                     entry={entry}
@@ -281,7 +280,7 @@ function StagePanel({
 
       {archived.length > 0 && (
         <Collapsible className="overflow-hidden rounded-xl bg-card shadow-card">
-          <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
+          <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
             <ChevronRight
               className="size-4 transition-transform group-data-[state=open]:rotate-90"
               aria-hidden="true"
@@ -289,9 +288,9 @@ function StagePanel({
             Deleted · {archived.length}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="divide-y divide-border border-t border-border">
+            <ul className="divide-y divide-separator border-t border-separator">
               {archived.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-2 px-4 py-2.5">
+                <li key={entry.id} className="flex min-h-11 items-center gap-2 px-4 py-2.5">
                   <p className="min-w-0 flex-1 truncate text-sm font-semibold text-muted-foreground">
                     {entry.name}
                   </p>
@@ -362,7 +361,7 @@ function AddRow({ stage, mutations }: { stage: RequirementStage; mutations: Muta
   return (
     <form
       onSubmit={submit}
-      className="flex flex-wrap items-center gap-2 border-t border-border bg-sunk/50 px-4 py-3 dark:bg-fill/40"
+      className="flex flex-wrap items-center gap-2 border-t border-separator bg-sunk/50 px-4 py-3 dark:bg-fill/40"
     >
       <label htmlFor={id} className="sr-only">
         New requirement for {stage}

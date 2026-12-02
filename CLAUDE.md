@@ -22,7 +22,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 2. Quick fixes: C12, C18, C13 + C8 (done, v1.0.009).
 3. Process: C6, then C16 (done, v1.0.010; F5 sidebar shipped with it).
 4. Data: C15 together with C11 (done, v1.0.011), C19 + C20 and C21 (done, v1.0.012), C17 (done, v1.0.013).
-5. Design: C14, then C1.
+5. Design: C14 (done, v1.0.015), then C1 (done, v1.0.016).
 6. Pending decisions and cleanup: C7, C9, C10.
 7. Features, only after the fixes: F4, F11, F5, then F1, F3, F2, then F10, F6, F7.
 
@@ -30,7 +30,7 @@ Status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decision b
 
 | # | Item | Status | Notes |
 |---|---|---|---|
-| C1 | Design review of every screen (phase 4) | Planned | Visual reference in `C:\Projetos\Media Scaling\contexto\design-media-buying-hub.md`. |
+| C1 | Design review of every screen (phase 4) | Done 2026-12-01 (v1.0.016) | Visual reference in `C:\Projetos\Media Scaling\contexto\design-media-buying-hub.md`. Approved 2026-12-01 (mock https://claude.ai/artifact/Ya8YQsP2h18hyrz6wQmb9M): one layout standard for every screen (24px between page sections, 12px section title to content, 3 heading levels, one card, list row, table, filter row and stat grid); visual only, no logic changes. |
 | C2 | Clicking a client name in the Clients list scrolls the page to the top | Done 2026-11-25 (v1.0.001) | Opening/closing the inspector no longer resets scroll. |
 | C3 | No free text in the client process: the flow is the fixed, linear stage sequence | Done 2026-11-30 (v1.0.008) | Decided 2026-11-30: Next step, Missing from client and Notes leave the UI (no per-stage options, no "waiting on client" flag). Columns stay in the database until C10. Needs attention turned off entirely (migration 0013) until C9. |
 | C4 | Close Model as an option menu (like Niche) | Done 2026-11-30 (v1.0.007) | List: Application, Webinar, VSL, Challenge, Workshop, DM / Chat (replaces 1 Call / 2 Calls). Managed in Settings > Client lists. Migration 0012. Old `clients.close_model` column still to drop (destructive, needs OK). |

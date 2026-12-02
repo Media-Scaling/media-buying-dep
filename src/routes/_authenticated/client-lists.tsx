@@ -13,7 +13,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Chip } from "@/components/app/chip";
+import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
+import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -112,7 +115,13 @@ const COPY: Record<ListKind, ListCopy> = {
 /** Max names per import call (import_client_partners, _niches, _close_models, _crms). */
 const IMPORT_MAX = 500;
 
-type ListQuery = { data: LookupEntry[] | undefined; isPending: boolean; error: Error | null };
+type ListQuery = {
+  data: LookupEntry[] | undefined;
+  isPending: boolean;
+  error: Error | null;
+  isFetching?: boolean;
+  refetch?: () => unknown;
+};
 type ListMutations = ReturnType<typeof useLookupMutations>;
 
 function errorMessage(error: unknown) {
@@ -155,19 +164,22 @@ function ClientListsPage() {
   }, [clientsQuery.data]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Settings"
+        eyebrow="Settings"
+        title="Client lists"
         description="The lists offered on every client. Archive entries you no longer use: clients that have them keep them."
       />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as ListKind)} className="space-y-5">
-        <TabsList aria-label="Lists" className="max-w-full flex-wrap">
-          <TabsTrigger value="client_partners">Client Partners</TabsTrigger>
-          <TabsTrigger value="niches">Niches</TabsTrigger>
-          <TabsTrigger value="close_models">Close models</TabsTrigger>
-          <TabsTrigger value="crms">CRMs</TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as ListKind)} className="space-y-6">
+        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <TabsList aria-label="Lists">
+            <TabsTrigger value="client_partners">Client Partners</TabsTrigger>
+            <TabsTrigger value="niches">Niches</TabsTrigger>
+            <TabsTrigger value="close_models">Close models</TabsTrigger>
+            <TabsTrigger value="crms">CRMs</TabsTrigger>
+          </TabsList>
+        </div>
         <TabsContent value="client_partners" className="mt-0">
           <LookupListPanel
             kind="client_partners"
@@ -275,14 +287,25 @@ function LookupListPanel({
   }
 
   if (query.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading {copy.manyLower}...</p>;
+    return (
+      <QueryFeedback
+        error={false}
+        loadingLabel={`Loading ${copy.manyLower}...`}
+        errorLabel=""
+        onRetry={() => undefined}
+      />
+    );
   }
 
   if (query.error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive">
-        Couldn't load the {copy.manyLower}: {query.error.message}
-      </div>
+      <QueryFeedback
+        error
+        loadingLabel=""
+        errorLabel={`Couldn't load the ${copy.manyLower}: ${query.error.message}`}
+        onRetry={() => void query.refetch?.()}
+        retrying={query.isFetching ?? false}
+      />
     );
   }
 
@@ -300,31 +323,33 @@ function LookupListPanel({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-6">
+      <StatGrid count={3}>
         <SummaryCard label={`Active ${copy.manyLower}`} value={String(active.length)} />
         <SummaryCard label="Archived" value={String(archived.length)} />
         <SummaryCard label="Clients assigned" value={usageLoading ? "…" : String(assigned)} />
-      </div>
+      </StatGrid>
 
       {active.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
-          <ListOrdered className="mx-auto size-8 text-muted-foreground" />
-          <h2 className="mt-3 text-base font-semibold">No active {copy.manyLower}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add them one by one or paste a whole list.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">{actions}</div>
+        <div className="rounded-xl bg-card shadow-card">
+          <EmptyState
+            icon={ListOrdered}
+            title={`No active ${copy.manyLower}`}
+            description="Add them one by one or paste a whole list."
+            action={<div className="flex flex-wrap justify-center gap-2">{actions}</div>}
+          />
         </div>
       ) : (
         <section className="overflow-hidden rounded-xl bg-card shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <p className="text-xs font-semibold text-muted-foreground">Active · {active.length}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-separator px-4 py-3">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
+              Active · {active.length}
+            </h2>
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
-          <ol className="divide-y divide-border">
+          <ol className="divide-y divide-separator">
             {active.map((entry, index) => (
-              <li key={entry.id} className="px-4 py-2.5">
+              <li key={entry.id} className="min-h-11 px-4 py-2.5">
                 {editingId === entry.id ? (
                   <RenameRow
                     entry={entry}
@@ -394,14 +419,14 @@ function LookupListPanel({
 
       {archived.length > 0 && (
         <Collapsible className="overflow-hidden rounded-xl bg-card shadow-card">
-          <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none">
+          <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none">
             <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />
             Archived · {archived.length}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="divide-y divide-border border-t border-border">
+            <ul className="divide-y divide-separator border-t border-separator">
               {archived.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-2 px-4 py-2.5">
+                <li key={entry.id} className="flex min-h-11 items-center gap-2 px-4 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-muted-foreground">
                       {entry.name}

@@ -63,7 +63,7 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
                   aria-hidden="true"
                   className={cn("size-2.5 rounded-[3px]", toneFill[phaseTone[phase]])}
                 />
-                <h2 className="flex-1 truncate text-[13px] font-semibold tracking-normal">
+                <h2 className="flex-1 truncate text-[15px] leading-snug font-semibold tracking-[-0.01em]">
                   {columnTitle(phase)}
                 </h2>
                 <span className="rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums dark:bg-elevated">
@@ -72,7 +72,7 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
               </div>
               <div className="flex min-h-[132px] flex-1 flex-col gap-2 px-2 pb-2">
                 {cards.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-separator px-3 py-6 text-center text-xs text-muted-foreground">
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg bg-card/50 px-3 py-6 text-center text-xs text-muted-foreground">
                     <Inbox className="mb-1.5 h-4 w-4 opacity-60" aria-hidden="true" />
                     No clients here
                   </div>
@@ -103,9 +103,7 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13.5px] leading-snug font-semibold">
-            {row.business || row.name}
-          </p>
+          <p className="truncate text-sm leading-snug font-semibold">{row.business || row.name}</p>
           <p className="truncate text-xs text-muted-foreground">
             {row.business ? row.name : "No business set"}
           </p>

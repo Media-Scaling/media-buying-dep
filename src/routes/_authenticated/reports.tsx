@@ -14,7 +14,7 @@ import type { ClientPerformance, MetricKey } from "@/features/media-buying/perfo
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { EmptyState } from "@/components/app/empty-state";
 import { MetricDelta } from "@/components/app/metric-delta";
-import { PageHeader } from "@/components/app/page-band";
+import { PageHeader, SectionTitle } from "@/components/app/page-band";
 import { PeriodControls } from "@/components/app/period-controls";
 import { compareLabel, usePeriodState, type PeriodState } from "@/components/app/use-period-state";
 import { QueryFeedback } from "@/components/app/query-feedback";
@@ -161,37 +161,35 @@ function ClientTable({ period }: { period: PeriodState }) {
 
   return (
     <section aria-labelledby="reports-clients" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="reports-clients"
-          className="text-[19px] leading-tight font-bold tracking-[-0.015em] sm:text-[22px]"
-        >
-          By client
-        </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            type="search"
-            aria-label="Search clients"
-            placeholder="Search by client or business"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
-          />
-          <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={onlyMissing}
-              onChange={(e) => setOnlyMissing(e.target.checked)}
-              className="size-4 accent-[var(--primary)]"
+      <SectionTitle
+        id="reports-clients"
+        title="Clients"
+        aside={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              aria-label="Search clients"
+              placeholder="Search by client or business"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
             />
-            Only clients without a report
-          </label>
-        </div>
-      </div>
+            <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={onlyMissing}
+                onChange={(e) => setOnlyMissing(e.target.checked)}
+                className="size-4 accent-[var(--primary)]"
+              />
+              Only clients without a report
+            </label>
+          </div>
+        }
+      />
 
       <div className="overflow-x-auto rounded-xl bg-card shadow-card">
         <table className={cn("w-full min-w-[1080px] text-sm", query.isFetching && "opacity-70")}>
-          <thead className="border-b border-border text-left">
+          <thead className="border-b border-separator bg-sunk text-left">
             <tr>
               <SortableTh
                 label="Client"
@@ -219,10 +217,7 @@ function ClientTable({ period }: { period: PeriodState }) {
                     onSort={toggleSort}
                   />
                 ) : (
-                  <th
-                    key={column.key}
-                    className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap"
-                  >
+                  <th key={column.key} className="h-9 px-3 text-xs font-semibold whitespace-nowrap">
                     {label}
                   </th>
                 );
@@ -283,7 +278,7 @@ function ClientTable({ period }: { period: PeriodState }) {
               return (
                 <tr
                   key={performance.client_id}
-                  className="border-b border-border last:border-0 hover:bg-muted/40"
+                  className="border-b border-separator transition-colors last:border-0 hover:bg-muted/40"
                 >
                   <td className="px-3 py-2.5">
                     <Link
@@ -298,7 +293,7 @@ function ClientTable({ period }: { period: PeriodState }) {
                       <span className="block text-[11px] text-muted-foreground">{client.name}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">
                     {reported ? (
                       <span className={cn(current.isPartial && "font-medium text-warning")}>
                         {current.covered_days}/{current.days} days
@@ -310,10 +305,7 @@ function ClientTable({ period }: { period: PeriodState }) {
                   {TABLE_METRICS.map((column) => {
                     const info = metricInfo(column.key);
                     return (
-                      <td
-                        key={column.key}
-                        className="px-3 py-2.5 text-xs whitespace-nowrap tabular-nums"
-                      >
+                      <td key={column.key} className="px-3 py-2.5 whitespace-nowrap tabular-nums">
                         <span className={cn(!reported && "text-muted-foreground")}>
                           {formatMetricValue(current[column.key], info.format)}
                         </span>

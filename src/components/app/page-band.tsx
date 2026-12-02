@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StatCard, StatGrid, type StatTone } from "@/components/app/stat-card";
+import { cn } from "@/lib/utils";
 
 export type BandStat = {
   label: string;
@@ -25,7 +26,7 @@ function LargeTitle({ eyebrow, title, description, actions }: TitleProps) {
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="mt-0.5 text-[28px] leading-[1.15] font-bold tracking-[-0.022em] sm:text-[34px]">
+        <h1 className="mt-0.5 text-[28px] leading-[1.15] font-bold tracking-[-0.022em] break-words sm:text-[34px]">
           {title}
         </h1>
         {description && (
@@ -55,7 +56,7 @@ export function PageBand({
 }) {
   const count = stats?.length ?? 0;
   return (
-    <section className="space-y-5">
+    <section className="space-y-6">
       <LargeTitle eyebrow={eyebrow} title={title} description={description} actions={actions} />
       {stats && count > 0 && (
         <StatGrid count={count}>
@@ -70,9 +71,7 @@ export function PageBand({
           ))}
         </StatGrid>
       )}
-      {children && (
-        <div className="rounded-xl bg-card px-4 py-4 shadow-card sm:px-5">{children}</div>
-      )}
+      {children && <div className="rounded-xl bg-card p-4 shadow-card sm:p-5">{children}</div>}
     </section>
   );
 }
@@ -90,17 +89,49 @@ export function PageHeader(props: TitleProps) {
 export function SectionTitle({
   title,
   aside,
+  id,
 }: {
   eyebrow?: string | undefined;
   title: string;
   aside?: ReactNode;
+  /** Optional id on the heading, for a section's aria-labelledby. */
+  id?: string | undefined;
 }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 className="text-[19px] leading-tight font-bold tracking-[-0.015em] sm:text-[22px]">
+      <h2
+        id={id}
+        className="text-[19px] leading-tight font-bold tracking-[-0.015em] sm:text-[22px]"
+      >
         {title}
       </h2>
       {aside}
     </div>
+  );
+}
+
+/**
+ * Card title (15px/600): the third and smallest heading level, used inside a
+ * surface card or its header strip. Renders an h2 by default; pass `as="h3"`
+ * when the card sits under a SectionTitle.
+ */
+export function CardTitle({
+  children,
+  as: Tag = "h2",
+  className,
+  id,
+}: {
+  children: ReactNode;
+  as?: "h2" | "h3";
+  className?: string | undefined;
+  id?: string | undefined;
+}) {
+  return (
+    <Tag
+      id={id}
+      className={cn("text-[15px] leading-snug font-semibold tracking-[-0.01em]", className)}
+    >
+      {children}
+    </Tag>
   );
 }

@@ -56,9 +56,9 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <section className="overflow-hidden rounded-xl bg-card shadow-card">
-        <div className="space-y-4 p-[18px] sm:p-5">
+        <div className="space-y-3 p-4 sm:p-5">
           <SectionTitle title={current ? `${current} requirements` : "Requirements"} />
           <p className="text-xs text-muted-foreground">
             {phase === "Paused"
@@ -73,7 +73,7 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
         </div>
 
         {query.isPending || query.isError ? (
-          <div className="border-t border-border p-5">
+          <div className="border-t border-separator p-4 sm:p-5">
             <QueryFeedback
               error={query.isError}
               loadingLabel="Loading requirements..."
@@ -92,7 +92,7 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
           ) : (
             <EmptyState
               compact
-              className="border-t border-border"
+              className="border-t border-separator"
               icon={ListChecks}
               title={`No requirements in ${current}`}
               description={NO_REQUIREMENTS_TEXT}
@@ -106,7 +106,7 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
           defaultOpen={current === null}
           className="overflow-hidden rounded-xl bg-card shadow-card"
         >
-          <CollapsibleTrigger className="group flex w-full items-center gap-2 px-[18px] py-3.5 text-left text-[13px] font-semibold transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none sm:px-5">
+          <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-semibold transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
             <ChevronRight
               className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
               aria-hidden="true"
@@ -118,8 +118,8 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
           </CollapsibleTrigger>
           <CollapsibleContent>
             {otherGroups.map((group) => (
-              <div key={group.stage} className="border-t border-border">
-                <div className="flex items-center gap-2 bg-sunk px-[18px] py-2 sm:px-5 dark:bg-fill">
+              <div key={group.stage} className="border-t border-separator">
+                <div className="flex items-center gap-2 bg-sunk px-4 py-2 dark:bg-fill">
                   <span
                     aria-hidden="true"
                     className={cn("size-2.5 rounded-[3px]", toneFill[phaseTone[group.stage]])}
@@ -161,7 +161,7 @@ function RequirementRows({
     <>
       <div
         className={cn(
-          "hidden grid-cols-[200px_150px_minmax(0,1fr)_minmax(0,0.8fr)] gap-4 border-b border-border px-5 py-2 text-xs font-semibold text-muted-foreground lg:grid",
+          "hidden h-9 grid-cols-[200px_150px_minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-4 border-b border-separator bg-sunk px-4 text-xs font-semibold text-muted-foreground lg:grid",
           bordered && "border-t",
         )}
       >
@@ -171,7 +171,10 @@ function RequirementRows({
         <span>Note</span>
       </div>
       <ul
-        className={cn("divide-y divide-border", bordered && "border-t border-border lg:border-t-0")}
+        className={cn(
+          "divide-y divide-separator",
+          bordered && "border-t border-separator lg:border-t-0",
+        )}
       >
         {rows.map((row) => (
           <RequirementRow
@@ -198,7 +201,7 @@ function RequirementRow({
   const label = row.stage_requirements.name;
   const href = row.link ? linkHref(row.link) : null;
   return (
-    <li className="grid grid-cols-1 gap-2.5 px-[18px] py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5 lg:grid-cols-[200px_150px_minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-4">
+    <li className="grid min-h-11 grid-cols-1 gap-2.5 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[200px_150px_minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-4">
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate text-sm font-bold">{label}</span>
         {href && (

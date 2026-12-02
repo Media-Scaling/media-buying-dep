@@ -1,3 +1,7 @@
+import { History } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { SectionTitle } from "@/components/app/page-band";
+import { QueryFeedback } from "@/components/app/query-feedback";
 import { useClientAssignmentHistory } from "@/features/portfolio/queries";
 import {
   adTestRunEventTitle,
@@ -55,7 +59,7 @@ export function ClientAssignmentHistory({
   clientId: string;
   accountManagers: AccountManager[];
 }) {
-  const { data, isLoading, error } = useClientAssignmentHistory(clientId);
+  const { data, isLoading, error, refetch, isFetching } = useClientAssignmentHistory(clientId);
   const events = data ?? [];
   const amById = new Map(accountManagers.map((am) => [am.id, am]));
   const amName = (id: string | null) => {
@@ -65,9 +69,9 @@ export function ClientAssignmentHistory({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div>
-        <h2 className="text-[19px] font-bold tracking-[-0.015em]">Activity history</h2>
+        <SectionTitle title="Activity history" />
         <p className="mt-1 text-xs text-muted-foreground">
           Immutable database record of every change to this client, its requirements and ad tests
           (who, what, old → new), newest first.
@@ -75,19 +79,28 @@ export function ClientAssignmentHistory({
       </div>
 
       <div className="rounded-xl bg-card shadow-card">
-        {isLoading && <p className="px-4 py-3 text-sm text-muted-foreground">Loading...</p>}
-        {error && (
-          <p className="px-4 py-3 text-sm text-destructive">Activity history couldn't be loaded.</p>
+        {(isLoading || error) && (
+          <div className="p-4">
+            <QueryFeedback
+              error={Boolean(error)}
+              loadingLabel="Loading..."
+              errorLabel="Activity history couldn't be loaded."
+              onRetry={() => void refetch()}
+              retrying={isFetching}
+            />
+          </div>
         )}
         {!isLoading && !error && events.length === 0 && (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            No tracked activity recorded for this client.
-          </p>
+          <EmptyState
+            compact
+            icon={History}
+            title="No tracked activity recorded for this client."
+          />
         )}
         {events.length > 0 && (
-          <ol className="divide-y divide-border">
+          <ol className="divide-y divide-separator">
             {events.map((event) => (
-              <li key={event.id} className="flex gap-3 px-4 py-3">
+              <li key={event.id} className="flex min-h-11 gap-3 px-4 py-2.5">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{eventDescription(event, amName)}</p>

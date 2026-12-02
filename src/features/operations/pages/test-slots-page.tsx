@@ -7,6 +7,7 @@ import { Chip } from "@/components/app/chip";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 import { useCanWrite } from "@/features/management/queries";
 import { useClientOverview } from "@/features/portfolio/queries";
@@ -126,7 +127,7 @@ export function TestSlotsPage({ openTestId }: { openTestId?: string | undefined 
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Ad tests"
         description="Reusable test ideas. Each run belongs to one client; once it ends as Winner or Loser, the test can run again for another client."
@@ -152,7 +153,7 @@ export function TestSlotsPage({ openTestId }: { openTestId?: string | undefined 
 
       {loaded && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatGrid count={4}>
             <SummaryCard label="Tests" value={String(active.length)} />
             <SummaryCard
               label="Ideas"
@@ -166,7 +167,7 @@ export function TestSlotsPage({ openTestId }: { openTestId?: string | undefined 
               label="Winning runs"
               value={String(tests.reduce((sum, test) => sum + test.winner_count, 0))}
             />
-          </div>
+          </StatGrid>
 
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -175,7 +176,7 @@ export function TestSlotsPage({ openTestId }: { openTestId?: string | undefined 
               placeholder="Search angle, hook, client or campaign"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-8 w-full sm:w-72"
+              className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
             />
             <select
               aria-label="Status"
@@ -237,7 +238,7 @@ export function TestSlotsPage({ openTestId }: { openTestId?: string | undefined 
                 }
               />
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-separator">
                 {rows.map((test) => (
                   <AdTestRow
                     key={test.test_id}
@@ -337,7 +338,7 @@ function AdTestRow({
 
   return (
     <li id={`ad-test-${test.test_id}`} className={cn(highlighted && "bg-primary-soft/40")}>
-      <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:gap-4">
+      <div className="flex min-h-11 flex-col gap-3 px-4 py-2.5 lg:flex-row lg:items-center lg:gap-4">
         <button
           type="button"
           onClick={onToggle}
@@ -505,40 +506,43 @@ function RunHistory({
   }
   if (runs.length === 0) {
     return (
-      <p className="rounded-lg bg-muted/50 px-3 py-3 text-sm text-muted-foreground">
+      <p className="rounded-lg bg-sunk px-3 py-3 text-sm text-muted-foreground">
         No runs yet. Start a run to test this idea with a client.
       </p>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full min-w-[860px] text-xs">
+    <div className="overflow-x-auto rounded-lg bg-sunk">
+      <table className="w-full min-w-[960px] text-sm">
         <caption className="sr-only">Runs of this test, open first</caption>
-        <thead className="bg-muted/40 text-left text-muted-foreground">
+        <thead className="border-b border-separator text-left text-muted-foreground">
           <tr>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="h-9 px-3 font-semibold">
               Client
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="h-9 px-3 font-semibold">
               Dates
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="h-9 px-3 font-semibold">
               Status
             </th>
             {["Spend", "Leads", "Booked", "Sales", "Revenue", "CPL", "ROAS"].map((label) => (
-              <th key={label} scope="col" className="px-3 py-2 text-right font-medium">
+              <th key={label} scope="col" className="h-9 px-3 text-right font-semibold">
                 {label}
               </th>
             ))}
-            <th scope="col" className="px-3 py-2">
+            <th scope="col" className="h-9 px-3">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {runs.map((run) => (
-            <tr key={run.id} className="border-t border-border">
-              <td className="px-3 py-2">
+            <tr
+              key={run.id}
+              className="border-t border-separator transition-colors hover:bg-muted/40"
+            >
+              <td className="px-3 py-2.5">
                 <Link
                   to="/clients/$clientId"
                   params={{ clientId: run.client_id }}
@@ -548,20 +552,20 @@ function RunHistory({
                   {run.client_name}
                 </Link>
               </td>
-              <td className="px-3 py-2 whitespace-nowrap">{runDateLabel(run)}</td>
-              <td className="px-3 py-2">
+              <td className="px-3 py-2.5 whitespace-nowrap">{runDateLabel(run)}</td>
+              <td className="px-3 py-2.5">
                 <Chip tone={adTestStatusTone[run.status]}>{run.status}</Chip>
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(run.spend)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatInteger(run.leads)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatCurrency(run.spend)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatInteger(run.leads)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">
                 {formatInteger(run.booked_calls)}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatInteger(run.sales)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(run.revenue)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(run.cpl)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatRoasValue(run.roas)}</td>
-              <td className="px-3 py-2 text-right">
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatInteger(run.sales)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatCurrency(run.revenue)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatCurrency(run.cpl)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatRoasValue(run.roas)}</td>
+              <td className="px-3 py-2.5 text-right">
                 <Button type="button" size="sm" variant="ghost" onClick={() => onOpenRun(run)}>
                   {canWrite ? "Edit" : "View"}
                   <span className="sr-only"> run for {run.client_name}</span>

@@ -76,7 +76,7 @@ function TopLink({
       aria-current={active ? "page" : undefined}
       title={collapsed ? label : undefined}
       className={cn(
-        "flex items-center rounded-[7px] text-[13px] transition-colors",
+        "flex items-center rounded-md text-[13px] transition-colors",
         itemFocus,
         collapsed ? "mx-auto size-9 justify-center" : "h-[30px] gap-2.5 px-2.5",
         active
@@ -117,7 +117,7 @@ function MenuGroup({
         aria-expanded={open}
         aria-controls={listId}
         className={cn(
-          "flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent",
+          "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent",
           itemFocus,
           containsActive && "font-semibold",
         )}
@@ -147,7 +147,7 @@ function MenuGroup({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-[28px] items-center rounded-[7px] px-2.5 text-[13px] transition-colors",
+                  "flex h-[28px] items-center rounded-md px-2.5 text-[13px] transition-colors",
                   itemFocus,
                   active
                     ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground"

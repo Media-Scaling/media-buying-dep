@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/empty-state";
+import { PageHeader } from "@/components/app/page-band";
 import { ClientAssignmentHistory } from "@/components/client/client-assignment-history";
 import { ClientOverviewTab } from "@/components/client/client-overview-tab";
 import { ClientPerformance } from "@/components/client/client-performance";
@@ -137,7 +138,7 @@ function ClientDetailPage() {
 
   if (clientQuery.isPending)
     return (
-      <div className="space-y-5" aria-busy="true" aria-label="Loading client">
+      <div className="space-y-6" aria-busy="true" aria-label="Loading client">
         <div className="h-4 w-16 animate-pulse rounded bg-fill" />
         <div className="space-y-2">
           <div className="h-9 w-64 max-w-full animate-pulse rounded-lg bg-fill" />
@@ -183,70 +184,72 @@ function ClientDetailPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
         <Link to="/clients" className={linkClass}>
           <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> Clients
         </Link>
 
-        <header className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="min-w-0">
-            <h1 className="text-[28px] leading-[1.1] font-bold tracking-[-0.025em] break-words sm:text-[32px]">
-              {client.name}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-muted-foreground">
-              {subtitle && <span className="min-w-0 break-words">{subtitle}</span>}
-              <span className="inline-flex items-center gap-1.5 text-foreground">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-2 shrink-0 rounded-full",
-                    clientStatusDot(status?.color ?? client.status_color),
-                  )}
-                />
-                <span className="sr-only">Status: </span>
-                {status?.name ?? client.status_name}
+        <div className="mt-2">
+          <PageHeader
+            title={client.name}
+            description={
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {subtitle && <span className="min-w-0 break-words">{subtitle}</span>}
+                <span className="inline-flex items-center gap-1.5 text-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      clientStatusDot(status?.color ?? client.status_color),
+                    )}
+                  />
+                  <span className="sr-only">Status: </span>
+                  {status?.name ?? client.status_name}
+                </span>
               </span>
-            </p>
-          </div>
-          {(canWrite || canDelete) && (
-            <div className="flex shrink-0 items-center gap-2">
-              {canWrite && (
-                <Button asChild variant="outline">
-                  <Link
-                    to="/clients/$clientId"
-                    params={{ clientId }}
-                    search={{ section: "results", addReport: 1 }}
-                  >
-                    Log report
-                  </Link>
-                </Button>
-              )}
-              {canDelete && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label="More client actions"
-                    >
-                      <Ellipsis />
+            }
+            actions={
+              canWrite || canDelete ? (
+                <>
+                  {canWrite && (
+                    <Button asChild variant="outline">
+                      <Link
+                        to="/clients/$clientId"
+                        params={{ clientId }}
+                        search={{ section: "results", addReport: 1 }}
+                      >
+                        Log report
+                      </Link>
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem
-                      onSelect={() => void removeClient()}
-                      className="text-destructive focus:text-destructive"
-                    >
-                      <Trash2 /> Delete client
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-          )}
-        </header>
+                  )}
+                  {canDelete && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="More client actions"
+                        >
+                          <Ellipsis />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem
+                          onSelect={() => void removeClient()}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 /> Delete client
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </>
+              ) : undefined
+            }
+          />
+        </div>
 
         <div className="mt-5 space-y-2">
           <StageTrack phase={client.phase} />
@@ -257,7 +260,7 @@ function ClientDetailPage() {
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as ClientPageSection)}
-        className="space-y-5"
+        className="space-y-6"
       >
         <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
           <TabsList

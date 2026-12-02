@@ -102,7 +102,7 @@ export function PerformanceMonthCard({
     month?.cpl != null && month.previous_cpl != null ? month.cpl - month.previous_cpl : null;
 
   return (
-    <section className="rounded-xl bg-card shadow-card p-4">
+    <section className="rounded-xl bg-card p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">
@@ -250,29 +250,29 @@ export function ReportHistoryTable({
 
   return (
     <section className="overflow-hidden rounded-xl bg-card shadow-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
-        <h3 className="text-sm font-semibold">Logged reports</h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-separator px-4 py-3">
+        <h3 className="text-[15px] font-semibold tracking-[-0.01em]">Logged reports</h3>
         <p className="max-w-2xl text-xs text-muted-foreground">{OVERLAP_RULE_TEXT}</p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border text-left">
+        <table className="w-full min-w-[1280px] text-sm">
+          <thead className="border-b border-separator bg-sunk text-left">
             <tr>
-              <th className="px-4 py-2 font-medium">Period</th>
-              <th className="px-3 py-2 font-medium">Counted</th>
-              <th className="px-3 py-2 text-right font-medium">Spend</th>
-              <th className="px-3 py-2 text-right font-medium">Impr.</th>
-              <th className="px-3 py-2 text-right font-medium">Clicks</th>
-              <th className="px-3 py-2 text-right font-medium">CTR</th>
-              <th className="px-3 py-2 text-right font-medium">Page views</th>
-              <th className="px-3 py-2 text-right font-medium">Leads</th>
-              <th className="px-3 py-2 text-right font-medium">CPL</th>
-              <th className="px-3 py-2 text-right font-medium">Booked</th>
-              <th className="px-3 py-2 text-right font-medium">Cost/booked</th>
-              <th className="px-3 py-2 text-right font-medium">Sales</th>
-              <th className="px-3 py-2 text-right font-medium">Revenue</th>
-              <th className="px-3 py-2 text-right font-medium">ROAS</th>
-              <th className="px-3 py-2" aria-label="Actions" />
+              <th className="h-9 px-3 font-semibold">Period</th>
+              <th className="h-9 px-3 font-semibold">Counted</th>
+              <th className="h-9 px-3 text-right font-semibold">Spend</th>
+              <th className="h-9 px-3 text-right font-semibold">Impr.</th>
+              <th className="h-9 px-3 text-right font-semibold">Clicks</th>
+              <th className="h-9 px-3 text-right font-semibold">CTR</th>
+              <th className="h-9 px-3 text-right font-semibold">Page views</th>
+              <th className="h-9 px-3 text-right font-semibold">Leads</th>
+              <th className="h-9 px-3 text-right font-semibold">CPL</th>
+              <th className="h-9 px-3 text-right font-semibold">Booked</th>
+              <th className="h-9 px-3 text-right font-semibold">Cost/booked</th>
+              <th className="h-9 px-3 text-right font-semibold">Sales</th>
+              <th className="h-9 px-3 text-right font-semibold">Revenue</th>
+              <th className="h-9 px-3 text-right font-semibold">ROAS</th>
+              <th className="h-9 px-3" aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -286,16 +286,16 @@ export function ReportHistoryTable({
               return (
                 <Fragment key={report.id}>
                   <tr
-                    className={`cursor-pointer border-b border-border last:border-0 hover:bg-muted/40 ${notCounted ? "text-muted-foreground" : ""}`}
+                    className={`cursor-pointer border-b border-separator transition-colors last:border-0 hover:bg-muted/40 ${notCounted ? "text-muted-foreground" : ""}`}
                     onClick={() => onToggle(report.id)}
                   >
-                    <td className="whitespace-nowrap px-4 py-2.5 font-medium">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-medium">
                       <span className="mr-2 text-xs text-muted-foreground">
                         {isOpen ? "▾" : "▸"}
                       </span>
                       {formatReportPeriod(report.period, report.period_end)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                       {notCounted ? (
                         <span className="text-muted-foreground">Not counted</span>
                       ) : partly ? (
@@ -337,8 +337,8 @@ export function ReportHistoryTable({
                     </td>
                   </tr>
                   {isOpen && (
-                    <tr className="border-b border-border bg-muted/20 last:border-0">
-                      <td colSpan={15} className="px-4 py-3">
+                    <tr className="border-b border-separator last:border-0">
+                      <td colSpan={15} className="px-3 py-2.5">
                         <ReportDetails
                           report={report}
                           replacedBy={(reportCoverage?.replacedBy ?? [])
@@ -360,9 +360,7 @@ export function ReportHistoryTable({
 }
 
 function Num({ children }: { children: React.ReactNode }) {
-  return (
-    <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums">{children}</td>
-  );
+  return <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{children}</td>;
 }
 
 function ReportDetails({
@@ -376,7 +374,7 @@ function ReportDetails({
 }) {
   const { data: campaigns, isLoading } = useReportCampaigns(report.id);
   return (
-    <div className="space-y-2 text-xs">
+    <div className="space-y-2 text-[13px]">
       {replacedBy.length > 0 && (
         <p className="text-muted-foreground">
           {notCounted ? "All" : "Some"} of these days come from more specific report
@@ -393,59 +391,59 @@ function ReportDetails({
         <p className="text-muted-foreground">No campaign-level breakdown for this report.</p>
       )}
       {!!(campaigns ?? []).length && (
-        <div className="overflow-x-auto rounded-xl bg-card shadow-card">
-          <table className="w-full">
-            <thead className="text-left">
+        <div className="overflow-x-auto rounded-lg bg-sunk">
+          <table className="w-full min-w-[960px] text-sm">
+            <thead className="border-b border-separator text-left">
               <tr>
-                <th className="px-3 py-1.5">Campaign</th>
-                <th className="px-3 py-1.5 text-right">Spend</th>
-                <th className="px-3 py-1.5 text-right">Impr.</th>
-                <th className="px-3 py-1.5 text-right">Clicks</th>
-                <th className="px-3 py-1.5 text-right">CTR</th>
-                <th className="px-3 py-1.5 text-right">Page views</th>
-                <th className="px-3 py-1.5 text-right">Leads</th>
-                <th className="px-3 py-1.5 text-right">CPL</th>
-                <th className="px-3 py-1.5 text-right">Booked</th>
-                <th className="px-3 py-1.5 text-right">Sales</th>
-                <th className="px-3 py-1.5 text-right">Revenue</th>
-                <th className="px-3 py-1.5 text-right">ROAS</th>
+                <th className="h-9 px-3 font-semibold">Campaign</th>
+                <th className="h-9 px-3 text-right font-semibold">Spend</th>
+                <th className="h-9 px-3 text-right font-semibold">Impr.</th>
+                <th className="h-9 px-3 text-right font-semibold">Clicks</th>
+                <th className="h-9 px-3 text-right font-semibold">CTR</th>
+                <th className="h-9 px-3 text-right font-semibold">Page views</th>
+                <th className="h-9 px-3 text-right font-semibold">Leads</th>
+                <th className="h-9 px-3 text-right font-semibold">CPL</th>
+                <th className="h-9 px-3 text-right font-semibold">Booked</th>
+                <th className="h-9 px-3 text-right font-semibold">Sales</th>
+                <th className="h-9 px-3 text-right font-semibold">Revenue</th>
+                <th className="h-9 px-3 text-right font-semibold">ROAS</th>
               </tr>
             </thead>
             <tbody>
               {(campaigns as ReportCampaign[]).map((campaign) => (
-                <tr key={campaign.id} className="border-t border-border">
-                  <td className="px-3 py-1.5">{campaign.campaign_name}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                <tr key={campaign.id} className="border-t border-separator">
+                  <td className="px-3 py-2.5">{campaign.campaign_name}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatCurrency(campaign.spend, "USD")}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.impressions)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.clicks)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatPercentage(campaign.ctr)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.page_views)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.leads)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatCurrency(campaign.cpl, "USD")}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.booked_calls)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatInteger(campaign.sales)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatCurrency(campaign.revenue, "USD")}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatRoasValue(campaign.roas)}
                   </td>
                 </tr>
