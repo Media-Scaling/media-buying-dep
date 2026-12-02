@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { LogOut, UserRound, Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
+import { getSessionAccess } from "@/features/management/session-access";
 import { useRealtimeSync } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL, amDisplayName } from "@/lib/am";
@@ -39,17 +40,12 @@ export const Route = createFileRoute("/_authenticated")({
     const expired = { to: "/auth", search: { reason: "session-expired" as AuthExitReason } };
     // No stored session (first visit, signed out): plain sign-in screen, no message.
     // A stored session that can't be refreshed or that the server rejects did expire.
-    const { data: stored, error: storedError } = await supabase.auth.getSession();
-    if (!stored.session) throw redirect(storedError ? expired : { to: "/auth" });
-
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect(expired);
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("is_active")
-      .eq("id", data.user.id)
-      .maybeSingle();
+    // Cached check, refreshed in the background once a minute; only a cold
+    // load waits for the server (C22). See session-access.ts.
+    const access = await getSessionAccess(context.queryClient);
+    if (access.status === "signed-out") throw redirect({ to: "/auth" });
+    if (access.status === "expired") throw redirect(expired);
+    const { user, profile, profileError } = access;
 
     if (!profileError && !profile?.is_active) {
       context.queryClient.clear();
@@ -60,7 +56,7 @@ export const Route = createFileRoute("/_authenticated")({
       });
     }
 
-    return { user: data.user };
+    return { user };
   },
   component: AuthedLayout,
 });

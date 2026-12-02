@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { queueWrite } from "./write-queue";
 
 type WriteError = { message: string; code?: string | null };
 type WriteResponse = { error: WriteError | null };
@@ -22,7 +23,8 @@ export async function runWrite(
   op: PromiseLike<WriteResponse>,
   messages: { error: string | ((error: WriteError) => string); success?: string },
 ): Promise<boolean> {
-  const { error } = await op;
+  // Writes go one at a time (see write-queue.ts).
+  const { error } = await queueWrite(op);
   if (error) {
     const title = typeof messages.error === "function" ? messages.error(error) : messages.error;
     console.error(`[db] ${title}:`, error);

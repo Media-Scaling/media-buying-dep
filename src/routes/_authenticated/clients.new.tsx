@@ -240,7 +240,8 @@ function NewClientPage() {
       setError(clientIdentityError(insertError, insertError.message));
       return;
     }
-    await invalidateAfterWrite(queryClient, "clients");
+    // The new client's page loads its own row; lists refresh in the background (C22).
+    void invalidateAfterWrite(queryClient, "clients");
     navigate({ to: "/clients/$clientId", params: { clientId: data.id } });
   }
 

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { AccountManager } from "@/lib/am";
 import { managementKeys } from "./query-keys";
@@ -6,8 +6,10 @@ import { getTeamAccessStatuses } from "@/lib/team.functions";
 import { canWrite } from "./access-control";
 
 export async function getCurrentProfile() {
-  const { data: auth } = await supabase.auth.getUser();
-  const userId = auth.user?.id;
+  // Local session read (no network); the /_authenticated guard validates the
+  // session with the server, and RLS scopes the profile read (C22).
+  const { data: auth } = await supabase.auth.getSession();
+  const userId = auth.session?.user.id;
   if (!userId) return null;
 
   const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
@@ -15,12 +17,18 @@ export async function getCurrentProfile() {
   return data as unknown as AccountManager;
 }
 
+/**
+ * The signed-in user's profile. The route guard seeds it on load (C22), so the
+ * app shell does not read it again. Polled every 2 minutes while the tab is
+ * visible so a deactivation still signs the user out; also refetched on focus
+ * once stale.
+ */
 export function useCurrentProfile() {
   return useQuery({
     queryKey: managementKeys.currentProfile(),
     queryFn: getCurrentProfile,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: true,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -45,12 +53,13 @@ export async function getAccountManagers() {
   return (data ?? []) as unknown as AccountManager[];
 }
 
+/** Shared by useAccountManagers and the route loaders that prefetch it. */
+export function accountManagersQuery() {
+  return queryOptions({ queryKey: managementKeys.accountManagers(), queryFn: getAccountManagers });
+}
+
 export function useAccountManagers(enabled = true) {
-  return useQuery({
-    queryKey: managementKeys.accountManagers(),
-    queryFn: getAccountManagers,
-    enabled,
-  });
+  return useQuery({ ...accountManagersQuery(), enabled });
 }
 
 export async function getTeam() {

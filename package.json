@@ -36,7 +36,12 @@
     "format": "prettier --write .",
     "test:global-search": "node --experimental-strip-types src/components/app/global-search-model.test.ts",
     "test:requirements": "node --experimental-strip-types src/features/operations/model/requirements.test.ts",
-    "test:ad-tests": "node --experimental-strip-types src/features/operations/model/test-slot.test.ts"
+    "test:ad-tests": "node --experimental-strip-types src/features/operations/model/test-slot.test.ts",
+    "test:sync-echo": "node --experimental-strip-types src/features/sync-echo.test.ts",
+    "test:session-access": "node --experimental-strip-types src/features/management/session-access-model.test.ts",
+    "test:cache-patch": "node --experimental-strip-types src/lib/cache-patch.test.ts",
+    "test:write-queue": "node --experimental-strip-types src/lib/write-queue.test.ts",
+    "test:client-row-patch": "node --experimental-strip-types src/features/portfolio/client-row-patch.test.ts"
   },
   "overrides": {
     "rolldown": "1.2.1"

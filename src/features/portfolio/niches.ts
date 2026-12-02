@@ -3,6 +3,7 @@ import { nicheKeys } from "./niche-keys";
 import {
   activeLookupEntries,
   getLookupEntries,
+  lookupEntriesQuery,
   lookupEntryFor,
   useLookupEntries,
   useLookupMutations,
@@ -16,6 +17,11 @@ export { nicheKeys };
 /** Every niche, archived included, ordered by sort_order then name. */
 export function getNiches() {
   return getLookupEntries("niches");
+}
+
+/** Shared by useNiches and the route loaders that prefetch it. */
+export function nichesQuery() {
+  return lookupEntriesQuery("niches", nicheKeys.all);
 }
 
 export function useNiches() {

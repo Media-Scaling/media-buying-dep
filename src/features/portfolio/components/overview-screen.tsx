@@ -26,8 +26,12 @@ function todayLabel() {
 }
 
 export type OverviewScreenProps = {
-  /** Rows of client_overview: every count below reads its flags. */
-  rows: ClientOverviewRow[];
+  /** Rows of client_overview: every count below reads its flags. Undefined while loading. */
+  rows: ClientOverviewRow[] | undefined;
+  /** client_overview failed to load (and nothing is cached). */
+  rowsFailed: boolean;
+  retryRows: () => void;
+  retryingRows: boolean;
   canAddClient: boolean;
   /** Writers see "Add report" in the empty funnel. */
   canWrite: boolean;
@@ -38,10 +42,19 @@ export type OverviewScreenProps = {
  * results, sales funnel from management_dashboard), then the pipeline stage
  * counts with their history.
  */
-export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenProps) {
+export function OverviewScreen({
+  rows,
+  rowsFailed,
+  retryRows,
+  retryingRows,
+  canAddClient,
+  canWrite,
+}: OverviewScreenProps) {
   const period = usePeriodState();
-  const scoped = useMemo(() => rows.filter(period.matchesClient), [rows, period]);
-  const pipeline = useMemo(() => inPipeline(scoped), [scoped]);
+  const pipeline = useMemo(
+    () => (rows ? inPipeline(rows.filter(period.matchesClient)) : null),
+    [rows, period],
+  );
 
   return (
     <div className="space-y-6">
@@ -51,7 +64,7 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
         actions={<PeriodControls state={period} />}
       />
 
-      {rows.length === 0 ? (
+      {rows?.length === 0 ? (
         <section className="rounded-xl bg-card shadow-card">
           <EmptyState
             icon={Users}
@@ -74,6 +87,15 @@ export function OverviewScreen({ rows, canAddClient, canWrite }: OverviewScreenP
       ) : (
         <>
           <ManagementDashboard period={period} canWrite={canWrite} />
+          {rowsFailed && (
+            <QueryFeedback
+              error
+              loadingLabel=""
+              errorLabel="Couldn't load the client overview."
+              onRetry={retryRows}
+              retrying={retryingRows}
+            />
+          )}
           <PipelineCards period={period} pipeline={pipeline} />
         </>
       )}
@@ -148,7 +170,8 @@ function PipelineCards({
   pipeline,
 }: {
   period: PeriodState;
-  pipeline: ClientOverviewRow[];
+  /** null while client_overview loads (or failed): today's counts wait for it. */
+  pipeline: ClientOverviewRow[] | null;
 }) {
   const today = businessDate();
   const endsToday = period.range.to >= today;
@@ -171,13 +194,29 @@ function PipelineCards({
       <StatGrid count={PIPELINE_CARDS.length}>
         {PIPELINE_CARDS.map((card) => {
           // Today the live view is the source; a past range ends on its last day's snapshot.
-          const value = endsToday ? card.count(pipeline) : pointValue(endPoint, card.key);
+          const value = endsToday
+            ? pipeline
+              ? card.count(pipeline)
+              : null
+            : pointValue(endPoint, card.key);
+          const valueLoading = endsToday && !pipeline;
           const values = points.map((point) => pointValue(point, card.key));
           return (
             <StatCard
               key={card.key}
               label={card.label}
-              value={value === null ? "—" : String(value)}
+              value={
+                valueLoading ? (
+                  <span
+                    aria-label="Loading"
+                    className="inline-block h-[1em] w-12 animate-pulse rounded-md bg-fill align-middle"
+                  />
+                ) : value === null ? (
+                  "—"
+                ) : (
+                  String(value)
+                )
+              }
               hint={
                 endsToday ? card.hint : `On ${formatDayLabel(period.range.to, period.currentYear)}`
               }
@@ -187,7 +226,9 @@ function PipelineCards({
                   <PipelineDelta
                     value={value}
                     previous={
-                      compareSeries.isPending ? undefined : pointValue(comparePoint, card.key)
+                      compareSeries.isPending || valueLoading
+                        ? undefined
+                        : pointValue(comparePoint, card.key)
                     }
                     day={formatDayLabel(compareDay, period.currentYear)}
                     increaseClass={card.increaseClass}

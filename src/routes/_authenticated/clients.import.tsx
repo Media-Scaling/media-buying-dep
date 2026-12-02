@@ -218,7 +218,8 @@ function ClientImportPage() {
     }));
 
     setResults(imported);
-    await Promise.allSettled([invalidateAfterWrite(queryClient, "clients")]);
+    // The report is already on screen; lists refresh in the background (C22).
+    void invalidateAfterWrite(queryClient, "clients");
   }
 
   return (

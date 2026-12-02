@@ -5,6 +5,7 @@ import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useCanWrite } from "@/features/management/queries";
 import { useClientOverview } from "@/features/portfolio/queries";
 import { useClientPartners } from "@/features/portfolio/client-partners";
+import { prefetchPipeline } from "@/features/route-prefetch";
 import { inPipeline, isAdsLive, isPausedClient } from "@/features/portfolio/overview-model";
 import { PipelineBoard, PipelineSkeleton } from "@/features/portfolio/components/pipeline-board";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // Starts the screen's queries on hover or navigation; never waits (C22).
+  loader: ({ context }) => prefetchPipeline(context.queryClient),
   component: PipelinePage,
 });
 

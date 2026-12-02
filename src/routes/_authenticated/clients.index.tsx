@@ -44,6 +44,8 @@ import { cn } from "@/lib/utils";
 import { SearchX, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
+import { prefetchClientsList } from "@/features/route-prefetch";
+import { patchClientsInCache } from "@/features/portfolio/client-cache";
 import {
   CLIENT_OFFERS,
   CLIENT_PHASES,
@@ -75,6 +77,8 @@ export const Route = createFileRoute("/_authenticated/clients/")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // Starts the screen's queries on hover or navigation; never waits (C22).
+  loader: ({ context }) => prefetchClientsList(context.queryClient),
   // Period, compare, Partner / Niche and the selected client live in the URL.
   validateSearch: (search: Record<string, unknown>): ClientsSearch => {
     const out: ClientsSearch = parsePeriodSearch(search);
@@ -288,6 +292,10 @@ function ClientsPage() {
     }
 
     setBulkUpdating(true);
+    // Optimistic (C22): the rows show the new status at once; a failed write restores them.
+    const rollback = await patchClientsInCache(queryClient, [...selectedClientIds], {
+      status_id: targetStatus.id,
+    });
     const ok = await runWrite(
       supabase
         .from("clients")
@@ -299,9 +307,11 @@ function ClientsPage() {
       },
     );
     if (ok) {
-      await invalidateAfterWrite(queryClient, "clients");
+      void invalidateAfterWrite(queryClient, "clients");
       setSelectedClientIds(new Set());
       setBulkStatusId("");
+    } else {
+      rollback();
     }
     setBulkUpdating(false);
   }

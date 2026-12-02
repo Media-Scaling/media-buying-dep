@@ -1,8 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
 import { invalidateAfterWrite } from "@/features/data-sync";
+import { applyOptimistic } from "@/features/optimistic-cache";
+import { patchById } from "@/lib/cache-patch";
 import {
   activeClientRequirements,
   type ClientRequirement,
@@ -42,12 +44,17 @@ export async function getClientRequirements(clientId: string) {
   return activeClientRequirements((data ?? []) as ClientRequirement[]);
 }
 
-export function useClientRequirements(clientId: string) {
-  return useQuery({
+/** Shared by useClientRequirements and the client page loader. */
+export function clientRequirementsQuery(clientId: string) {
+  return queryOptions({
     queryKey: operationsKeys.clientRequirements(clientId),
     queryFn: () => getClientRequirements(clientId),
     enabled: Boolean(clientId),
   });
+}
+
+export function useClientRequirements(clientId: string) {
+  return useQuery(clientRequirementsQuery(clientId));
 }
 
 /** Every visible client's active requirements (RLS decides which clients). */
@@ -60,8 +67,13 @@ export async function getRequirementGrid() {
   return activeClientRequirements((data ?? []) as ClientRequirement[]);
 }
 
+/** Shared by useRequirementGrid and the Today loader. */
+export function requirementGridQuery() {
+  return queryOptions({ queryKey: operationsKeys.requirementGrid(), queryFn: getRequirementGrid });
+}
+
 export function useRequirementGrid() {
-  return useQuery({ queryKey: operationsKeys.requirementGrid(), queryFn: getRequirementGrid });
+  return useQuery(requirementGridQuery());
 }
 
 export type RequirementPatch = {
@@ -76,17 +88,30 @@ export type RequirementPatch = {
  * and, when this approves the last open requirement of the client's current
  * stage, moves the client to the next stage. The app then refreshes every
  * screen that shows requirements or the client's stage.
+ *
+ * Optimistic (C22): the row changes at once in the client's checklist, the
+ * Requirements grid and Today; a failed write restores it. The save resolves
+ * after the write alone; counts, stage and the other screens refresh in the
+ * background.
  */
 export function useUpdateRequirement() {
   const queryClient = useQueryClient();
   return useCallback(
     async (rowId: string, patch: RequirementPatch) => {
+      const update = (rows: unknown) => patchById(rows as ClientRequirement[], rowId, patch);
+      const rollback = await applyOptimistic(queryClient, [
+        { queryKey: [...operationsKeys.all, "client-requirements"], update },
+        { queryKey: operationsKeys.requirementGrid(), update },
+      ]);
       const ok = await runWrite(
         supabase.from("client_requirements").update(patch).eq("id", rowId),
         { error: "Couldn't save this requirement" },
       );
-      if (!ok) return false;
-      await invalidateAfterWrite(queryClient, "client_requirements");
+      if (!ok) {
+        rollback();
+        return false;
+      }
+      void invalidateAfterWrite(queryClient, "client_requirements");
       return true;
     },
     [queryClient],

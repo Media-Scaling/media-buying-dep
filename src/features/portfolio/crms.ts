@@ -3,6 +3,7 @@ import { crmKeys } from "./crm-keys";
 import {
   activeLookupEntries,
   getLookupEntries,
+  lookupEntriesQuery,
   lookupEntryFor,
   useLookupEntries,
   useLookupMutations,
@@ -16,6 +17,11 @@ export { crmKeys };
 /** Every CRM, archived included, ordered by sort_order then name. */
 export function getCrms() {
   return getLookupEntries("crms");
+}
+
+/** Shared by useCrms and the route loaders that prefetch it. */
+export function crmsQuery() {
+  return lookupEntriesQuery("crms", crmKeys.all);
 }
 
 export function useCrms() {

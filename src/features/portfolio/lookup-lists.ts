@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -122,8 +122,13 @@ export function lookupEntryFor<T extends { id: string }>(
   return (entries ?? []).find((entry) => entry.id === id) ?? null;
 }
 
+/** Query options of one list, shared by its hook and the route loaders that prefetch it. */
+export function lookupEntriesQuery<T extends LookupTable>(table: T, queryKey: readonly string[]) {
+  return queryOptions({ queryKey, queryFn: () => getLookupEntries(table) });
+}
+
 export function useLookupEntries<T extends LookupTable>(table: T, queryKey: readonly string[]) {
-  return useQuery({ queryKey, queryFn: () => getLookupEntries(table) });
+  return useQuery(lookupEntriesQuery(table, queryKey));
 }
 
 function assertName(table: LookupTable, raw: string) {

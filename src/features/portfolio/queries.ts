@@ -1,4 +1,10 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { AmOperationRow } from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
@@ -19,9 +25,14 @@ export async function getClientOverview() {
   return (data ?? []).map((row) => toClientOverviewRow(row as Record<string, unknown>));
 }
 
+/** Shared by the client_overview hooks and the route loaders that prefetch it. */
+export function clientOverviewQuery() {
+  return queryOptions({ queryKey: portfolioKeys.overview(), queryFn: getClientOverview });
+}
+
 /** Rows of client_overview: the source of every client indicator on every screen. */
 export function useClientOverview() {
-  return useQuery({ queryKey: portfolioKeys.overview(), queryFn: getClientOverview });
+  return useQuery(clientOverviewQuery());
 }
 
 /**
@@ -31,8 +42,7 @@ export function useClientOverview() {
  */
 export function useClientsData() {
   return useQuery({
-    queryKey: portfolioKeys.overview(),
-    queryFn: getClientOverview,
+    ...clientOverviewQuery(),
     select: (rows: ClientOverviewRow[]) =>
       rows.map((overview) => ({ client: clientFromOverview(overview), overview })),
   });
@@ -48,23 +58,35 @@ export async function getClientOverviewRow(clientId: string) {
   return toClientOverviewRow(data as Record<string, unknown>);
 }
 
-/** One client's indicators (stage, assets, tests, last update) for the client page. */
-export function useClientOverviewRow(clientId: string) {
-  return useQuery({
+/**
+ * One client's row (C22). When the client_overview list is already cached
+ * (Today, Pipeline, Clients), the page starts from that row at once, dated
+ * like the list, and revalidates in the background once it is stale, instead
+ * of waiting a round trip for the same data.
+ */
+export function clientOverviewRowQuery(queryClient: QueryClient, clientId: string) {
+  return queryOptions({
     queryKey: portfolioKeys.client(clientId),
     queryFn: () => getClientOverviewRow(clientId),
     enabled: Boolean(clientId),
+    initialData: () =>
+      queryClient
+        .getQueryData<ClientOverviewRow[]>(portfolioKeys.overview())
+        ?.find((row) => row.client_id === clientId),
+    initialDataUpdatedAt: () => queryClient.getQueryState(portfolioKeys.overview())?.dataUpdatedAt,
   });
+}
+
+/** One client's indicators (stage, assets, tests, last update) for the client page. */
+export function useClientOverviewRow(clientId: string) {
+  const queryClient = useQueryClient();
+  return useQuery(clientOverviewRowQuery(queryClient, clientId));
 }
 
 /** One client's editable record. Shares the cache entry with useClientOverviewRow. */
 export function useClient(clientId: string) {
-  return useQuery({
-    queryKey: portfolioKeys.client(clientId),
-    queryFn: () => getClientOverviewRow(clientId),
-    enabled: Boolean(clientId),
-    select: clientFromOverview,
-  });
+  const queryClient = useQueryClient();
+  return useQuery({ ...clientOverviewRowQuery(queryClient, clientId), select: clientFromOverview });
 }
 
 export async function getClientAssignmentHistory(clientId: string) {

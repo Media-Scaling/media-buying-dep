@@ -3,6 +3,7 @@ import { closeModelKeys } from "./close-model-keys";
 import {
   activeLookupEntries,
   getLookupEntries,
+  lookupEntriesQuery,
   lookupEntryFor,
   useLookupEntries,
   useLookupMutations,
@@ -16,6 +17,11 @@ export { closeModelKeys };
 /** Every close model, archived included, ordered by sort_order then name. */
 export function getCloseModels() {
   return getLookupEntries("close_models");
+}
+
+/** Shared by useCloseModels and the route loaders that prefetch it. */
+export function closeModelsQuery() {
+  return lookupEntriesQuery("close_models", closeModelKeys.all);
 }
 
 export function useCloseModels() {

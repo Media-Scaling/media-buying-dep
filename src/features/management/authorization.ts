@@ -1,29 +1,27 @@
 import { redirect } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
-import type { UserRole } from "@/lib/am";
+import type { QueryClient } from "@tanstack/react-query";
 import { canAccess, canWrite, type Capability } from "./access-control";
+import { getSessionAccess } from "./session-access";
+
+type GuardContext = { context: { queryClient: QueryClient } };
 
 /**
  * UI route guard only. Database authorization remains enforced by RLS/RPC policies.
  * `write: true` also turns away read-only roles (viewer), for pages that only create
  * or change data, such as Add client.
+ * Reuses the session and profile the /_authenticated guard just checked (C22), so
+ * opening a screen makes no extra round trip.
  */
 export function requireCapabilityAccess(capability: Capability, options?: { write?: boolean }) {
-  return async function capabilityGuard() {
-    const { data: auth } = await supabase.auth.getUser();
-    const userId = auth.user?.id;
-    if (!userId) throw redirect({ to: "/auth" });
+  return async function capabilityGuard({ context }: GuardContext) {
+    const access = await getSessionAccess(context.queryClient);
+    if (access.status !== "ok") throw redirect({ to: "/auth" });
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("role, is_active")
-      .eq("id", userId)
-      .single();
-
-    const role = data?.role as UserRole | undefined;
+    const { profile, profileError } = access;
+    const role = profile?.role;
     if (
-      error ||
-      !data?.is_active ||
+      profileError ||
+      !profile?.is_active ||
       !canAccess(role, capability) ||
       (options?.write && !canWrite(role))
     ) {
@@ -32,18 +30,6 @@ export function requireCapabilityAccess(capability: Capability, options?: { writ
   };
 }
 
-export async function requireManagerAccess() {
-  const { data: auth } = await supabase.auth.getUser();
-  const userId = auth.user?.id;
-  if (!userId) throw redirect({ to: "/auth" });
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("role, is_active")
-    .eq("id", userId)
-    .single();
-
-  if (error || !data?.is_active || !canAccess(data.role as UserRole, "team.manage")) {
-    throw redirect({ to: "/dashboard" });
-  }
+export async function requireManagerAccess({ context }: GuardContext) {
+  return requireCapabilityAccess("team.manage")({ context });
 }

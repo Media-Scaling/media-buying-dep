@@ -8,6 +8,9 @@ import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/m
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClientOverviewRow } from "@/features/portfolio/queries";
 import { invalidateAfterWrite } from "@/features/data-sync";
+import { prefetchClientPage } from "@/features/route-prefetch";
+import { portfolioKeys } from "@/features/portfolio/query-keys";
+import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import {
   clientStatusDot,
   clientStatusFor,
@@ -52,6 +55,9 @@ export const Route = createFileRoute("/_authenticated/clients/$clientId")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // Starts the row and the Overview tab's queries together, on hover or
+  // navigation; never waits (C22).
+  loader: ({ context, params }) => prefetchClientPage(context.queryClient, params.clientId),
   // ?section=results&addReport=1 opens a tab (and the new-report form) directly.
   // Pre-C14 names (summary, assets, performance) still open the matching tab.
   validateSearch: (search: Record<string, unknown>): ClientPageSearch => {
@@ -134,24 +140,12 @@ function ClientDetailPage() {
   }
 
   // client_overview: the client's record and every indicator the page shows.
+  // Starts from the cached client list when there is one (C22). While the row
+  // loads, only the header and the Overview tab wait for it; the other tabs
+  // only need the client id and load in parallel.
   const clientQuery = useClientOverviewRow(clientId);
 
-  if (clientQuery.isPending)
-    return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading client">
-        <div className="h-4 w-16 animate-pulse rounded bg-fill" />
-        <div className="space-y-2">
-          <div className="h-9 w-64 max-w-full animate-pulse rounded-lg bg-fill" />
-          <div className="h-4 w-80 max-w-full animate-pulse rounded bg-fill" />
-        </div>
-        <div className="h-1.5 animate-pulse rounded bg-fill" />
-        <div className="grid grid-cols-1 gap-6 min-[820px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="h-72 animate-pulse rounded-xl bg-card shadow-card" />
-          <div className="h-96 animate-pulse rounded-xl bg-card shadow-card" />
-        </div>
-      </div>
-    );
-  if (clientQuery.error || !clientQuery.data)
+  if (!clientQuery.isPending && (clientQuery.error || !clientQuery.data))
     return (
       <section className="rounded-xl bg-card shadow-card">
         <EmptyState
@@ -168,8 +162,12 @@ function ClientDetailPage() {
     );
 
   const client = clientQuery.data;
-  const status = clientStatusFor(clientStatuses, client.status_id, client.status_behavior);
-  const subtitle = [client.business, client.offer, client.niche_name].filter(Boolean).join(" · ");
+  const status = client
+    ? clientStatusFor(clientStatuses, client.status_id, client.status_behavior)
+    : null;
+  const subtitle = client
+    ? [client.business, client.offer, client.niche_name].filter(Boolean).join(" · ")
+    : "";
   const canDelete = canWrite && Boolean(profile?.is_manager);
 
   async function removeClient() {
@@ -179,7 +177,11 @@ function ClientDetailPage() {
       success: "Client deleted",
     });
     if (!ok) return;
-    await invalidateAfterWrite(queryClient, "clients");
+    // The list drops the client at once; every screen refreshes in the background.
+    queryClient.setQueryData<ClientOverviewRow[]>(portfolioKeys.overview(), (rows) =>
+      rows?.filter((row) => row.client_id !== clientId),
+    );
+    void invalidateAfterWrite(queryClient, "clients");
     navigate({ to: "/clients" });
   }
 
@@ -190,71 +192,83 @@ function ClientDetailPage() {
           <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> Clients
         </Link>
 
-        <div className="mt-2">
-          <PageHeader
-            title={client.name}
-            description={
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {subtitle && <span className="min-w-0 break-words">{subtitle}</span>}
-                <span className="inline-flex items-center gap-1.5 text-foreground">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-2 shrink-0 rounded-full",
-                      clientStatusDot(status?.color ?? client.status_color),
-                    )}
-                  />
-                  <span className="sr-only">Status: </span>
-                  {status?.name ?? client.status_name}
-                </span>
-              </span>
-            }
-            actions={
-              canWrite || canDelete ? (
-                <>
-                  {canWrite && (
-                    <Button asChild variant="outline">
-                      <Link
-                        to="/clients/$clientId"
-                        params={{ clientId }}
-                        search={{ section: "results", addReport: 1 }}
-                      >
-                        Log report
-                      </Link>
-                    </Button>
-                  )}
-                  {canDelete && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label="More client actions"
-                        >
-                          <Ellipsis />
+        {client ? (
+          <>
+            <div className="mt-2">
+              <PageHeader
+                title={client.name}
+                description={
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {subtitle && <span className="min-w-0 break-words">{subtitle}</span>}
+                    <span className="inline-flex items-center gap-1.5 text-foreground">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          clientStatusDot(status?.color ?? client.status_color),
+                        )}
+                      />
+                      <span className="sr-only">Status: </span>
+                      {status?.name ?? client.status_name}
+                    </span>
+                  </span>
+                }
+                actions={
+                  canWrite || canDelete ? (
+                    <>
+                      {canWrite && (
+                        <Button asChild variant="outline">
+                          <Link
+                            to="/clients/$clientId"
+                            params={{ clientId }}
+                            search={{ section: "results", addReport: 1 }}
+                          >
+                            Log report
+                          </Link>
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem
-                          onSelect={() => void removeClient()}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 /> Delete client
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </>
-              ) : undefined
-            }
-          />
-        </div>
+                      )}
+                      {canDelete && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              aria-label="More client actions"
+                            >
+                              <Ellipsis />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              onSelect={() => void removeClient()}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 /> Delete client
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </>
+                  ) : undefined
+                }
+              />
+            </div>
 
-        <div className="mt-5 space-y-2">
-          <StageTrack phase={client.phase} />
-          <p className="text-[13px] text-muted-foreground">{stageMetaLine(client)}</p>
-        </div>
+            <div className="mt-5 space-y-2">
+              <StageTrack phase={client.phase} />
+              <p className="text-[13px] text-muted-foreground">{stageMetaLine(client)}</p>
+            </div>
+          </>
+        ) : (
+          <div className="mt-2 space-y-5" aria-busy="true" aria-label="Loading client">
+            <div className="space-y-2">
+              <div className="h-9 w-64 max-w-full animate-pulse rounded-lg bg-fill" />
+              <div className="h-4 w-80 max-w-full animate-pulse rounded bg-fill" />
+            </div>
+            <div className="h-1.5 animate-pulse rounded bg-fill" />
+          </div>
+        )}
       </div>
 
       <Tabs
@@ -280,7 +294,18 @@ function ClientDetailPage() {
         </div>
 
         <TabsContent value="overview" className="mt-0">
-          <ClientOverviewTab client={client} onOpenSection={setActiveSection} />
+          {client ? (
+            <ClientOverviewTab client={client} onOpenSection={setActiveSection} />
+          ) : (
+            <div
+              className="grid grid-cols-1 gap-6 min-[820px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+              aria-busy="true"
+              aria-label="Loading client overview"
+            >
+              <div className="h-72 animate-pulse rounded-xl bg-card shadow-card" />
+              <div className="h-96 animate-pulse rounded-xl bg-card shadow-card" />
+            </div>
+          )}
         </TabsContent>
         <TabsContent value="requirements" className="mt-0">
           <ClientRequirements clientId={clientId} />

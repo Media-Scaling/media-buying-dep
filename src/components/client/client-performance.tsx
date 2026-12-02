@@ -349,7 +349,8 @@ export function ClientPerformance({
     }
 
     setSaving(false);
-    await invalidateAfterWrite(queryClient, "performance_reports");
+    // The form closes at once; the report list and totals refresh in the background (C22).
+    void invalidateAfterWrite(queryClient, "performance_reports");
     toast.success(editingReportId ? "Report updated" : "Report saved");
     setExpanded(reportId);
     setShowForm(false);

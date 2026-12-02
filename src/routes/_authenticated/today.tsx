@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { TodayScreen } from "@/features/portfolio/components/today-screen";
+import { prefetchToday } from "@/features/route-prefetch";
 
 export const Route = createFileRoute("/_authenticated/today")({
   head: () => ({
@@ -16,5 +17,7 @@ export const Route = createFileRoute("/_authenticated/today")({
     ],
   }),
   beforeLoad: requireCapabilityAccess("portfolio.view"),
+  // Starts the screen's queries on hover or navigation; never waits (C22).
+  loader: ({ context }) => prefetchToday(context.queryClient),
   component: TodayScreen,
 });

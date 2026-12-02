@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCurrentProfile } from "@/features/management/queries";
 import { canAccess, canWrite } from "@/features/management/access-control";
 import { useClientOverview } from "@/features/portfolio/queries";
-import { OverviewScreen, OverviewSkeleton } from "@/features/portfolio/components/overview-screen";
-import { QueryFeedback } from "@/components/app/query-feedback";
+import { OverviewScreen } from "@/features/portfolio/components/overview-screen";
 import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -23,25 +22,21 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: OverviewPage,
 });
 
+/**
+ * The header, the management dashboard and the pipeline history render at
+ * once (C22); only the pieces that read client_overview rows (today's
+ * pipeline counts, the "no clients yet" state) wait for them.
+ */
 function OverviewPage() {
   const riskQuery = useClientOverview();
   const { data: profile } = useCurrentProfile();
 
-  if (riskQuery.isPending) return <OverviewSkeleton />;
-  if (riskQuery.isError)
-    return (
-      <QueryFeedback
-        error
-        loadingLabel="Loading overview..."
-        errorLabel="Couldn't load the client overview."
-        onRetry={() => void riskQuery.refetch()}
-        retrying={riskQuery.isFetching}
-      />
-    );
-
   return (
     <OverviewScreen
       rows={riskQuery.data}
+      rowsFailed={riskQuery.isError && !riskQuery.data}
+      retryRows={() => void riskQuery.refetch()}
+      retryingRows={riskQuery.isFetching}
       canAddClient={canWrite(profile?.role) && canAccess(profile?.role, "portfolio.view")}
       canWrite={canWrite(profile?.role)}
     />

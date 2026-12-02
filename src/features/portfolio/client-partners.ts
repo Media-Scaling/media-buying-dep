@@ -3,6 +3,7 @@ import { clientPartnerKeys } from "./client-partner-keys";
 import {
   activeLookupEntries,
   getLookupEntries,
+  lookupEntriesQuery,
   lookupEntryFor,
   useLookupEntries,
   useLookupMutations,
@@ -16,6 +17,11 @@ export { clientPartnerKeys };
 /** Every CP, archived included, ordered by sort_order then name. */
 export function getClientPartners() {
   return getLookupEntries("client_partners");
+}
+
+/** Shared by useClientPartners and the route loaders that prefetch it. */
+export function clientPartnersQuery() {
+  return lookupEntriesQuery("client_partners", clientPartnerKeys.all);
 }
 
 export function useClientPartners() {

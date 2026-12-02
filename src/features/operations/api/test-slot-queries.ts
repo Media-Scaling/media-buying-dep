@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   toAdTestOverview,
@@ -53,10 +53,15 @@ export async function getClientAdTestRuns(clientId: string): Promise<ClientAdTes
   );
 }
 
-export function useClientAdTestRuns(clientId: string) {
-  return useQuery({
+/** Shared by useClientAdTestRuns and the client page loader. */
+export function clientAdTestRunsQuery(clientId: string) {
+  return queryOptions({
     queryKey: operationsKeys.clientAdTestRuns(clientId),
     queryFn: () => getClientAdTestRuns(clientId),
     enabled: Boolean(clientId),
   });
+}
+
+export function useClientAdTestRuns(clientId: string) {
+  return useQuery(clientAdTestRunsQuery(clientId));
 }

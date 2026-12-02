@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
+import { patchClientsInCache } from "@/features/portfolio/client-cache";
 import { clientFieldUpdate, type ClientFieldKey } from "@/features/portfolio/client-page-model";
 import { runWrite } from "@/lib/db";
 import {
@@ -19,6 +20,10 @@ export type SaveField = (key: ClientFieldKey, raw: string, label: string) => Pro
  * Single-field save for the Details and Links groups, with the same checks as
  * the old client form: duplicate name + company, the identity index error and
  * the owner rule (only managers change it; the page only offers it to them).
+ *
+ * Optimistic (C22): the new value shows on the page and in every client list
+ * as soon as the checks pass; a failed write puts the old value back. The
+ * save resolves after the write alone; the screens refresh in the background.
  */
 export function useSaveClientField(client: ClientOverviewRow): SaveField {
   const queryClient = useQueryClient();
@@ -46,6 +51,7 @@ export function useSaveClientField(client: ClientOverviewRow): SaveField {
           return false;
         }
       }
+      const rollback = await patchClientsInCache(queryClient, [clientId], update.payload);
       const ok = await runWrite(
         supabase.from("clients").update(update.payload).eq("id", clientId),
         {
@@ -54,7 +60,8 @@ export function useSaveClientField(client: ClientOverviewRow): SaveField {
           success: `${label} saved`,
         },
       );
-      if (ok) await invalidateAfterWrite(queryClient, "clients");
+      if (ok) void invalidateAfterWrite(queryClient, "clients");
+      else rollback();
       return ok;
     },
     [business, clientId, name, queryClient],

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import type { ClientStatus } from "@/lib/am";
@@ -19,8 +19,13 @@ export async function getClientStatuses() {
   return (data ?? []) as ClientStatusDefinition[];
 }
 
+/** Shared by useClientStatuses and the route loaders that prefetch it. */
+export function clientStatusesQuery() {
+  return queryOptions({ queryKey: clientStatusKeys.all, queryFn: getClientStatuses });
+}
+
 export function useClientStatuses() {
-  return useQuery({ queryKey: clientStatusKeys.all, queryFn: getClientStatuses });
+  return useQuery(clientStatusesQuery());
 }
 
 export function activeClientStatuses(statuses: ClientStatusDefinition[] | undefined) {

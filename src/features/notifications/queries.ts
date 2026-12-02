@@ -36,11 +36,14 @@ export async function getUnreadNotificationCount() {
   return count ?? 0;
 }
 
+/** Bell count: polled every minute while the tab is visible, refetched on focus once stale (C22). */
 export function useUnreadNotificationCount() {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: getUnreadNotificationCount,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
 
