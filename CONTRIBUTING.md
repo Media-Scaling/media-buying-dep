@@ -15,36 +15,35 @@ This is the internal platform of the Media Scaling Media Buying department. Foll
 Format:
 
 ```
-<version> <type>(<scope>): <summary in imperative, lower case, no period>
+<type>(<scope>): <summary in imperative, lower case, no period>
 
 <optional body: what changed and why>
 
-Version: <version>
 <optional footer: BREAKING CHANGE: ..., Refs: ...>
 ```
-
-The version leads the title so Vercel, which names each deploy after its last commit's title, shows which version is live. See [Versions](#versions).
 
 **Types:** `feat`, `fix`, `refactor`, `perf`, `style` (formatting only), `docs`, `test`, `chore`, `db` (schema/migrations).
 
 **Scopes** (use the area you touched): `overview`, `pipeline`, `clients`, `assets`, `ad-tests`, `reports`, `settings`, `auth`, `team`, `import`, `data` (views, rules, query keys), `ui` (design system), `db`.
 
-Examples:
-- `v1.0.010 feat(auth): add Google sign-in for mediascaling.com accounts`
-- `v1.0.011 fix(assets): keep the grid in sync after an inline status change`
-- `v1.0.012 db(data): add client_overview as the single source for client rules`
-- `v1.0.013 docs: explain the commit convention`
+Keep one logical change per commit. Title line up to 72 characters.
 
-Keep one logical change per commit. Title line up to 72 characters, version included.
+## Releases and versions (SemVer, from 2026-12-04)
+Work ships in **releases**: one theme from the backlog in `CLAUDE.md`, either a feature release or a fix release, never both. Each release gets one version, `vMAJOR.MINOR.PATCH` (no zero padding):
+- Feature release: MINOR + 1, PATCH back to 0 (`v1.1.0` -> `v1.2.0`).
+- Fix release: PATCH + 1 (`v1.1.0` -> `v1.1.1`).
+- MAJOR only when Jesiel decides (a breaking or very large release); MINOR and PATCH go back to 0.
+- The first release under this rule follows `v1.0.017`: a feature release is `v1.1.0`, a fix release is `v1.0.18`.
 
-## Versions
-Every commit on `main` gets a version in the format `vMAJOR.MINOR.PATCH`, with a three-digit patch: `v1.0.000`, `v1.0.001`, …
-- Each commit adds 1 to the patch (`v1.0.007` → `v1.0.008`).
-- Minor and major change only when Jesiel decides (e.g. a big release); the patch then restarts at `000`.
-- The version goes at the start of the commit title (`v1.0.008 fix(clients): ...`), in the footer as `Version: v1.0.008`, and as an annotated git tag on that commit (`git tag -a v1.0.008 -m "<commit title>"`), pushed with `git push --follow-tags`.
-- Commits up to `v1.0.005` carry the version only in the footer and tag; the title prefix starts at `v1.0.006`.
-- To find the next version: `git describe --tags --abbrev=0`.
-- `v1.0.000` marks the state of `main` before this rule (commit `e1010fc`).
+How a release reaches production:
+1. Work on one branch for the whole release: `feat/<release-name>` or `fix/<release-name>`. Commits on it use the format above, with no version.
+2. With Jesiel's OK, merge into `main` with a merge commit titled `vX.Y.Z release(<track>): <release name>` and a body listing the items shipped, e.g. `v1.1.0 release(feature): roles and access`. Vercel names the deploy after this title, so it shows the live version.
+3. Tag that merge commit: `git tag -a vX.Y.Z -m "<release name>"`, then `git push --follow-tags origin main`.
+4. Mark the release `Shipped` with version and date in the `CLAUDE.md` backlog (in the release branch, before the merge).
+
+A hotfix that cannot wait for the next fix release is a fix release of its own (PATCH + 1).
+
+History: up to `v1.0.017` every commit got its own version (`v1.0.000` to `v1.0.017`, three-digit patch, version at the start of the title and in a `Version:` footer). `v1.0.000` marks `main` before that rule (commit `e1010fc`). To find the last version: `git describe --tags --abbrev=0`.
 
 ## Database changes
 - Every schema change is a forward migration in `drizzle/migrations/NNNN_short_name.sql`, numbered in order. Never edit a migration that is already applied.
