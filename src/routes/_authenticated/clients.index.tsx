@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { canAccess } from "@/features/management/access-control";
-import { useCanWrite, useCurrentProfile } from "@/features/management/queries";
+import { useCanCreateClient, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import { useClientsData } from "@/features/portfolio/queries";
 import {
   activeClientStatuses,
@@ -12,7 +12,7 @@ import {
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
-import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { useNiches } from "@/features/portfolio/niches";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
@@ -135,11 +135,12 @@ function ClientsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useClientsData();
   const { data: clientStatuses } = useClientStatuses();
-  const { data: clientPartners } = useClientPartners();
+  const { data: clientPartners } = useClientPartnersWithUserNames();
   const { data: niches } = useNiches();
   const { data: profile } = useCurrentProfile();
   // Viewer: no selection column, bulk status, Add client or Import.
   const canWrite = useCanWrite();
+  const canCreateClient = useCanCreateClient();
   const canImport = canWrite && canAccess(profile?.role, "portfolio.import");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -626,12 +627,12 @@ function ClientsPage() {
                         icon={Users}
                         title="No clients yet"
                         description={
-                          canWrite
+                          canCreateClient
                             ? "Add the first ads client, or import the Client Management sheet as CSV."
                             : "Clients appear here once the Media Buying team adds them."
                         }
                         action={
-                          canWrite ? (
+                          canCreateClient ? (
                             <div className="flex flex-wrap justify-center gap-2">
                               <Button asChild variant="cta">
                                 <Link to="/clients/new">Add client</Link>

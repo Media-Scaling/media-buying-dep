@@ -12,24 +12,14 @@ import { teamAccessState, type TeamAccessStatus } from "@/lib/team-access";
  * This file ships to the client bundle, so `client.server` is imported dynamically
  * inside the handlers only — never at the top level.
  *
- * Every handler re-checks that the caller is a manager. The route guard and the
- * hidden nav link are convenience; this is the part that actually holds.
+ * Every handler re-checks that the caller is an active admin (Team & access is
+ * admin only since Roles and access). The route guard and the hidden nav link are
+ * convenience; this is the part that actually holds.
  */
 
 type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 
-async function assertManager(context: Ctx) {
-  const { data, error } = await context.supabase
-    .from("profiles")
-    .select("is_manager, is_active")
-    .eq("id", context.userId)
-    .single();
-  if (error) throw new Error("Could not verify your permissions.");
-  if (!data?.is_manager || !data?.is_active)
-    throw new Error("Only active managers can manage the team.");
-}
-
-async function assertAdmin(context: Ctx) {
+async function assertAdmin(context: Ctx, action = "manage the team") {
   const { data, error } = await context.supabase
     .from("profiles")
     .select("role, is_active")
@@ -37,7 +27,7 @@ async function assertAdmin(context: Ctx) {
     .single();
   if (error) throw new Error("Could not verify your permissions.");
   if (data?.role !== "admin" || !data.is_active)
-    throw new Error("Only active administrators can change roles.");
+    throw new Error(`Only active administrators can ${action}.`);
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +36,8 @@ const MAX_CLIENT_ASSIGNMENTS = 1000;
 export type ClientAssignment = { clientId: string; toProfileId: string };
 
 /**
- * Shape check only. Who may own a client (active, not Tech or Viewer), duplicates and
+ * Shape check only. Who may be a client's Media Buyer (active admin, manager or Media
+ * Buyer), duplicates and
  * existence are enforced by the database in private.apply_client_assignments.
  */
 function parseClientAssignments(value: unknown): ClientAssignment[] {
@@ -67,17 +58,31 @@ function toRpcAssignments(assignments: ClientAssignment[]) {
   return assignments.map((a) => ({ client_id: a.clientId, to_profile_id: a.toProfileId }));
 }
 
+/**
+ * Roles an invite can start with. Client Partner is set afterwards on the Team
+ * screen, because it also links the person to an entry of the Client Partner list.
+ */
+export const INVITE_ROLES = [
+  "viewer",
+  "media_buyer",
+  "manager",
+  "admin",
+] as const satisfies readonly UserRole[];
+export type InviteRole = (typeof INVITE_ROLES)[number];
+
 export const inviteAccountManager = createServerFn({ method: "POST" })
   .middleware([requireActiveSupabaseAuth])
-  .validator((data: { email: string; fullName: string }) => {
+  .validator((data: { email: string; fullName: string; role?: InviteRole }) => {
     const email = data.email?.trim().toLowerCase();
     const fullName = data.fullName?.trim();
     if (!email || !email.includes("@")) throw new Error("Enter a valid email address.");
     if (!fullName) throw new Error("Enter the person's name.");
-    return { email, fullName };
+    const role = data.role ?? "viewer";
+    if (!INVITE_ROLES.includes(role)) throw new Error("Choose a valid role.");
+    return { email, fullName, role };
   })
   .handler(async ({ data, context }) => {
-    await assertManager(context as unknown as Ctx);
+    await assertAdmin(context as unknown as Ctx);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { getAppUrl } = await import("@/lib/app-url.server");
     const { authRedirectUrl } = await import("@/lib/app-url");
@@ -99,7 +104,7 @@ export const inviteAccountManager = createServerFn({ method: "POST" })
         .from("profiles")
         .update({
           full_name: data.fullName,
-          role: "account_manager",
+          role: data.role,
           is_active: true,
         })
         .eq("id", newId);
@@ -114,7 +119,7 @@ export const getTeamAccessStatuses = createServerFn({ method: "GET" })
   .middleware([requireActiveSupabaseAuth])
   .handler(async ({ context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
 
     const { data: profiles, error: profilesError } = await ctx.supabase
       .from("profiles")
@@ -154,7 +159,7 @@ export const resendTeamInvitation = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(
@@ -193,7 +198,7 @@ export const cancelTeamInvitation = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
     if (data.profileId === ctx.userId) throw new Error("You can't cancel your own access.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -223,12 +228,13 @@ export const setTeamMemberRole = createServerFn({ method: "POST" })
   .middleware([requireActiveSupabaseAuth])
   .validator((data: { profileId: string; role: UserRole }) => {
     if (!data.profileId) throw new Error("Pick whose role should change.");
-    if (!USER_ROLES.includes(data.role)) throw new Error("Choose a valid role.");
+    if (!(USER_ROLES as readonly string[]).includes(data.role))
+      throw new Error("Choose a valid role.");
     return { profileId: data.profileId, role: data.role };
   })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertAdmin(ctx);
+    await assertAdmin(ctx, "change roles");
 
     if (data.profileId === ctx.userId) throw new Error("You can't change your own role.");
 
@@ -268,7 +274,7 @@ export const deactivateAccountManager = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
     if (data.profileId === ctx.userId) throw new Error("You can't deactivate your own access.");
 
     const { data: target, error: targetError } = await ctx.supabase
@@ -328,7 +334,7 @@ export const transferClients = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
 
     const { data: moved, error } = await ctx.supabase.rpc("transfer_clients", {
       assignments: toRpcAssignments(data.assignments),
@@ -346,7 +352,7 @@ export const reactivateAccountManager = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as Ctx;
-    await assertManager(ctx);
+    await assertAdmin(ctx);
 
     const { data: target, error: targetError } = await ctx.supabase
       .from("profiles")

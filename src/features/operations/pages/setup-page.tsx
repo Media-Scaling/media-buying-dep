@@ -8,10 +8,10 @@ import { PageBand } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
 import { PillSelect, Segmented } from "@/components/app/segmented";
 import { useClientOverview } from "@/features/portfolio/queries";
-import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
 import { canAccess } from "@/features/management/access-control";
-import { useCanWrite, useCurrentProfile } from "@/features/management/queries";
+import { useCanCreateClient, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import {
   useRequirementGrid,
   useStageRequirements,
@@ -32,8 +32,9 @@ export function SetupPage() {
   const summaryQuery = useRequirementGrid();
   const updateRequirement = useUpdateRequirement();
   const { data: profile } = useCurrentProfile();
-  const { data: clientPartners } = useClientPartners();
+  const { data: clientPartners } = useClientPartnersWithUserNames();
   const canWrite = useCanWrite();
+  const canCreateClient = useCanCreateClient();
 
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
@@ -196,7 +197,7 @@ export function SetupPage() {
             title="No clients to track yet"
             description="Each new client gets every stage requirement automatically, starting as Not started."
             action={
-              canWrite ? (
+              canCreateClient ? (
                 <Button asChild variant="cta">
                   <Link to="/clients/new">Add client</Link>
                 </Button>

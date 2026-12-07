@@ -171,8 +171,8 @@ function AuthPage() {
           </Button>
         </form>
         <p className="mt-5 text-center text-xs text-muted-foreground">
-          Media Scaling accounts start with read-only access. A manager can change your role from
-          the Team area.
+          Media Scaling accounts start with read-only access. An admin can change your role from the
+          Team area.
         </p>
       </div>
     </div>

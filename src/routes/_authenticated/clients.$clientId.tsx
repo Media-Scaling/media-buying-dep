@@ -4,6 +4,7 @@ import { ChevronLeft, Ellipsis, Trash2, UserX } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
+import { canAccess } from "@/features/management/access-control";
 import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { useClientOverviewRow } from "@/features/portfolio/queries";
@@ -151,7 +152,7 @@ function ClientDetailPage() {
         <EmptyState
           icon={UserX}
           title="Client not found"
-          description="It may have been deleted, or it belongs to another Client Partner's portfolio."
+          description="It may have been deleted, or it is not one of your clients."
           action={
             <Button asChild variant="outline">
               <Link to="/clients">Back to clients</Link>
@@ -168,7 +169,7 @@ function ClientDetailPage() {
   const subtitle = client
     ? [client.business, client.offer, client.niche_name].filter(Boolean).join(" · ")
     : "";
-  const canDelete = canWrite && Boolean(profile?.is_manager);
+  const canDelete = canAccess(profile?.role, "clients.delete");
 
   async function removeClient() {
     if (!window.confirm("Delete this client with its requirements, ad tests and reports?")) return;

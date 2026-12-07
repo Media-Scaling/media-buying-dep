@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { canAccess, canWrite } from "@/features/management/access-control";
+import { canAccess, canWrite, newClientMediaBuyerId } from "@/features/management/access-control";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { activeClientStatuses, useClientStatuses } from "@/features/portfolio/client-statuses";
 import { clientPayloadFromForm } from "@/features/portfolio/client-fields";
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
       { property: "og:description", content: "Client registration." },
     ],
   }),
-  beforeLoad: requireCapabilityAccess("portfolio.view", { write: true }),
+  beforeLoad: requireCapabilityAccess("clients.create"),
   component: NewClientPage,
 });
 
@@ -99,6 +99,12 @@ function NewClientPage() {
   const lookups = useClientLookupOptions();
   // Same rule as the Clients list: writers with import access get the CSV import.
   const canImport = canWrite(profile?.role) && canAccess(profile?.role, "portfolio.import");
+  // A Client Partner creates clients for themselves: the database sets them as the
+  // Client Partner, with no Media Buyer, in Onboarding with the default status.
+  const isClientPartner = profile?.role === "client_partner";
+  const requiredFields = isClientPartner
+    ? REQUIRED_FIELDS.filter(([key]) => key !== "client_partner_id")
+    : REQUIRED_FIELDS;
   const [values, setValues] = useState<Record<string, string>>({ phase: "Onboarding" });
   const [missing, setMissing] = useState<RequiredKey[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -185,10 +191,10 @@ function NewClientPage() {
       setError("Your profile is still loading. Please try again.");
       return;
     }
-    const empty = REQUIRED_FIELDS.filter(([key]) => !values[key]?.trim()).map(([key]) => key);
+    const empty = requiredFields.filter(([key]) => !values[key]?.trim()).map(([key]) => key);
     if (empty.length > 0) {
       setMissing(empty);
-      const labels = REQUIRED_FIELDS.filter(([key]) => empty.includes(key)).map(([, l]) => l);
+      const labels = requiredFields.filter(([key]) => empty.includes(key)).map(([, l]) => l);
       setError(`Fill in ${labels.join(", ")}.`);
       document.getElementById(id(empty[0]!))?.focus();
       return;
@@ -222,14 +228,28 @@ function NewClientPage() {
       return;
     }
 
-    // Owner as before C14: whoever creates the client owns it, unless a
-    // manager creates it (managers set the owner later on the client page).
-    const payload = {
-      ...clientPayloadFromForm(values),
-      name,
-      status_id: statusId,
-      assigned_am_id: profile.is_manager ? null : profile.id,
-    };
+    // Media Buyer: a Media Buyer who creates a client runs it; admins and managers
+    // set it later on the client page; Client Partners never set it.
+    const form = clientPayloadFromForm(values);
+    let payload;
+    if (isClientPartner) {
+      // Onboarding with the default status; the database sets the Client Partner.
+      const { client_partner_id: _partner, ...details } = form;
+      payload = {
+        ...details,
+        name,
+        phase: "Onboarding" as const,
+        status_id: statusId,
+        assigned_am_id: null,
+      };
+    } else {
+      payload = {
+        ...form,
+        name,
+        status_id: statusId,
+        assigned_am_id: newClientMediaBuyerId(profile),
+      };
+    }
     const { data, error: insertError } = await supabase
       .from("clients")
       .insert(payload)
@@ -286,16 +306,23 @@ function NewClientPage() {
           <FieldRow id={id("business")} label="Company" invalid={isMissing("business")}>
             {textInput("business", "Bluefin Health", true)}
           </FieldRow>
-          <FieldRow
-            id={id("client_partner_id")}
-            label="Client Partner"
-            invalid={isMissing("client_partner_id")}
-          >
-            {listSelect("client_partner_id", lookupOptions(lookups.clientPartner), "Choose", {
-              required: true,
-              loading: lookups.clientPartner.loading,
-            })}
-          </FieldRow>
+          {isClientPartner ? (
+            <li className="flex min-h-11 items-center justify-between gap-3 px-4 py-1">
+              <span className="shrink-0 text-[15px] text-muted-foreground">Client Partner</span>
+              <span className="min-w-0 truncate text-right text-[15px]">You</span>
+            </li>
+          ) : (
+            <FieldRow
+              id={id("client_partner_id")}
+              label="Client Partner"
+              invalid={isMissing("client_partner_id")}
+            >
+              {listSelect("client_partner_id", lookupOptions(lookups.clientPartner), "Choose", {
+                required: true,
+                loading: lookups.clientPartner.loading,
+              })}
+            </FieldRow>
+          )}
           <FieldRow id={id("offer")} label="Offer" invalid={isMissing("offer")}>
             {listSelect(
               "offer",

@@ -19,7 +19,11 @@ export const CLIENT_PHASES = [
   "Paused",
 ] as const;
 export const DELIVERY_STAGE_COUNT = 7;
-export const USER_ROLES = ["admin", "manager", "account_manager", "tech", "viewer"] as const;
+/**
+ * Roles a profile can hold, highest first. The enum still has the legacy
+ * `account_manager` and `tech` values (dropped in Database cleanup); never send them.
+ */
+export const USER_ROLES = ["admin", "manager", "media_buyer", "client_partner", "viewer"] as const;
 
 export type ClientStatus = Enums["client_status"];
 export type ClientPhase = Enums["client_phase"];
@@ -40,16 +44,18 @@ export type AccountManager = {
   avatar_url?: string | null;
 };
 
-/** UI name of each role. account_manager is always shown as "Client Partner". */
+/** UI name of each role. The legacy values read as Media Buyer, as the database maps them. */
 export const ROLE_LABEL: Record<UserRole, string> = {
   admin: "Admin",
   manager: "Manager",
-  account_manager: "Client Partner",
-  tech: "Tech",
+  media_buyer: "Media Buyer",
+  client_partner: "Client Partner",
   viewer: "Viewer",
+  account_manager: "Media Buyer",
+  tech: "Media Buyer",
 };
 
-/** Display name of a Client Partner (the name from the client_partners list; CPs are not app users). */
+/** Display name of a Client Partner (client_overview.client_partner: the linked user, else the list name). */
 export function cpDisplayName(clientPartner: string | null | undefined) {
   return clientPartner?.trim() || "Unassigned";
 }

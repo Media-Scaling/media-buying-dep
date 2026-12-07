@@ -8,7 +8,8 @@ import { StatGrid } from "@/components/app/stat-card";
 import { SummaryCard } from "@/components/app/summary-card";
 import { Input } from "@/components/ui/input";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { useAccountManagers } from "@/features/management/queries";
+import { canAccess } from "@/features/management/access-control";
+import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import {
   type ClientStatusDefinition,
   useClientStatuses,
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/team-performance")({
       { title: "Team performance | Media Buying Hub" },
       {
         name: "description",
-        content: "Manager view of Client Partner portfolios, performance and operational risk.",
+        content: "Manager view of Media Buyer portfolios, performance and operational risk.",
       },
     ],
   }),
@@ -46,12 +47,23 @@ function TeamPerformancePage() {
   const risksQuery = useClientOverview();
   const accountManagersQuery = useAccountManagers();
   const clientStatusesQuery = useClientStatuses();
+  const { data: profile } = useCurrentProfile();
+  // A Media Buyer sees only their own portfolio. RLS already scopes the data; this
+  // keeps the page to their row even if a view returns more.
+  const seesEveryone = canAccess(profile?.role, "reports.team_all");
+  const ownId = profile?.id ?? null;
   const [search, setSearch] = useState("");
   const [issue, setIssue] = useState<IssueFilter>("");
   const [expandedAmId, setExpandedAmId] = useState<string | null>(null);
 
   // Inactive accounts are left out of every team indicator and client breakdown.
-  const risks = useMemo(() => onlyActive(risksQuery.data ?? []), [risksQuery.data]);
+  const risks = useMemo(
+    () =>
+      onlyActive(risksQuery.data ?? []).filter(
+        (client) => seesEveryone || client.assigned_am_id === ownId,
+      ),
+    [risksQuery.data, seesEveryone, ownId],
+  );
   const accountManagerMap = useMemo(
     () => new Map((accountManagersQuery.data ?? []).map((profile) => [profile.id, profile])),
     [accountManagersQuery.data],
@@ -59,6 +71,7 @@ function TeamPerformancePage() {
 
   const rows = useMemo<TeamPerformanceRow[]>(() => {
     return (overviewQuery.data ?? [])
+      .filter((row) => seesEveryone || row.am_id === ownId)
       .map((row) => ({
         ...row,
         name: row.am_id ? amDisplayName(accountManagerMap.get(row.am_id)) : "Unassigned portfolio",
@@ -74,7 +87,7 @@ function TeamPerformancePage() {
           second.clients - first.clients ||
           first.name.localeCompare(second.name),
       );
-  }, [accountManagerMap, issue, overviewQuery.data, search]);
+  }, [accountManagerMap, issue, overviewQuery.data, search, seesEveryone, ownId]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -105,9 +118,11 @@ function TeamPerformancePage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Reports"
-        title="By Client Partner"
+        title="By Media Buyer"
         description="Current portfolio snapshot. Spend, leads and booked calls are month to date."
-        actions={<Chip tone="bg-primary-soft text-primary">Manager view</Chip>}
+        actions={
+          seesEveryone ? <Chip tone="bg-primary-soft text-primary">Manager view</Chip> : undefined
+        }
       />
 
       {(isPending || isError) && (
@@ -148,17 +163,17 @@ function TeamPerformancePage() {
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search Client Partner"
-              aria-label="Search Client Partner"
+              placeholder="Search Media Buyer"
+              aria-label="Search Media Buyer"
               className="h-8 w-full rounded-lg bg-fill shadow-none sm:w-64 dark:bg-fill"
             />
             <select
               value={issue}
               onChange={(event) => setIssue(event.target.value as IssueFilter)}
-              aria-label="Filter Client Partners"
+              aria-label="Filter Media Buyers"
               className="h-8 cursor-pointer rounded-lg bg-card px-2.5 text-[13px] font-medium shadow-control focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:bg-elevated"
             >
-              <option value="">All Client Partners</option>
+              <option value="">All Media Buyers</option>
               <option value="not-approved">With assets not approved</option>
             </select>
             {(search || issue) && (
@@ -180,7 +195,7 @@ function TeamPerformancePage() {
               <thead className="border-b border-separator bg-sunk text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="h-9 w-8 px-3" />
-                  <th className="h-9 px-3 font-semibold">Client Partner</th>
+                  <th className="h-9 px-3 font-semibold">Media Buyer</th>
                   <th className="h-9 px-3 font-semibold">Clients</th>
                   <th className="h-9 px-3 font-semibold">Live</th>
                   <th className="h-9 px-3 font-semibold">Spend</th>
@@ -193,7 +208,7 @@ function TeamPerformancePage() {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
-                      No Client Partners match these filters.
+                      No Media Buyers match these filters.
                     </td>
                   </tr>
                 )}

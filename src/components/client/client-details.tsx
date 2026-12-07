@@ -7,6 +7,7 @@ import { NumberMaskInput } from "@/components/app/metrics";
 import { SectionTitle } from "@/components/app/page-band";
 import { useClientLookupOptions } from "@/components/client/use-client-lookup-options";
 import { useSaveClientField } from "@/components/client/use-save-client-field";
+import { canAccess } from "@/features/management/access-control";
 import { useAccountManagers, useCanWrite, useCurrentProfile } from "@/features/management/queries";
 import {
   activeClientStatuses,
@@ -253,14 +254,23 @@ function moneyText(value: number | null) {
   return value == null ? "" : formatUsMoney(value);
 }
 
+/** Whether the signed-in user may edit a client's detail fields (Client Partners included). */
+function useCanEditDetails() {
+  const { data: profile } = useCurrentProfile();
+  return canAccess(profile?.role, "clients.edit_details");
+}
+
 /**
  * The Details group of the Overview tab: every client field as a grouped row,
- * edited in place one at a time. Viewers see the same rows read-only; the
- * Owner row is editable by managers only.
+ * edited in place one at a time. Viewers see the same rows read-only. Client
+ * Partners edit the detail fields but not Client Partner, Status or Stage; the
+ * Media Buyer row is editable by admins and managers only.
  */
 export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   const canWrite = useCanWrite();
+  const canEditDetails = useCanEditDetails();
   const { data: profile } = useCurrentProfile();
+  const canAssignMediaBuyer = canAccess(profile?.role, "clients.assign_media_buyer");
   const { data: accountManagers } = useAccountManagers();
   const { data: clientStatuses } = useClientStatuses();
   const save = useSaveClientField(client);
@@ -316,14 +326,15 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       display: client.client_partner?.trim() || <Empty />,
       editValue: client.client_partner_id ?? "",
       editor: lookupEditor(lookups.clientPartner),
+      readOnly: !canWrite,
     },
     {
       key: "assigned_am_id",
-      label: "Owner",
+      label: "Media Buyer",
       display: owner ? amDisplayName(owner) : <Empty />,
       editValue: client.assigned_am_id ?? "",
-      editor: { kind: "select", options: ownerOptions, emptyLabel: "No owner" },
-      readOnly: !profile?.is_manager,
+      editor: { kind: "select", options: ownerOptions, emptyLabel: "No Media Buyer" },
+      readOnly: !canAssignMediaBuyer,
     },
     {
       key: "status_id",
@@ -342,6 +353,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       ),
       editValue: status?.id ?? client.status_id,
       editor: { kind: "select", options: statusOptions, emptyLabel: null },
+      readOnly: !canWrite,
     },
     {
       key: "phase",
@@ -349,6 +361,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       display: client.phase,
       editValue: client.phase,
       editor: listEditor(CLIENT_PHASES, null),
+      readOnly: !canWrite,
     },
     {
       key: "offer",
@@ -434,12 +447,12 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
             display={row.display}
             editValue={row.editValue}
             editor={row.editor}
-            readOnly={!canWrite || Boolean(row.readOnly)}
+            readOnly={!canEditDetails || Boolean(row.readOnly)}
             onSave={(value) => save(row.key, value, row.label)}
           />
         ))}
       </GroupedList>
-      {canWrite && (
+      {canEditDetails && (
         <p className="-mt-1 text-xs text-muted-foreground">
           Click a row to edit it. Enter saves, Esc cancels.
         </p>
@@ -453,7 +466,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
  * opens the link. Writers edit the whole list in place (one link per line).
  */
 export function ClientLinks({ client }: { client: ClientOverviewRow }) {
-  const canWrite = useCanWrite();
+  const canWrite = useCanEditDetails();
   const save = useSaveClientField(client);
   const id = useId();
   const links = parseClientLinks(client.links);

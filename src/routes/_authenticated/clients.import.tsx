@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { canAccess } from "@/features/management/access-control";
 import { useAccountManagers, useCurrentProfile } from "@/features/management/queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { portfolioKeys } from "@/features/portfolio/query-keys";
@@ -79,6 +80,8 @@ function ClientImportPage() {
   } = useCloseModels();
   const { data: crms, isLoading: crmsLoading, error: crmsError } = useCrms();
   const [defaultAssignedAmId, setDefaultAssignedAmId] = useState("");
+  // Admins and managers choose the Media Buyer; a Media Buyer imports into their own portfolio.
+  const canAssignMediaBuyer = canAccess(profile?.role, "clients.assign_media_buyer");
   const [fileName, setFileName] = useState("");
   const [csv, setCsv] = useState("");
   const [fileError, setFileError] = useState<string | null>(null);
@@ -101,7 +104,7 @@ function ClientImportPage() {
       niches,
       closeModels,
       crms,
-      defaultAssignedAmId: profile.is_manager ? defaultAssignedAmId : profile.id,
+      defaultAssignedAmId: canAssignMediaBuyer ? defaultAssignedAmId : profile.id,
       existingIdentityKeys,
     });
   }, [
@@ -114,6 +117,7 @@ function ClientImportPage() {
     existingIdentityKeys,
     niches,
     profile,
+    canAssignMediaBuyer,
   ]);
 
   const loadingContext =
@@ -240,15 +244,15 @@ function ClientImportPage() {
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             The client_partner, niche, close_model and crm columns must match names in Settings →
-            Client lists. owner_email is optional and sets the internal owner, the app user who can
-            access the client.
+            Client lists. owner_email is optional and sets the Media Buyer, the app user who runs
+            the client's ads.
           </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {profile?.is_manager ? (
+          {canAssignMediaBuyer ? (
             <div className="space-y-1.5">
-              <Label htmlFor="default-am">Default owner (optional)</Label>
+              <Label htmlFor="default-am">Default Media Buyer (optional)</Label>
               <select
                 id="default-am"
                 value={defaultAssignedAmId}
@@ -260,7 +264,7 @@ function ClientImportPage() {
                 disabled={loadingContext || contextUnavailable}
                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               >
-                <option value="">No owner</option>
+                <option value="">No Media Buyer</option>
                 {(accountManagers ?? []).map((am) => (
                   <option key={am.id} value={am.id}>
                     {amDisplayName(am)}
@@ -271,9 +275,11 @@ function ClientImportPage() {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Label>Owner</Label>
+              <Label>Media Buyer</Label>
               <Input value={amDisplayName(profile)} disabled />
-              <p className="text-xs text-muted-foreground">Imported clients are owned by you.</p>
+              <p className="text-xs text-muted-foreground">
+                You are the Media Buyer of imported clients.
+              </p>
             </div>
           )}
 

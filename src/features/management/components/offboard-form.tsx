@@ -111,7 +111,7 @@ export function OffboardForm({
         </div>
         <div className="rounded-lg bg-sunk p-3">
           <p className="text-xs font-semibold text-muted-foreground">Future restore</p>
-          <p className="mt-1 text-sm font-medium">Returns as Client Partner</p>
+          <p className="mt-1 text-sm font-medium">Returns as Viewer</p>
         </div>
       </div>
       {groupImpactUnavailable && (

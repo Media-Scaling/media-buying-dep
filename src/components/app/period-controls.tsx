@@ -3,7 +3,10 @@ import { useId, useMemo, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PopUpButton, PopUpButtonFace, type PopUpOption } from "@/components/app/pop-up-button";
 import { SegmentedControl } from "@/components/app/segmented";
-import { activeClientPartners, useClientPartners } from "@/features/portfolio/client-partners";
+import {
+  activeClientPartners,
+  useClientPartnersWithUserNames,
+} from "@/features/portfolio/client-partners";
 import { activeNiches, useNiches } from "@/features/portfolio/niches";
 import { formatRangeLabel } from "@/features/media-buying/period-display";
 import { PERIOD_OPTIONS } from "@/features/media-buying/period-search";
@@ -72,7 +75,7 @@ export function PartnerNicheFilters({
   partnerOptions?: PopUpOption[] | undefined;
   nicheOptions?: PopUpOption[] | undefined;
 }) {
-  const { data: partners } = useClientPartners();
+  const { data: partners } = useClientPartnersWithUserNames();
   const { data: niches } = useNiches();
   const partnerOptions = useMemo(
     () =>

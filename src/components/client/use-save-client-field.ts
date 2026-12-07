@@ -19,7 +19,7 @@ export type SaveField = (key: ClientFieldKey, raw: string, label: string) => Pro
 /**
  * Single-field save for the Details and Links groups, with the same checks as
  * the old client form: duplicate name + company, the identity index error and
- * the owner rule (only managers change it; the page only offers it to them).
+ * the Media Buyer rule (only admins and managers change it; the page only offers it to them).
  *
  * Optimistic (C22): the new value shows on the page and in every client list
  * as soon as the checks pass; a failed write puts the old value back. The
