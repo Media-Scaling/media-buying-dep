@@ -31,6 +31,12 @@ export const CAPABILITIES = [
    */
   "clients.edit_status",
   /**
+   * Change a client's expected launch date and launched-on date after it is
+   * created (Client launch date, 0024). Client Partners only set the expected
+   * date on the New client form.
+   */
+  "clients.edit_launch_dates",
+  /**
    * Every other client-data write: stage, Client Partner, requirements, assets,
    * reports, ad tests and runs, bulk status. See canWrite().
    */
@@ -75,6 +81,7 @@ const MEDIA_BUYER_CAPABILITIES: readonly Capability[] = [
   "portfolio.import",
   "reports.team",
   "clients.write",
+  "clients.edit_launch_dates",
 ];
 
 // Every client, every client-data write. No Team & access, no Settings.

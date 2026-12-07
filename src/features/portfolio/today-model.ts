@@ -4,6 +4,12 @@ import type {
   RequirementStatus,
 } from "../operations/model/requirements.ts";
 import type { ClientOverviewRow } from "./client-overview.ts";
+import {
+  compareByLaunch,
+  matchesLaunchFilter,
+  type LaunchFields,
+  type LaunchFilter,
+} from "./launch-model.ts";
 
 /**
  * Today (C21): the daily management board. Every client in the pipeline with
@@ -35,6 +41,10 @@ export type TodayOverview = Pick<
   | "stage_requirements_total"
   | "days_in_stage"
   | "days_since_update"
+  | "expected_launch_date"
+  | "launched_on"
+  | "launch_status"
+  | "days_overdue"
 >;
 
 export type TodayRequirement = Pick<
@@ -64,6 +74,8 @@ export type TodayRow = {
   todo: TodayTodo;
   daysInStage: number | null;
   daysSinceUpdate: number;
+  /** Launch columns from client_overview (0024), for the chip, filter and sort. */
+  launch: LaunchFields;
 };
 
 export type TodayFilters = {
@@ -72,9 +84,16 @@ export type TodayFilters = {
   /** Client Partner filter value (see matchesClientPartner). */
   clientPartner: string;
   openOnly: boolean;
+  /** Launch filter (see matchesLaunchFilter); "" = every client. */
+  launch: LaunchFilter;
 };
 
-export const NO_TODAY_FILTERS: TodayFilters = { stage: "", clientPartner: "", openOnly: false };
+export const NO_TODAY_FILTERS: TodayFilters = {
+  stage: "",
+  clientPartner: "",
+  openOnly: false,
+  launch: "",
+};
 
 /**
  * The not-approved requirements of each client's current stage, keyed by
@@ -108,7 +127,7 @@ function todoFor(stage: ClientPhase, total: number, items: OpenItem[]): TodayTod
   return total > 0 ? { kind: "all-approved" } : { kind: "no-requirements" };
 }
 
-/** One row per client in the pipeline (churned clients left out), in board order. */
+/** One row per client in the pipeline (churned clients left out), in launch order. */
 export function buildTodayRows(
   overview: readonly TodayOverview[],
   requirements: readonly TodayRequirement[],
@@ -132,15 +151,25 @@ export function buildTodayRows(
           todo: todoFor(stage, total, open.get(row.client_id) ?? []),
           daysInStage: row.days_in_stage ?? null,
           daysSinceUpdate: Number(row.days_since_update) || 0,
+          launch: {
+            expected_launch_date: row.expected_launch_date ?? null,
+            launched_on: row.launched_on ?? null,
+            launch_status: row.launch_status ?? null,
+            days_overdue: row.days_overdue ?? null,
+          },
         },
       ];
     })
     .sort(compareTodayRows);
 }
 
-/** Stage order, then client name. */
+/**
+ * Launch order (compareByLaunch: expected date, earliest first; then launched
+ * clients; then no date), then stage order, then client name.
+ */
 export function compareTodayRows(a: TodayRow, b: TodayRow) {
   return (
+    compareByLaunch(a.launch, b.launch) ||
     TODAY_STAGES.indexOf(a.stage) - TODAY_STAGES.indexOf(b.stage) ||
     a.name.localeCompare(b.name, "en", { sensitivity: "base" })
   );
@@ -150,18 +179,19 @@ export function hasOpenItems(row: Pick<TodayRow, "todo">) {
   return row.todo.kind === "open";
 }
 
-/** Client Partner and "only open items": the filters the stage cards count under. */
-function matchesScope(row: TodayRow, filters: TodayFilters) {
+/** Client Partner, "only open items" and Launch: the filters the stage cards count under. */
+function matchesScope(row: TodayRow, filters: TodayFilters, today?: string) {
   return (
     matchesClientPartner(row.clientPartnerId, filters.clientPartner) &&
-    (!filters.openOnly || hasOpenItems(row))
+    (!filters.openOnly || hasOpenItems(row)) &&
+    matchesLaunchFilter(row.launch, filters.launch, today)
   );
 }
 
 /** Rows shown in the table: every filter applied. */
-export function filterTodayRows(rows: readonly TodayRow[], filters: TodayFilters) {
+export function filterTodayRows(rows: readonly TodayRow[], filters: TodayFilters, today?: string) {
   return rows.filter(
-    (row) => matchesScope(row, filters) && (!filters.stage || row.stage === filters.stage),
+    (row) => matchesScope(row, filters, today) && (!filters.stage || row.stage === filters.stage),
   );
 }
 
@@ -170,10 +200,10 @@ export function filterTodayRows(rows: readonly TodayRow[], filters: TodayFilters
  * Partner and "only open items" filters but not the stage filter, so the other
  * cards keep their numbers while one is selected.
  */
-export function stageCounts(rows: readonly TodayRow[], filters: TodayFilters) {
+export function stageCounts(rows: readonly TodayRow[], filters: TodayFilters, today?: string) {
   const counts = new Map<ClientPhase, number>(TODAY_STAGES.map((stage) => [stage, 0]));
   for (const row of rows) {
-    if (matchesScope(row, filters)) counts.set(row.stage, (counts.get(row.stage) ?? 0) + 1);
+    if (matchesScope(row, filters, today)) counts.set(row.stage, (counts.get(row.stage) ?? 0) + 1);
   }
   return TODAY_STAGES.map((stage) => ({ stage, count: counts.get(stage) ?? 0 }));
 }
@@ -184,7 +214,7 @@ export function toggleStage(current: TodayFilters["stage"], stage: ClientPhase) 
 }
 
 export function isFiltered(filters: TodayFilters) {
-  return Boolean(filters.stage || filters.clientPartner || filters.openOnly);
+  return Boolean(filters.stage || filters.clientPartner || filters.openOnly || filters.launch);
 }
 
 /** "In stage" cell: "12 days", or null when the view does not have the value yet. */

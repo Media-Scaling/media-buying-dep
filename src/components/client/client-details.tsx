@@ -17,6 +17,13 @@ import {
 } from "@/features/portfolio/client-statuses";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { parseClientLinks, type ClientFieldKey } from "@/features/portfolio/client-page-model";
+import {
+  EXPECTED_LAUNCH_MAX,
+  EXPECTED_LAUNCH_MIN,
+  LAUNCHED_ON_MAX,
+  LAUNCHED_ON_MIN,
+  formatLaunchDate,
+} from "@/features/portfolio/launch-model";
 import { CLIENT_OFFERS, CLIENT_PHASES, ONBOARDING_FORM_STATUS, amDisplayName } from "@/lib/am";
 import { formatUsMoney, parseUsNumber } from "@/lib/us-format";
 import { cn } from "@/lib/utils";
@@ -26,6 +33,8 @@ type Option = { value: string; label: string };
 type Editor =
   | { kind: "text"; placeholder?: string }
   | { kind: "money" }
+  /** Native date picker (value YYYY-MM-DD); empty clears the field. */
+  | { kind: "date"; min: string; max: string; clearLabel: string }
   | {
       kind: "select";
       options: Option[];
@@ -40,6 +49,10 @@ const valueClass = "min-w-0 text-right font-medium break-words";
 
 function Empty() {
   return <span className="font-normal text-muted-foreground">—</span>;
+}
+
+function Muted({ children }: { children: ReactNode }) {
+  return <span className="font-normal text-muted-foreground">{children}</span>;
 }
 
 /** Same value for the purpose of "did the user change it" (money compares numbers). */
@@ -82,6 +95,7 @@ function DetailRow({
   const focusRowNext = useRef(false);
   const rowRef = useRef<HTMLButtonElement>(null);
   const controlRef = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (editing || !focusRowNext.current) return;
@@ -100,8 +114,19 @@ function DetailRow({
     setEditing(false);
   }
 
-  async function commit(value: string, focusRow: boolean) {
+  async function commit(value: string, focusRow: boolean, clearing = false) {
     if (savingRef.current) return;
+    // A half-typed date reads as "" in a date input: cancel instead of clearing it.
+    if (
+      editor.kind === "date" &&
+      value === "" &&
+      !clearing &&
+      controlRef.current?.validity.badInput
+    ) {
+      setDraft(editValue);
+      stop(focusRow);
+      return;
+    }
     if (sameValue(editor.kind, value, editValue)) {
       stop(focusRow);
       return;
@@ -132,7 +157,9 @@ function DetailRow({
     }
   }
 
-  function onBlur() {
+  function onBlur(event?: React.FocusEvent) {
+    // Tabbing from a date to its Clear button keeps the row open.
+    if (event?.relatedTarget && event.relatedTarget === clearRef.current) return;
     if (skipBlur.current) {
       skipBlur.current = false;
       return;
@@ -223,6 +250,53 @@ function DetailRow({
             placeholder="$0.00"
             className={controlClass}
           />
+        ) : editor.kind === "date" ? (
+          <div className="flex w-full max-w-[260px] items-center justify-end gap-2">
+            <Input
+              ref={controlRef}
+              id={id}
+              type="date"
+              autoFocus
+              value={draft}
+              min={editor.min}
+              max={editor.max}
+              disabled={saving}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+              onBlur={onBlur}
+              className={cn(controlClass, "min-w-0 flex-1 tabular-nums")}
+            />
+            {editValue !== "" && (
+              <button
+                ref={clearRef}
+                type="button"
+                disabled={saving}
+                // Mouse: keep the input focused so its blur does not save first.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  skipBlur.current = true;
+                  setDraft("");
+                  void commit("", true, true);
+                }}
+                onBlur={(event) => {
+                  if (event.relatedTarget !== controlRef.current && !savingRef.current) {
+                    stop(false);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setDraft(editValue);
+                    stop(true);
+                  }
+                }}
+                aria-label={editor.clearLabel}
+                className="shrink-0 rounded-md px-1.5 text-xs font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         ) : (
           <Input
             ref={controlRef}
@@ -272,6 +346,8 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   const { data: profile } = useCurrentProfile();
   const canAssignMediaBuyer = canAccess(profile?.role, "clients.assign_media_buyer");
   const canEditStatus = canAccess(profile?.role, "clients.edit_status");
+  // Launch dates: Media Buyer and above (0024); Client Partners and viewers read them.
+  const canEditLaunchDates = canAccess(profile?.role, "clients.edit_launch_dates");
   const { data: accountManagers } = useAccountManagers();
   const { data: clientStatuses } = useClientStatuses();
   const save = useSaveClientField(client);
@@ -355,6 +431,32 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       editValue: status?.id ?? client.status_id,
       editor: { kind: "select", options: statusOptions, emptyLabel: null },
       readOnly: !canEditStatus,
+    },
+    {
+      key: "expected_launch_date",
+      label: "Expected launch date",
+      display: formatLaunchDate(client.expected_launch_date) ?? <Muted>Not set</Muted>,
+      editValue: client.expected_launch_date ?? "",
+      editor: {
+        kind: "date",
+        min: EXPECTED_LAUNCH_MIN,
+        max: EXPECTED_LAUNCH_MAX,
+        clearLabel: "Clear the expected launch date",
+      },
+      readOnly: !canEditLaunchDates,
+    },
+    {
+      key: "launched_on",
+      label: "Launched on",
+      display: formatLaunchDate(client.launched_on) ?? <Muted>Not launched</Muted>,
+      editValue: client.launched_on ?? "",
+      editor: {
+        kind: "date",
+        min: LAUNCHED_ON_MIN,
+        max: LAUNCHED_ON_MAX,
+        clearLabel: "Clear the launch date",
+      },
+      readOnly: !canEditLaunchDates,
     },
     {
       key: "phase",

@@ -116,6 +116,8 @@ export const CHANGE_FIELD_LABEL: Record<string, string> = {
   website_platform: "Website platform",
   ad_account_id: "Ad account ID",
   phase: "Stage",
+  expected_launch_date: "Expected launch date",
+  launched_on: "Launched on",
   missing_from_client: "Missing from client",
   next_step: "Next step",
   links: "Links",

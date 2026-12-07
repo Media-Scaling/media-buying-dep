@@ -17,6 +17,7 @@ import {
   useClientLookupOptions,
   type LookupFieldState,
 } from "@/components/client/use-client-lookup-options";
+import { EXPECTED_LAUNCH_MAX, EXPECTED_LAUNCH_MIN } from "@/features/portfolio/launch-model";
 import { CLIENT_OFFERS } from "@/lib/am";
 import { parseUsNumber } from "@/lib/us-format";
 import {
@@ -109,6 +110,7 @@ function NewClientPage() {
   const [missing, setMissing] = useState<RequiredKey[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [launchDateInvalid, setLaunchDateInvalid] = useState(false);
 
   // Default status: the default Onboarding status of the catalog (as before C14).
   useEffect(() => {
@@ -204,6 +206,18 @@ function NewClientPage() {
       setError("Client statuses are still loading. Please try again.");
       return;
     }
+    // Expected launch date (optional): a half-typed date reads as "" with badInput.
+    const launchInput = document.getElementById(id("expected_launch_date")) as HTMLInputElement;
+    const launchDate = values["expected_launch_date"]?.trim() ?? "";
+    if (
+      launchInput?.validity.badInput ||
+      (launchDate && (launchDate < EXPECTED_LAUNCH_MIN || launchDate > EXPECTED_LAUNCH_MAX))
+    ) {
+      setLaunchDateInvalid(true);
+      setError("The expected launch date must be between 2020-01-01 and 2099-12-31.");
+      launchInput?.focus();
+      return;
+    }
     for (const key of ["ticket", "monthly_ad_budget"]) {
       const raw = values[key]?.trim() ?? "";
       if (raw && parseUsNumber(raw) === null) {
@@ -230,7 +244,11 @@ function NewClientPage() {
 
     // Media Buyer: a Media Buyer who creates a client runs it; admins and managers
     // set it later on the client page; Client Partners never set it.
-    const form = clientPayloadFromForm(values);
+    // Every role that creates clients may set the expected launch date here (0024).
+    const form = {
+      ...clientPayloadFromForm(values),
+      expected_launch_date: launchDate || null,
+    };
     let payload;
     if (isClientPartner) {
       // Onboarding with the default status; the database sets the Client Partner.
@@ -332,6 +350,35 @@ function NewClientPage() {
             )}
           </FieldRow>
         </ul>
+
+        <div className="space-y-1.5">
+          <ul className={groupClass} aria-label="Launch">
+            <FieldRow
+              id={id("expected_launch_date")}
+              label="Expected launch date"
+              invalid={launchDateInvalid}
+            >
+              <input
+                id={id("expected_launch_date")}
+                type="date"
+                value={values["expected_launch_date"] ?? ""}
+                min={EXPECTED_LAUNCH_MIN}
+                max={EXPECTED_LAUNCH_MAX}
+                aria-describedby={id("expected_launch_date-help")}
+                aria-invalid={launchDateInvalid || undefined}
+                onChange={(event) => {
+                  set("expected_launch_date", event.target.value);
+                  setLaunchDateInvalid(false);
+                }}
+                className={cn(controlClass, "w-auto cursor-pointer tabular-nums")}
+              />
+            </FieldRow>
+          </ul>
+          <p id={id("expected_launch_date-help")} className="px-4 text-xs text-muted-foreground">
+            The day the ads should go live. After the client is created, only the Media Buyer,
+            managers and admins can change it.
+          </p>
+        </div>
 
         <Collapsible>
           <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-md py-1 text-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">

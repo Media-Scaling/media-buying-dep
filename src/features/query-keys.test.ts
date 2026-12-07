@@ -108,6 +108,10 @@ for (const key of [
 ]) {
   assert.ok(covered("clients", key), `clients -> ${key.join("/")}`);
 }
+// A launch date change (or a stage move that launches the client) refreshes the bell.
+assert.deepEqual(portfolioKeys.overdueLaunches(), ["portfolio", "overdue-launches"]);
+assert.ok(covered("clients", portfolioKeys.overdueLaunches()), "clients -> overdue launches");
+assert.ok(covered("client_requirements", portfolioKeys.overdueLaunches()));
 
 // Reports change the overview (month-to-date numbers live there too).
 assert.ok(covered("performance_reports", screens.overviewPipelineListAndGrid));
