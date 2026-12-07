@@ -15,7 +15,7 @@ GRANT USAGE ON SEQUENCE req_checks_seq_seq TO authenticated;
 
 DO $$
 DECLARE
-  m_id uuid := gen_random_uuid();   -- manager
+  m_id uuid := gen_random_uuid();   -- admin (Settings lists are admin-only since 0021)
   v_id uuid := gen_random_uuid();   -- viewer
   active_status uuid := (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default);
   active_count bigint;
@@ -40,7 +40,7 @@ BEGIN
   SELECT u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
          'zz.requirements.' || u.tag || '@mediascaling.com', jsonb_build_object('full_name', 'ZZ ' || u.tag), now(), now()
   FROM (VALUES (m_id, 'manager'), (v_id, 'viewer')) AS u(id, tag);
-  UPDATE public.profiles SET role = 'manager' WHERE id = m_id;
+  UPDATE public.profiles SET role = 'admin' WHERE id = m_id;
 
   -- -------------------------------------------------------------------------
   -- Seeds and backfill
@@ -221,7 +221,7 @@ BEGIN
   RETURNING id INTO r_new;
   SELECT count(*) INTO n FROM public.client_requirements WHERE requirement_id = r_new AND status = 'Not started';
   INSERT INTO req_checks (rule, passed, detail) VALUES
-    ('manager adds a requirement (name normalized)',
+    ('admin adds a requirement (name normalized)',
       (SELECT name FROM public.stage_requirements WHERE id = r_new) = 'ZZ Client sign-off',
       (SELECT name FROM public.stage_requirements WHERE id = r_new)),
     ('new requirement reaches every client, Not started', n = (SELECT count(*) FROM public.clients),
@@ -246,7 +246,7 @@ BEGIN
 
   UPDATE public.stage_requirements SET name = 'ZZ Client approval' WHERE id = r_new;
   INSERT INTO req_checks (rule, passed, detail) VALUES
-    ('manager renames', (SELECT name FROM public.stage_requirements WHERE id = r_new) = 'ZZ Client approval', '');
+    ('admin renames', (SELECT name FROM public.stage_requirements WHERE id = r_new) = 'ZZ Client approval', '');
 
   SELECT string_agg(i.outcome, ',' ORDER BY i.name) INTO detail
   FROM public.import_stage_requirements('Approval', ARRAY['zz client approval', 'ZZ Second check', '']) i;
@@ -256,7 +256,7 @@ BEGIN
 
   PERFORM public.reorder_stage_requirements('Approval', ARRAY[r_second, r_new]);
   INSERT INTO req_checks (rule, passed, detail) VALUES
-    ('manager reorders within the stage',
+    ('admin reorders within the stage',
       (SELECT sort_order FROM public.stage_requirements WHERE id = r_second) = 10
         AND (SELECT sort_order FROM public.stage_requirements WHERE id = r_new) = 20, '');
 

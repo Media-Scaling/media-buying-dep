@@ -185,6 +185,11 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   test, finish and restart with history kept, the reopen rule, `finished_at`, ratios, the
   client-profile RPC, archive/delete rules, history events, `ad_test_overview`,
   `client_overview` counts and RLS for manager, account manager and viewer, and always rolls back.
+- Roles and access: `supabase/tests/roles_access.sql` (section 16) checks the legacy role
+  mapping, `link_client_partner`, the Client Partner sync, reads and aggregates per role (admin,
+  manager, viewer, media buyer, linked and unlinked Client Partner), allowed and denied writes per
+  role, admin-only Settings and Team & access, and that real admins and managers still read and
+  write every client. Always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -213,7 +218,8 @@ and is enforced twice:
 still `admin`. Name = Google `full_name`, then `name`, then the e-mail's local part. The
 team-invite server function still sets invited people to `account_manager` explicitly.
 
-**Roles** (`public.user_role`):
+**Roles** (`public.user_role`): superseded by section 16 (migrations `0020`, `0021`). The table
+below is the rule set before `0021`, kept for history.
 
 | Role              | Reads                          | Writes                                                                          |
 | ----------------- | ------------------------------ | ------------------------------------------------------------------------------- |
@@ -432,11 +438,11 @@ Errors the app should expect (all `RAISE` messages, shown as-is):
 
 | Code    | Message                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `42501` | `Only active managers can transfer clients.` / `Only active managers can offboard team members.`                                                                                                                                                                                                                                                                                                                                                                                       |
+| `42501` | `Only active administrators can transfer clients.` / `Only active administrators can offboard team members.` (admins only since `0021`)                                                                                                                                                                                                                                                                                                                                                                                       |
 | `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.`                                                                                                                                          |
 | `P0002` | `Assignment N: client not found.`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `23514` | `Choose an active Client Partner for client "X".` / `Tech and Viewer users cannot own clients (client "X").`                                                                                                                                                                                                                                                                                                                                                                           |
-| `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Client Partner to receive this portfolio.` / `Choose an active Client Partner for the portfolio.` / `Tech and Viewer users cannot own a client portfolio.` / `This person still owns clients. Choose a new owner for every client before deactivating.` |
+| `23514` | `Choose an active Media Buyer for client "X".` / `Only Media Buyers, managers and admins can run a client's ads (client "X").` (since `0021`)                                                                                                                                                                                                                                                                                                                                                                           |
+| `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Media Buyer to receive this portfolio.` / `Choose an active Media Buyer for the portfolio.` / `Only Media Buyers, managers and admins can receive a client portfolio.` (since `0021`) / `This person still owns clients. Choose a new owner for every client before deactivating.` |
 
 ## 12. Close model and CRM lists (migration `0012`)
 
@@ -748,3 +754,99 @@ client. The touch writes only the bookkeeping field `last_update`, so no `client
 is logged. The run's own history events still log status changes only.
 
 **Realtime**: `ad_tests` and `ad_test_runs` are in `supabase_realtime`.
+
+## 16. Roles and access (migrations `0020`, `0021`, `0022`)
+
+**Roles**, highest first; each role can do everything the roles below it can, except that
+`viewer` is read-only:
+
+| Role             | Reads                                                   | Writes                                                                                                                              |
+| ---------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`          | every client                                            | everything. Only role for Team & access and Settings                                                                                |
+| `manager`        | every client                                            | every client-data write on every client (clients, requirements, assets, reports, ad tests and runs, delete client, change Media Buyer) |
+| `media_buyer`    | clients where `assigned_am_id` = self                   | the same writes on their own clients; creates ad tests; cannot change a client's Media Buyer                                      |
+| `client_partner` | clients where `client_partner_user_id` = self           | creates clients (rules below); updates detail fields of their own clients                                                          |
+| `viewer`         | every client                                            | nothing (own profile fields and own notifications' `read_at`, section 11)                                                          |
+
+New sign-ins are still `viewer`. Lookup lists (statuses, niches, close models, CRMs, stage
+requirements, Client Partner list) and `ad_tests` (shared library) stay readable by every
+active user. `profiles.is_manager` (generated) is unchanged: admin or manager.
+
+**Legacy values.** `account_manager` and `tech` stay in the enum only so the app deployed before
+`0021` keeps working. `trg_04_map_legacy_role` turns either into `media_buyer` on every write
+and CHECK `profiles_role_current` forbids them. `set_user_role` maps them the same way. They are
+dropped in the Database cleanup release. New code must never send them.
+
+**Helpers** (`private`, `SECURITY DEFINER`): `current_user_role()` (role of the active signed-in
+user, else `NULL`), `is_admin()`, `is_manager()` (admin or manager), `can_read_all()` (admin,
+manager, viewer), `can_write()` (admin, manager, media_buyer), `accessible_client_ids()` (read
+scope above), `writable_client_ids()` (admin and manager: every client; media buyer: own).
+Every client-scoped policy (`client_assets`, `client_requirements`, `performance_reports`,
+`performance_report_campaigns`, `ad_test_runs`, `activity_events`, `client_daily_snapshots`) uses
+them. The views are `security_invoker` and the report RPCs (`performance_summary`,
+`performance_by_client`, `performance_series`, `pipeline_series`, `management_dashboard`) are
+`SECURITY INVOKER`, so aggregates count only the caller's visible clients.
+`am_operation_overview` no longer requires `can_read_all()`: a media buyer or Client Partner gets
+rows for their own clients only.
+
+**Admin only** (was admin or manager): `transfer_clients`, `offboard_team_member`,
+`reactivate_team_member`, `link_client_partner`, `set_user_role` (already admin only), insert
+and update on `stage_requirements`, `client_statuses`, `client_partners`, `niches`,
+`close_models`, `crms`, `operational_groups` and memberships, and the `import_*` / `reorder_*`
+RPCs of those lists (`42501` `Only admins can manage ...`). `offboard_team_member` now leaves the
+person as `viewer` (was `account_manager`).
+
+**Media Buyer** (`clients.assigned_am_id`, the person who runs the ads) must be an active
+`admin`, `manager` or `media_buyer` (`transfer_clients`, offboarding, `import_clients`).
+`set_user_role` refuses `client_partner` or `viewer` for someone who is still the Media Buyer of
+a client (`23514`). `import_clients` is for admins, managers and media buyers.
+
+**Client Partner users.** `client_partners.profile_id` (unique, set only by the RPC below) links a
+list entry to a Hub user; `clients.client_partner_user_id` is the client's Client Partner user.
+`trg_06_sync_client_partner_user` keeps them consistent:
+
+- writing `client_partner_id` sets `client_partner_user_id` to the entry's linked user (`NULL`
+  while the entry is not linked); clearing it clears the user;
+- writing only `client_partner_user_id` (must be an active `client_partner` user, else `23514`
+  `Choose an active user with the Client Partner role.`) sets `client_partner_id` to the entry
+  linked to that user (`NULL` when none).
+
+`client_partner_user_id` is a bookkeeping field: it never moves `last_update` and is not
+logged. `client_overview.client_partner` is the linked user's `full_name` when there is one,
+else the list name; `client_overview` appends `client_partner_user_id` as its last column.
+
+`public.link_client_partner(p_client_partner_id uuid, p_profile_id uuid) RETURNS integer`
+(admins only, idempotent): sets the user's role to `client_partner`, sets
+`client_partners.profile_id` and `client_partner_user_id` on every client of that entry, and
+returns how many clients the entry has. Errors: `42501` `Only active administrators can link
+Client Partners.`; `22004` `Choose a Client Partner and a user.`; `P0002` `Client Partner not
+found.` / `User not found.`; `23514` `This user is deactivated. Restore the account first.` /
+`Only a Viewer or a Client Partner user can be linked to a Client Partner (this user is ...).` /
+`Client Partner "X" is archived. Restore it first.`; `23505` `Client Partner "X" is already
+linked to Y.` / `Y is already linked to Client Partner "X".`
+
+**Unlink on role change** (migration `0022`). When a profile's role changes away from
+`client_partner` by any path (`set_user_role`, `offboard_team_member`, a direct update),
+`trg_30_unlink_client_partner_on_role_change` (AFTER UPDATE OF role on `profiles`) clears
+`client_partners.profile_id` for their entry and `clients.client_partner_user_id` on their
+clients. `clients.client_partner_id` stays, so those clients keep the list name, and the entry
+can be linked to another user. No `last_update` move, no activity event.
+
+**Client Partner writes** (`trg_05_protect_managed_client_fields`, API users only):
+
+- Insert: `client_partner_user_id` defaults to self (another value: `42501`);
+  `client_partner_id` becomes their linked entry, or `NULL` when not linked (another entry:
+  `42501`); `assigned_am_id` must be empty; `phase` must be `Onboarding` and `status_id` empty or
+  the default Onboarding status. Errors (`42501`): `You can only create clients with yourself as
+  the Client Partner.`, `Client Partners cannot choose a client's Media Buyer.`, `A new client
+  starts in Onboarding.`, `A new client starts with the default Onboarding status.`
+- Update of their own clients: any field except stage, status, Media Buyer and Client Partner
+  (`42501` `Client Partners cannot change a client's stage.` / `status.` / `Media Buyer.` /
+  `Client Partner.`).
+- No requirements, assets, reports, ad tests or runs (RLS), no delete.
+
+For everyone else the old rule stays: only admins and managers change `assigned_am_id`
+(`42501` `Only managers can reassign a client.`).
+
+**Data in `0021`.** No profile held `account_manager` or `tech`. Every client's Media Buyer is
+Jesiel (`jesiel@mediascaling.com`); all 9 clients already had him, so no row changed.

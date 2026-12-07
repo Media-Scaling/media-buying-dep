@@ -14,7 +14,7 @@ GRANT USAGE ON SEQUENCE lookup_checks_seq_seq TO authenticated;
 
 DO $$
 DECLARE
-  m_id uuid := gen_random_uuid();   -- manager
+  m_id uuid := gen_random_uuid();   -- admin (Settings lists are admin-only since 0021)
   v_id uuid := gen_random_uuid();   -- viewer
   active_status uuid := (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default);
   hubspot uuid := (SELECT id FROM public.crms WHERE name = 'HubSpot' AND archived_at IS NULL);
@@ -35,7 +35,7 @@ BEGIN
   SELECT u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
          'zz.lookups.' || u.tag || '@mediascaling.com', jsonb_build_object('full_name', 'ZZ ' || u.tag), now(), now()
   FROM (VALUES (m_id, 'manager'), (v_id, 'viewer')) AS u(id, tag);
-  UPDATE public.profiles SET role = 'manager' WHERE id = m_id;
+  UPDATE public.profiles SET role = 'admin' WHERE id = m_id;
 
   -- -------------------------------------------------------------------------
   -- Seeds
@@ -122,7 +122,7 @@ BEGIN
   INSERT INTO public.close_models (name, sort_order) VALUES ('  ZZ   Test   Close  ', 900) RETURNING id INTO cm_new;
   INSERT INTO public.crms (name, sort_order) VALUES ('ZZ Test CRM', 900) RETURNING id INTO crm_new;
   INSERT INTO lookup_checks (rule, passed, detail) VALUES
-    ('manager creates entries (name normalized)',
+    ('admin creates entries (name normalized)',
       (SELECT name FROM public.close_models WHERE id = cm_new) = 'ZZ Test Close' AND crm_new IS NOT NULL,
       (SELECT name FROM public.close_models WHERE id = cm_new));
 
@@ -136,7 +136,7 @@ BEGIN
   UPDATE public.close_models SET name = 'ZZ Renamed Close' WHERE id = cm_new;
   UPDATE public.crms SET name = 'ZZ Renamed CRM' WHERE id = crm_new;
   INSERT INTO lookup_checks (rule, passed, detail) VALUES
-    ('manager renames entries',
+    ('admin renames entries',
       (SELECT name FROM public.close_models WHERE id = cm_new) = 'ZZ Renamed Close'
         AND (SELECT name FROM public.crms WHERE id = crm_new) = 'ZZ Renamed CRM', '');
 
@@ -153,7 +153,7 @@ BEGIN
   PERFORM public.reorder_close_models(ARRAY[cm_new, webinar]);
   PERFORM public.reorder_crms(ARRAY[crm_new, ghl]);
   INSERT INTO lookup_checks (rule, passed, detail) VALUES
-    ('manager reorders',
+    ('admin reorders',
       (SELECT sort_order FROM public.close_models WHERE id = cm_new) = 10
         AND (SELECT sort_order FROM public.close_models WHERE id = webinar) = 20
         AND (SELECT sort_order FROM public.crms WHERE id = crm_new) = 10
@@ -170,7 +170,7 @@ BEGIN
   UPDATE public.close_models SET archived_at = now() WHERE id = cm_new;
   UPDATE public.crms SET archived_at = now() WHERE id = crm_new;
   INSERT INTO lookup_checks (rule, passed, detail) VALUES
-    ('manager archives entries',
+    ('admin archives entries',
       (SELECT archived_at IS NOT NULL FROM public.close_models WHERE id = cm_new)
         AND (SELECT archived_at IS NOT NULL FROM public.crms WHERE id = crm_new), '');
 
