@@ -1,5 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
-import { GOOGLE_DISABLED_MESSAGE, authExitMessage, oauthErrorMessage } from "@/lib/auth-access";
+import {
+  GOOGLE_DISABLED_MESSAGE,
+  authExitMessage,
+  oauthErrorMessage,
+  parseReturnPath,
+} from "@/lib/auth-access";
 
 export type ProfileAccess = "ok" | "deactivated" | "access-denied" | "error";
 
@@ -42,12 +47,39 @@ async function googleProviderDisabled() {
   }
 }
 
+const RETURN_PATH_KEY = "ms-auth.return-path.v1";
+
+/**
+ * Keeps the page to open after a Google sign-in (e.g. the OAuth consent page with
+ * its authorization_id). Session storage survives the same-tab trip to Google and
+ * back, and keeps /auth/callback a fixed redirect URL in the Supabase allow list.
+ */
+export function rememberReturnPath(path: string | undefined) {
+  try {
+    if (path) window.sessionStorage.setItem(RETURN_PATH_KEY, path);
+    else window.sessionStorage.removeItem(RETURN_PATH_KEY);
+  } catch {
+    // Without storage, sign-in still works and lands on Today.
+  }
+}
+
+/** The stored return path, if any (validated again on read). */
+export function readReturnPath(): string | undefined {
+  try {
+    return parseReturnPath(window.sessionStorage.getItem(RETURN_PATH_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Sends the browser to Google (hinting @mediascaling.com accounts). Returns an
  * error message when the redirect can't start; on success the page navigates away.
+ * `returnPath` is where /auth/callback goes once the session is ready.
  */
-export async function startGoogleSignIn(): Promise<string | null> {
+export async function startGoogleSignIn(returnPath?: string): Promise<string | null> {
   if (await googleProviderDisabled()) return GOOGLE_DISABLED_MESSAGE;
+  rememberReturnPath(returnPath);
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",

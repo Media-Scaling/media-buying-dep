@@ -42,10 +42,15 @@ assert.equal(canAccess("media_buyer", "clients.delete"), false);
 assert.equal(canAccess("media_buyer", "reports.team"), true);
 assert.equal(canAccess("media_buyer", "reports.team_all"), false);
 
-// Client Partner: reads own clients, creates clients and edits their details only.
+// Client Partner: reads own clients, creates clients and edits their details and Status.
 assert.equal(canCreateClient("client_partner"), true);
 assert.equal(canAccess("client_partner", "clients.edit_details"), true);
-assert.equal(canWrite("client_partner"), false, "no stage, status, requirements, reports, tests");
+assert.equal(canAccess("client_partner", "clients.edit_status"), true, "own clients' Status");
+assert.equal(
+  canWrite("client_partner"),
+  false,
+  "no stage, bulk status, requirements, reports, tests",
+);
 assert.equal(canAccess("client_partner", "clients.assign_media_buyer"), false);
 assert.equal(canAccess("client_partner", "clients.delete"), false);
 assert.equal(canAccess("client_partner", "portfolio.import"), false);
@@ -62,6 +67,7 @@ assert.equal(canAccess("viewer", "reports.portfolio"), true);
 assert.equal(canAccess("viewer", "portfolio.import"), false);
 assert.equal(canAccess("viewer", "reports.team"), false);
 assert.equal(canAccess("viewer", "clients.edit_details"), false);
+assert.equal(canAccess("viewer", "clients.edit_status"), false);
 assert.equal(canCreateClient("viewer"), false);
 assert.equal(canWrite("viewer"), false);
 
@@ -78,6 +84,7 @@ const all: Capability[] = [
   "reports.team_all",
   "clients.create",
   "clients.edit_details",
+  "clients.edit_status",
   "clients.write",
   "clients.assign_media_buyer",
   "clients.delete",

@@ -57,3 +57,25 @@ export function oauthErrorMessage(params: Pick<OAuthCallbackParams, "error" | "e
   if (/banned|disabled|deactivated/i.test(description)) return authExitMessage.deactivated;
   return description || "Google sign-in didn't complete. Please try again.";
 }
+
+/**
+ * Where to go after sign-in, from a `next` value (search param or session storage).
+ * Only same-origin paths are kept ("/oauth/consent?authorization_id=..."); anything
+ * else (full URLs, "//host", "/\host", non-strings) is dropped so sign-in can't be
+ * used as an open redirect.
+ */
+export function parseReturnPath(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const raw = value.trim();
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return undefined;
+  try {
+    const base = "https://return.invalid";
+    const url = new URL(raw, base);
+    if (url.origin !== base) return undefined;
+    // The sign-in screens themselves are never a destination.
+    if (url.pathname === "/auth" || url.pathname.startsWith("/auth/")) return undefined;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return undefined;
+  }
+}

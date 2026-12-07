@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import {
 import {
   authExitMessage,
   parseAuthExitReason,
+  parseReturnPath,
   signInErrorMessage,
   type AuthExitReason,
 } from "@/lib/auth-access";
@@ -21,9 +22,11 @@ import { profileAccessMessage, startGoogleSignIn, verifyProfileAccess } from "@/
 
 export const Route = createFileRoute("/auth/")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { reason?: AuthExitReason } => {
+  validateSearch: (search: Record<string, unknown>): { reason?: AuthExitReason; next?: string } => {
     const reason = parseAuthExitReason(search["reason"]);
-    return reason ? { reason } : {};
+    // Page to open after sign-in, e.g. the OAuth consent page (same-origin paths only).
+    const next = parseReturnPath(search["next"]);
+    return { ...(reason ? { reason } : {}), ...(next ? { next } : {}) };
   },
   head: () => ({
     meta: [
@@ -42,12 +45,18 @@ export const Route = createFileRoute("/auth/")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { reason } = Route.useSearch();
+  const { reason, next } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  // After sign-in: the page that sent the user here (e.g. OAuth consent), else Today.
+  const goAfterSignIn = useCallback(() => {
+    if (next) navigate({ href: next, replace: true });
+    else navigate({ to: "/today", replace: true });
+  }, [navigate, next]);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +67,7 @@ function AuthPage() {
       const access = await verifyProfileAccess(data.session.user.id);
       if (!active) return;
       if (access === "ok") {
-        navigate({ to: "/today", replace: true });
+        goAfterSignIn();
         return;
       }
       if (access !== "error") setError(profileAccessMessage(access));
@@ -67,7 +76,7 @@ function AuthPage() {
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [goAfterSignIn]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -90,13 +99,13 @@ function AuthPage() {
       setError(profileAccessMessage(access));
       return;
     }
-    navigate({ to: "/today", replace: true });
+    goAfterSignIn();
   }
 
   async function onGoogle() {
     setError(null);
     setGoogleLoading(true);
-    const message = await startGoogleSignIn();
+    const message = await startGoogleSignIn(next);
     // On success the browser is already leaving for Google.
     if (message) {
       setGoogleLoading(false);
