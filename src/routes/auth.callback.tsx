@@ -9,7 +9,12 @@ import {
   authTitleClass,
 } from "@/components/auth/auth-brand";
 import { hasOAuthError, oauthErrorMessage, parseOAuthCallback } from "@/lib/auth-access";
-import { profileAccessMessage, verifyProfileAccess } from "@/lib/auth-session";
+import {
+  profileAccessMessage,
+  readReturnPath,
+  rememberReturnPath,
+  verifyProfileAccess,
+} from "@/lib/auth-session";
 
 export const Route = createFileRoute("/auth/callback")({
   ssr: false,
@@ -32,6 +37,8 @@ function AuthCallbackPage() {
   const navigate = useNavigate();
   // Read the URL before anything else touches it.
   const [callback] = useState(() => parseOAuthCallback(window.location.href));
+  // Page saved before the Google trip (e.g. the OAuth consent page), if any.
+  const [returnPath] = useState(readReturnPath);
   const [error, setError] = useState<string | null>(() =>
     hasOAuthError(callback) ? oauthErrorMessage(callback) : null,
   );
@@ -73,14 +80,16 @@ function AuthCallbackPage() {
         setError(profileAccessMessage(access));
         return;
       }
-      navigate({ to: "/today", replace: true });
+      rememberReturnPath(undefined);
+      if (returnPath) navigate({ href: returnPath, replace: true });
+      else navigate({ to: "/today", replace: true });
     }
 
     void finish();
     return () => {
       active = false;
     };
-  }, [callback, navigate]);
+  }, [callback, navigate, returnPath]);
 
   return (
     <div className={authPageClass}>
@@ -93,7 +102,7 @@ function AuthCallbackPage() {
               {error}
             </p>
             <Button asChild size="lg" className="mt-6 w-full">
-              <Link to="/auth" replace>
+              <Link to="/auth" search={returnPath ? { next: returnPath } : {}} replace>
                 Back to sign in
               </Link>
             </Button>

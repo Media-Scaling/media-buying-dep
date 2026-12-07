@@ -6,6 +6,7 @@ import {
   oauthErrorMessage,
   parseAuthExitReason,
   parseOAuthCallback,
+  parseReturnPath,
   signInErrorMessage,
 } from "./auth-access.ts";
 
@@ -50,5 +51,20 @@ assert.equal(
   oauthErrorMessage({ error: "unexpected", errorDescription: null }),
   "Google sign-in didn't complete. Please try again.",
 );
+
+// Return path after sign-in: same-origin paths only.
+assert.equal(
+  parseReturnPath("/oauth/consent?authorization_id=abc-123"),
+  "/oauth/consent?authorization_id=abc-123",
+);
+assert.equal(parseReturnPath("/clients"), "/clients");
+assert.equal(parseReturnPath("https://evil.test/x"), undefined);
+assert.equal(parseReturnPath("//evil.test/x"), undefined);
+assert.equal(parseReturnPath("/\\evil.test/x"), undefined);
+assert.equal(parseReturnPath("javascript:alert(1)"), undefined);
+assert.equal(parseReturnPath("/auth?next=/clients"), undefined);
+assert.equal(parseReturnPath("/auth/callback"), undefined);
+assert.equal(parseReturnPath(42), undefined);
+assert.equal(parseReturnPath(""), undefined);
 
 console.log("auth access tests passed");

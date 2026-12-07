@@ -25,8 +25,14 @@ export const CAPABILITIES = [
   /** Edit a client's detail fields (name, company, offer, niche, ticket, links...). */
   "clients.edit_details",
   /**
-   * Every other client-data write: stage, status, Client Partner, requirements,
-   * assets, reports, ad tests and runs, bulk status. See canWrite().
+   * Change one client's Status (status_id) from the client page. Client Partners
+   * may do it on their own clients (F14); bulk status on the Clients list stays
+   * clients.write.
+   */
+  "clients.edit_status",
+  /**
+   * Every other client-data write: stage, Client Partner, requirements, assets,
+   * reports, ad tests and runs, bulk status. See canWrite().
    */
   "clients.write",
   /** Change a client's Media Buyer (clients.assigned_am_id). */
@@ -51,12 +57,13 @@ const VIEWER_CAPABILITIES: readonly Capability[] = [
   "reports.portfolio",
 ];
 
-// Reads only their own clients (RLS). Creates clients and edits the detail fields of
-// their own clients; read-only everywhere else.
+// Reads only their own clients (RLS). Creates clients and edits the detail fields and
+// Status of their own clients; read-only everywhere else.
 const CLIENT_PARTNER_CAPABILITIES: readonly Capability[] = [
   ...VIEWER_CAPABILITIES,
   "clients.create",
   "clients.edit_details",
+  "clients.edit_status",
 ];
 
 // Reads and writes only the clients they are Media Buyer of (RLS). Cannot change a
@@ -113,8 +120,8 @@ export function canAccessAny(
 }
 
 /**
- * Whether this role may change client data beyond a client's detail fields: stage,
- * status, requirements, assets, reports, ad tests and runs (admin, manager, Media
+ * Whether this role may change client data beyond a client's detail fields and
+ * Status: stage, bulk status, requirements, assets, reports, ad tests and runs (admin, manager, Media
  * Buyer). Client Partners and viewers get false; finer rules (own clients, Media
  * Buyer changes, delete) still apply on top. The database enforces the same rule.
  */

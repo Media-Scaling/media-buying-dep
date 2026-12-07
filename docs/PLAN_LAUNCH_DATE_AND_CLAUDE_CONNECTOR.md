@@ -84,3 +84,34 @@ CP creates a client and sees it; CP cannot read another CP's client; CP cannot c
 | Recommended ad budget | Out of the Hub (decided 2026-12-02): agreed manually with the CPs. |
 
 Order: F4 and C7 before F13 and F14. Priority against F12 to be decided by Jesiel (CP-facing items get higher priority).
+
+## Update 2026-12-07 (after v1.1.0 Roles and access)
+
+### Order
+The Claude connector ships first (next feature release), without the launch date. The Client launch date release follows and adds the date to `create_client` and `get_client_status`.
+
+### F13 decisions (Jesiel, 2026-12-07)
+- Manager can also change the expected launch date (role hierarchy: media buyer and above).
+- Existing clients start with no date ("No launch date").
+- No backfill of `launched_at`. Jesiel fills it by hand, so "Launched on" must be editable by media buyers and above.
+- The Overdue bell item goes only to the client's Media Buyer.
+
+### F14 findings (docs read 2026-12-07)
+- Claude custom connectors (Team): only Owners add them, in Organization settings > Connectors > Add > Custom > Web, with the server URL. Sign-in method OAuth; Claude supports Dynamic Client Registration (DCR), CIMD or a client id entered by the admin. Redirect URL: `https://claude.ai/api/mcp/auth_callback`. PKCE S256 required. Server must be public HTTPS on 443, Streamable HTTP transport. Members then connect it in Customize > Connectors. Logan adds it.
+- Supabase Auth can be the OAuth 2.1 server (beta, all plans, no extra charge): enable in Authentication > OAuth Server, with DCR and mandatory PKCE. Access tokens are normal Supabase user JWTs, so `auth.uid()` and the v1.1.0 RLS apply as is; `auth.jwt() ->> 'client_id'` tells connector calls apart.
+- The Hub must provide a consent page (e.g. `/oauth/consent`) that signs the user in with Google if needed and calls `supabase.auth.oauth.getAuthorizationDetails / approveAuthorization / denyAuthorization`.
+- Supabase's documented MCP path is an Edge Function using `@supabase/server` (`withOAuthProtectedResource`, `withSupabase({ auth: 'user' })`), serving protected resource metadata and a 401 with `WWW-Authenticate: Bearer resource_metadata=...`. To decide: Edge Function (documented) or a `/mcp` route on Vercel (plan above).
+- Sources: support.claude.com article 11175166, claude.com/docs/connectors/building/authentication, supabase.com/docs/guides/auth/oauth-server (+ /mcp-authentication, /getting-started, /token-security).
+
+### F14 decisions (Jesiel, 2026-12-07)
+- Purpose: whenever something changes on a client, the CP tells their Claude and the Hub is updated directly, quickly and without depending on anyone.
+- Every CP connects from the start. No pilot.
+- No Slack rollout: the #welcome-calls channel stays as it is and is not replaced or cross-checked. Client updates come only from the CP. This replaces the "Rollout" row in the decisions above.
+- The MCP server runs as a Supabase Edge Function (the path Supabase documents), not a Vercel route.
+- Supabase OAuth server (beta) may be turned on in production.
+
+### F14 v1 scope (Jesiel, 2026-12-07)
+- v1 = create a client and update the client's Details fields through Claude. This replaces "Tools in v1" above.
+- Details fields a CP can change: Name, Company, Offer, Niche, Ticket, Close model, CRM, Monthly ad budget, Ad account ID, Onboarding form, Links, and **Status** (new: CPs may change the status of their own clients, in the web app too).
+- Not in v1: Stage, Media Buyer, Client Partner, requirements, reports, results.
+- Tools: `list_my_clients` and `get_client` (so Claude finds the right client), `list_options` (niches, close models, CRMs, statuses), `create_client`, `update_client`.

@@ -263,7 +263,7 @@ function useCanEditDetails() {
 /**
  * The Details group of the Overview tab: every client field as a grouped row,
  * edited in place one at a time. Viewers see the same rows read-only. Client
- * Partners edit the detail fields but not Client Partner, Status or Stage; the
+ * Partners edit the detail fields and Status but not Client Partner or Stage; the
  * Media Buyer row is editable by admins and managers only.
  */
 export function ClientDetails({ client }: { client: ClientOverviewRow }) {
@@ -271,6 +271,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   const canEditDetails = useCanEditDetails();
   const { data: profile } = useCurrentProfile();
   const canAssignMediaBuyer = canAccess(profile?.role, "clients.assign_media_buyer");
+  const canEditStatus = canAccess(profile?.role, "clients.edit_status");
   const { data: accountManagers } = useAccountManagers();
   const { data: clientStatuses } = useClientStatuses();
   const save = useSaveClientField(client);
@@ -353,7 +354,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       ),
       editValue: status?.id ?? client.status_id,
       editor: { kind: "select", options: statusOptions, emptyLabel: null },
-      readOnly: !canWrite,
+      readOnly: !canEditStatus,
     },
     {
       key: "phase",

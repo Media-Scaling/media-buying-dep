@@ -1,1 +1,6 @@
 project_id = "xbixyeviiivzfbtbswsk"
+
+[functions.mcp]
+# The MCP server verifies the caller's token itself (withSupabase); the gateway must let
+# unauthenticated OAuth discovery requests through. See docs/CLAUDE_CONNECTOR.md.
+verify_jwt = false
