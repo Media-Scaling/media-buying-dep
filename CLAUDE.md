@@ -25,17 +25,18 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.2.0 (2026-12-07, Claude connector for CPs). Next: **Client launch date**.
+Current release: none. Last shipped: v1.2.1 (2026-12-07, Claude connector follow-ups). Next: **Client launch date**.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
-| 1 | Client launch date | Planned | - Expected launch date per client, set by the CP when creating the client<br>- Only media buyers and above (manager, admin) change it<br>- "Launched on" editable by media buyers and above<br>- Overdue flag (the Hub only warns) | Added 2026-12-02 (Kam, CP x Ads sync). Ready = Go live complete; no free text. Plan in `docs/PLAN_LAUNCH_DATE_AND_CLAUDE_CONNECTOR.md`. Decided 2026-12-07: manager can change the date (hierarchy); existing clients start with no date; no backfill of the launched date, Jesiel fills it by hand, so "Launched on" must be editable (media buyer and above); Overdue bell only to the Media Buyer. Was F13. |
-| 2 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
-| 3 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
-| 4 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
-| 5 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
-| 6 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
+| 1 | Client launch date | Planned | - Expected launch date per client, set by the CP when creating the client<br>- Only media buyers and above (manager, admin) change it<br>- "Launched on" editable by media buyers and above<br>- Overdue flag (the Hub only warns)<br>- Claude connector: expected launch date in create_client, and launch status in list_my_clients and get_client | Added 2026-12-02 (Kam, CP x Ads sync). Ready = Go live complete; no free text. Plan in `docs/PLAN_LAUNCH_DATE_AND_CLAUDE_CONNECTOR.md`. Decided 2026-12-07: manager can change the date (hierarchy); existing clients start with no date; no backfill of the launched date, Jesiel fills it by hand, so "Launched on" must be editable (media buyer and above); Overdue bell only to the Media Buyer. Was F13. |
+| 2 | Client results via Claude | Planned | - Claude connector tool for a client's results in a period: spend, leads, booked calls, sales, revenue and the Reports rates, with the same formulas as Reports | Added 2026-12-07 (Jesiel). Each CP sees only their own clients (RLS). Position set by Claude; Jesiel may reorder. |
+| 3 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
+| 4 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
+| 5 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
+| 6 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
+| 7 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
 
 ### Fix releases, in order
 | Order | Release | Status | Items | Notes |
@@ -47,6 +48,7 @@ Current release: none. Last shipped: v1.2.0 (2026-12-07, Claude connector for CP
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.2.1 | 2026-12-07 | Fix | Claude connector follow-ups: Activity tab shows "via Claude" on connector changes and names Client Partners and former users correctly; connector tool tests run with the other checks (`test:connector`). Decided: requirements stay with the Media Buyer for now |
 | v1.2.0 | 2026-12-07 | Feature | Claude connector for CPs: remote MCP server (Supabase Edge Function `mcp`) with list_my_clients, get_client, list_options, create_client, update_client; sign-in through the Supabase OAuth 2.1 server and the new `/oauth/consent` page; every call runs as the user (RLS); connector writes tagged `source: claude_connector`; Client Partners can change Status of their own clients (F14) |
 | v1.1.0 | 2026-12-07 | Feature | Roles and access: hierarchy admin > manager > media_buyer > client_partner > viewer; media buyers and Client Partners see only their own clients (RLS); Settings and Team & access admin only; Client Partner list entries link to user accounts (`link_client_partner`, unlinked automatically on role change); Client Partners create clients and edit details only; media buyers see their own row in By Media Buyer (F4, C7) |
 | v1.0.017 | 2026-12-02 | Fix | App speed: guards check the session locally and reuse a cached check, 30s data cache, hover preload, optimistic saves, one write at a time, one refetch per burst of saves (C22) |

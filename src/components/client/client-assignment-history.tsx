@@ -2,6 +2,7 @@ import { History } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { useTeam } from "@/features/management/queries";
 import { useClientAssignmentHistory } from "@/features/portfolio/queries";
 import {
   adTestRunEventTitle,
@@ -61,7 +62,9 @@ export function ClientAssignmentHistory({
 }) {
   const { data, isLoading, error, refetch, isFetching } = useClientAssignmentHistory(clientId);
   const events = data ?? [];
-  const amById = new Map(accountManagers.map((am) => [am.id, am]));
+  // Everyone who can act on a client (Client Partners and former users included).
+  const { data: team } = useTeam();
+  const amById = new Map([...(team ?? []), ...accountManagers].map((am) => [am.id, am]));
   const amName = (id: string | null) => {
     if (!id) return "Unassigned";
     const accountManager = amById.get(id);
@@ -106,6 +109,7 @@ export function ClientAssignmentHistory({
                   <p className="text-sm font-medium">{eventDescription(event, amName)}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {event.actorId ? `By ${amName(event.actorId)}` : "System"}
+                    {event.viaClaude && " via Claude"}
                     {" · "}
                     {formatDateTime(event.createdAt)}
                   </p>

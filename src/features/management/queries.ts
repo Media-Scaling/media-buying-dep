@@ -43,7 +43,6 @@ export function useCanWrite() {
   return canWrite(profile?.role);
 }
 
-/** Active people who can be a client's Media Buyer. */
 /** Whether the signed-in user may add a client (Client Partners included). */
 export function useCanCreateClient() {
   const { data: profile } = useCurrentProfile();

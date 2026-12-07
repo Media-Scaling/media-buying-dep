@@ -73,6 +73,7 @@ assert.deepEqual(automaticStatus, {
   previousStatusName: "Start",
   statusName: "Onboarding",
   reason: "first_checklist_task_completed",
+  viaClaude: false,
   createdAt: "2026-09-17T12:15:00.000Z",
 });
 
@@ -92,6 +93,7 @@ assert.deepEqual(assetChange, {
   stage: null,
   automatic: null,
   changes: [{ field: "status", label: "Status", from: "Not started", to: "Approved" }],
+  viaClaude: false,
   createdAt: "2026-11-21T12:00:00.000Z",
 });
 
@@ -169,6 +171,7 @@ assert.deepEqual(requirementChange, {
   stage: "Build",
   automatic: null,
   changes: [{ field: "status", label: "Status", from: "Sent", to: "Approved" }],
+  viaClaude: false,
   createdAt: "2026-11-30T12:00:00.000Z",
 });
 assert.equal(changeEventTitle(requirementChange as ChangeEvent), "Emails (Build) marked Approved");
@@ -242,6 +245,7 @@ assert.deepEqual(runStarted, {
   status: "Briefed",
   changes: [],
   createdAt: "2026-12-01T12:00:00.000Z",
+  viaClaude: false,
 });
 assert.equal(
   adTestRunEventTitle(runStarted as AdTestRunEvent),
@@ -273,5 +277,16 @@ const runDeleted = toClientActivityEvent({
   created_at: "2026-12-01T12:10:00.000Z",
 }) as AdTestRunEvent;
 assert.equal(adTestRunEventTitle(runDeleted), 'Ad test "Untitled" run deleted');
+
+// Changes made through the Claude connector are tagged in the payload (migration 0023).
+const viaClaude = toClientActivityEvent({
+  id: "event-16",
+  event_type: "client.updated",
+  actor_id: "cp-1",
+  payload: { source: "claude_connector", changes: { offer: { from: "A", to: "B" } } },
+  created_at: "2026-12-07T12:00:00.000Z",
+});
+assert.equal(viaClaude?.viaClaude, true);
+assert.equal(assetChange?.viaClaude, false);
 
 console.log("assignment history normalization checks passed");

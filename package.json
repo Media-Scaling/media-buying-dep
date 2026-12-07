@@ -41,7 +41,8 @@
     "test:session-access": "node --experimental-strip-types src/features/management/session-access-model.test.ts",
     "test:cache-patch": "node --experimental-strip-types src/lib/cache-patch.test.ts",
     "test:write-queue": "node --experimental-strip-types src/lib/write-queue.test.ts",
-    "test:client-row-patch": "node --experimental-strip-types src/features/portfolio/client-row-patch.test.ts"
+    "test:client-row-patch": "node --experimental-strip-types src/features/portfolio/client-row-patch.test.ts",
+    "test:connector": "node --experimental-strip-types supabase/functions/mcp/tools.test.ts"
   },
   "overrides": {
     "rolldown": "1.2.1"
