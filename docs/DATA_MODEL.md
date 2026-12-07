@@ -124,6 +124,9 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   - `client.created` {name, business, phase, status_id, status_name}
   - `client.updated` {changes: {field: {from, to}}}; status changes add `from_label`/`to_label`
   - `client.deleted` {name, business}
+  - since `0023`, every event written during a Claude connector request (an OAuth access token,
+    so the JWT has a `client_id` claim) also carries `source: 'claude_connector'` and
+    `oauth_client_id` in its payload (section 17). Web app events have no `source` key.
   - `asset.updated` {asset, changes: {status|link|notes: {from, to}}} (written only by the deprecated `client_assets`)
   - `requirement.updated` {requirement_id, requirement, stage, legacy_asset, changes: {status|link|notes: {from, to}}} (since `0014`)
   - an automatic stage move is a `client.updated` with `changes.phase` plus `automatic: true` and
@@ -755,7 +758,7 @@ is logged. The run's own history events still log status changes only.
 
 **Realtime**: `ad_tests` and `ad_test_runs` are in `supabase_realtime`.
 
-## 16. Roles and access (migrations `0020`, `0021`, `0022`)
+## 16. Roles and access (migrations `0020`, `0021`, `0022`, `0023`)
 
 **Roles**, highest first; each role can do everything the roles below it can, except that
 `viewer` is read-only:
@@ -765,7 +768,7 @@ is logged. The run's own history events still log status changes only.
 | `admin`          | every client                                            | everything. Only role for Team & access and Settings                                                                                |
 | `manager`        | every client                                            | every client-data write on every client (clients, requirements, assets, reports, ad tests and runs, delete client, change Media Buyer) |
 | `media_buyer`    | clients where `assigned_am_id` = self                   | the same writes on their own clients; creates ad tests; cannot change a client's Media Buyer                                      |
-| `client_partner` | clients where `client_partner_user_id` = self           | creates clients (rules below); updates detail fields of their own clients                                                          |
+| `client_partner` | clients where `client_partner_user_id` = self           | creates clients (rules below); updates detail fields and status of their own clients                                               |
 | `viewer`         | every client                                            | nothing (own profile fields and own notifications' `read_at`, section 11)                                                          |
 
 New sign-ins are still `viewer`. Lookup lists (statuses, niches, close models, CRMs, stage
@@ -840,9 +843,11 @@ can be linked to another user. No `last_update` move, no activity event.
   the default Onboarding status. Errors (`42501`): `You can only create clients with yourself as
   the Client Partner.`, `Client Partners cannot choose a client's Media Buyer.`, `A new client
   starts in Onboarding.`, `A new client starts with the default Onboarding status.`
-- Update of their own clients: any field except stage, status, Media Buyer and Client Partner
-  (`42501` `Client Partners cannot change a client's stage.` / `status.` / `Media Buyer.` /
-  `Client Partner.`).
+- Update of their own clients: any field except stage, Media Buyer and Client Partner
+  (`42501` `Client Partners cannot change a client's stage.` / `Media Buyer.` /
+  `Client Partner.`). Since `0023` they may change the Status (`status_id`) of their own
+  clients; `trg_00_sync_client_status_catalog` still refuses an unknown or archived status, and
+  a status change never moves the stage.
 - No requirements, assets, reports, ad tests or runs (RLS), no delete.
 
 For everyone else the old rule stays: only admins and managers change `assigned_am_id`
@@ -850,3 +855,28 @@ For everyone else the old rule stays: only admins and managers change `assigned_
 
 **Data in `0021`.** No profile held `account_manager` or `tech`. Every client's Media Buyer is
 Jesiel (`jesiel@mediascaling.com`); all 9 clients already had him, so no row changed.
+
+## 17. Claude connector (migration `0023`, release "Claude connector for CPs")
+
+The Claude connector is a remote MCP server, Supabase Edge Function `mcp`
+(`supabase/functions/mcp/`). Setup, tools and troubleshooting: `docs/CLAUDE_CONNECTOR.md`.
+
+- **Identity.** Supabase Auth is the OAuth 2.1 server. Each person connects with their own Hub
+  user; Claude then calls the function with that user's access token. The function verifies it
+  (`withSupabase({ auth: 'user' })`, project JWKS) and runs every query with a client scoped to
+  that token. No secret key is used, so RLS (section 16) and the clients triggers decide what each
+  role may read and write, exactly as in the web app.
+- **What it writes.** Only `public.clients`: insert (same rules as the New client form) and
+  updates of the Details fields Name, Company, Offer, Niche, Ticket, Close model, CRM, Monthly ad
+  budget, Ad account ID, Onboarding form, Status and Links. Never Stage, Media Buyer or Client
+  Partner (refused by the function, and for Client Partners also by
+  `trg_05_protect_managed_client_fields`).
+- **Source tagging** (`trg_00_tag_activity_event_source`, BEFORE INSERT on `activity_events`,
+  function `private.tag_activity_event_source()`). When the request's JWT claims
+  (`request.jwt.claims`) carry a `client_id` (only OAuth access tokens do), the event payload gets
+  `source = 'claude_connector'` and `oauth_client_id = <client_id>`. A payload that already has a
+  `source` key is left as is. No new column. To list connector changes:
+  `SELECT * FROM activity_events WHERE payload->>'source' = 'claude_connector'`.
+- **Tests.** `supabase/tests/claude_connector.sql` (database rules with connector claims) and
+  `supabase/functions/mcp/tools.test.ts` (the tool handlers against the real database as
+  throwaway users, rolled back): `node --experimental-strip-types supabase/functions/mcp/tools.test.ts`.

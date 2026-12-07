@@ -379,11 +379,28 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot change the stage (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
+  -- 0023: a Client Partner changes the status of their own clients (never another CP's).
   BEGIN
-    UPDATE public.clients SET status_id = onboarding_status WHERE id = k1;
-    INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot change the status', false, 'updated');
+    UPDATE public.clients SET status_id = onboarding_status WHERE id IN (k1, k2); GET DIAGNOSTICS n = ROW_COUNT;
+    INSERT INTO role_checks (rule, passed, detail) VALUES
+      ('0023 Client Partner changes the status of own client only, stage unchanged',
+        n = 1 AND (SELECT status_id FROM public.clients WHERE id = k1) = onboarding_status
+          AND (SELECT phase FROM public.clients WHERE id = k1) = 'Build',
+        n::text);
+    INSERT INTO role_checks (rule, passed, detail) VALUES
+      ('0023 status change by a Client Partner is logged with labels',
+        EXISTS (SELECT 1 FROM public.activity_events e
+                WHERE e.client_id = k1 AND e.event_type = 'client.updated' AND e.actor_id = cpu1
+                  AND e.payload->'changes'->'status_id'->>'to_label' IS NOT NULL),
+        'client.updated');
   EXCEPTION WHEN OTHERS THEN
-    INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot change the status (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
+    INSERT INTO role_checks (rule, passed, detail) VALUES ('0023 Client Partner changes the status of own client', false, SQLSTATE || ' ' || SQLERRM);
+  END;
+  BEGIN
+    UPDATE public.clients SET status_id = active_status WHERE id = k1;
+    INSERT INTO role_checks (rule, passed, detail) VALUES ('0023 Client Partner can set the status back', true, 'updated');
+  EXCEPTION WHEN OTHERS THEN
+    INSERT INTO role_checks (rule, passed, detail) VALUES ('0023 Client Partner can set the status back', false, SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
     UPDATE public.clients SET assigned_am_id = mb2 WHERE id = k1;
