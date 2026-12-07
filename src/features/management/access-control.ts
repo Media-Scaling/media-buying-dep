@@ -1,5 +1,12 @@
 import type { UserRole } from "../../lib/am.ts";
 
+/**
+ * Role model (Roles and access, migrations 0020/0021). Hierarchy, highest first:
+ * admin > manager > media_buyer > client_partner > viewer. This file is the only
+ * place that maps roles to what they may do; screens ask canAccess() or one of the
+ * helpers below instead of comparing role strings. The database enforces the same
+ * rules (RLS, triggers and RPCs); these checks only decide what the UI offers.
+ */
 export const CAPABILITIES = [
   "dashboard.view",
   "portfolio.view",
@@ -10,7 +17,21 @@ export const CAPABILITIES = [
   "commitments.view",
   "reports.portfolio",
   "reports.team",
+  /** The By Media Buyer report for every Media Buyer (else only their own row). */
+  "reports.team_all",
   "pricing.view",
+  /** Create a client (Add client). */
+  "clients.create",
+  /** Edit a client's detail fields (name, company, offer, niche, ticket, links...). */
+  "clients.edit_details",
+  /**
+   * Every other client-data write: stage, status, Client Partner, requirements,
+   * assets, reports, ad tests and runs, bulk status. See canWrite().
+   */
+  "clients.write",
+  /** Change a client's Media Buyer (clients.assigned_am_id). */
+  "clients.assign_media_buyer",
+  "clients.delete",
   "catalog.manage",
   "process.manage",
   "team.manage",
@@ -19,28 +40,8 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-const ACCOUNT_MANAGER_CAPABILITIES: readonly Capability[] = [
-  "dashboard.view",
-  "portfolio.view",
-  "operations.view",
-  "setup.view",
-  "test_slots.view",
-  "commitments.view",
-  "reports.portfolio",
-  "pricing.view",
-];
-
-const TECH_CAPABILITIES: readonly Capability[] = [
-  "dashboard.view",
-  "operations.view",
-  "setup.view",
-  "test_slots.view",
-  "pricing.view",
-];
-
 // Read-only (default for new Google sign-ins). The database blocks every write for
-// this role; these capabilities only decide which screens it can open. Every edit
-// control in the UI is hidden with canWrite()/useCanWrite() instead.
+// this role; these capabilities only decide which screens it can open.
 const VIEWER_CAPABILITIES: readonly Capability[] = [
   "dashboard.view",
   "portfolio.view",
@@ -50,22 +51,55 @@ const VIEWER_CAPABILITIES: readonly Capability[] = [
   "reports.portfolio",
 ];
 
-const MANAGER_CAPABILITIES: readonly Capability[] = [
-  ...ACCOUNT_MANAGER_CAPABILITIES,
+// Reads only their own clients (RLS). Creates clients and edits the detail fields of
+// their own clients; read-only everywhere else.
+const CLIENT_PARTNER_CAPABILITIES: readonly Capability[] = [
+  ...VIEWER_CAPABILITIES,
+  "clients.create",
+  "clients.edit_details",
+];
+
+// Reads and writes only the clients they are Media Buyer of (RLS). Cannot change a
+// client's Media Buyer. Sees the By Media Buyer report for their own portfolio only.
+const MEDIA_BUYER_CAPABILITIES: readonly Capability[] = [
+  ...CLIENT_PARTNER_CAPABILITIES,
+  "commitments.view",
+  "pricing.view",
   "portfolio.import",
   "reports.team",
-  "catalog.manage",
-  "process.manage",
-  "team.manage",
+  "clients.write",
+];
+
+// Every client, every client-data write. No Team & access, no Settings.
+const MANAGER_CAPABILITIES: readonly Capability[] = [
+  ...MEDIA_BUYER_CAPABILITIES,
+  "reports.team_all",
+  "clients.assign_media_buyer",
+  "clients.delete",
 ];
 
 export const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {
-  account_manager: new Set(ACCOUNT_MANAGER_CAPABILITIES),
-  tech: new Set(TECH_CAPABILITIES),
-  manager: new Set(MANAGER_CAPABILITIES),
   admin: new Set(CAPABILITIES),
+  manager: new Set(MANAGER_CAPABILITIES),
+  media_buyer: new Set(MEDIA_BUYER_CAPABILITIES),
+  client_partner: new Set(CLIENT_PARTNER_CAPABILITIES),
   viewer: new Set(VIEWER_CAPABILITIES),
+  // Legacy values (no profile can hold them since 0021; dropped in Database cleanup).
+  // The database maps both to media_buyer, so the UI does the same.
+  account_manager: new Set(MEDIA_BUYER_CAPABILITIES),
+  tech: new Set(MEDIA_BUYER_CAPABILITIES),
 };
+
+/** Roles that can be a client's Media Buyer (clients.assigned_am_id). */
+export const MEDIA_BUYER_ROLES = [
+  "admin",
+  "manager",
+  "media_buyer",
+] as const satisfies readonly UserRole[];
+
+export function isMediaBuyerRole(role: UserRole | null | undefined) {
+  return role != null && (MEDIA_BUYER_ROLES as readonly UserRole[]).includes(role);
+}
 
 export function canAccess(role: UserRole | null | undefined, capability: Capability) {
   return role ? (ROLE_CAPABILITIES[role]?.has(capability) ?? false) : false;
@@ -79,10 +113,29 @@ export function canAccessAny(
 }
 
 /**
- * Whether this role may change anything at all (clients, assets, ad tests, reports,
- * statuses, team). Only the read-only `viewer` role cannot; finer rules (manager-only
- * actions, own clients) still apply on top. The database enforces the same rule.
+ * Whether this role may change client data beyond a client's detail fields: stage,
+ * status, requirements, assets, reports, ad tests and runs (admin, manager, Media
+ * Buyer). Client Partners and viewers get false; finer rules (own clients, Media
+ * Buyer changes, delete) still apply on top. The database enforces the same rule.
  */
 export function canWrite(role: UserRole | null | undefined) {
-  return role != null && role !== "viewer";
+  return canAccess(role, "clients.write");
+}
+
+/** Whether this role may add a client (admin, manager, Media Buyer, Client Partner). */
+export function canCreateClient(role: UserRole | null | undefined) {
+  return canAccess(role, "clients.create");
+}
+
+/**
+ * Media Buyer (assigned_am_id) a new client starts with: null for roles that set it
+ * later (admin, manager) and for Client Partners (the database refuses any value);
+ * the creator for a Media Buyer.
+ */
+export function newClientMediaBuyerId(
+  profile: { id: string; role: UserRole } | null | undefined,
+): string | null {
+  if (!profile) return null;
+  if (canAccess(profile.role, "clients.assign_media_buyer")) return null;
+  return canWrite(profile.role) ? profile.id : null;
 }

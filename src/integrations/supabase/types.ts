@@ -21,18 +21,19 @@ export type Database = {
           created_at: string
           event_type: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           recipient_id: string | null
           subject_id: string
           subject_type: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           client_id?: string | null
           created_at?: string
           event_type: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           recipient_id?: string | null
           subject_id: string
           subject_type: string
@@ -43,7 +44,7 @@ export type Database = {
           created_at?: string
           event_type?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           recipient_id?: string | null
           subject_id?: string
           subject_type?: string
@@ -79,19 +80,20 @@ export type Database = {
           test_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ad_set?: string | null
           booked_calls?: number | null
           campaign?: string | null
           clicks?: number | null
           client_id: string
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
           created_by?: string | null
-          ctr?: number | null
+          ctr?: never
           end_date?: string | null
           finished_at?: string | null
           id?: string
@@ -99,7 +101,7 @@ export type Database = {
           leads?: number | null
           notes?: string | null
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
           start_date?: string | null
@@ -113,13 +115,13 @@ export type Database = {
           campaign?: string | null
           clicks?: number | null
           client_id?: string
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
           created_by?: string | null
-          ctr?: number | null
+          ctr?: never
           end_date?: string | null
           finished_at?: string | null
           id?: string
@@ -127,7 +129,7 @@ export type Database = {
           leads?: number | null
           notes?: string | null
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
           start_date?: string | null
@@ -201,6 +203,7 @@ export type Database = {
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           angle: string
           archived_at?: string | null
@@ -253,6 +256,7 @@ export type Database = {
           status_changed_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asset: Database["public"]["Enums"]["client_asset"]
           client_id: string
@@ -326,6 +330,7 @@ export type Database = {
           status_id: string | null
           vsl_recorded: boolean
         }
+        ComputedFields: never
         Insert: {
           ads_live?: boolean
           captured_at?: string
@@ -372,14 +377,17 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          profile_id: string | null
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
           id?: string
           name: string
+          profile_id?: string | null
           sort_order?: number
           updated_at?: string
         }
@@ -388,10 +396,19 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          profile_id?: string | null
           sort_order?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "client_partners_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       client_requirements: {
         Row: {
@@ -405,6 +422,7 @@ export type Database = {
           status_changed_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -479,6 +497,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           behavior: Database["public"]["Enums"]["client_status"]
           color?: string
@@ -513,6 +532,7 @@ export type Database = {
           assigned_am_id: string | null
           business: string | null
           client_partner_id: string | null
+          client_partner_user_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           close_model_id: string | null
           created_at: string
@@ -539,11 +559,13 @@ export type Database = {
           updated_at: string
           website_platform: string | null
         }
+        ComputedFields: never
         Insert: {
           ad_account_id?: string | null
           assigned_am_id?: string | null
           business?: string | null
           client_partner_id?: string | null
+          client_partner_user_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           close_model_id?: string | null
           created_at?: string
@@ -575,6 +597,7 @@ export type Database = {
           assigned_am_id?: string | null
           business?: string | null
           client_partner_id?: string | null
+          client_partner_user_id?: string | null
           close_model?: Database["public"]["Enums"]["close_model"] | null
           close_model_id?: string | null
           created_at?: string
@@ -617,6 +640,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "clients_client_partner_user_id_fkey"
+            columns: ["client_partner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "clients_close_model_id_fkey"
             columns: ["close_model_id"]
             isOneToOne: false
@@ -655,6 +685,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
@@ -682,6 +713,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
@@ -709,6 +741,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
@@ -739,6 +772,7 @@ export type Database = {
           title: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           client_id?: string | null
@@ -770,6 +804,7 @@ export type Database = {
           group_id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           created_at?: string
@@ -825,6 +860,7 @@ export type Database = {
           parent_group_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -903,51 +939,52 @@ export type Database = {
           sales: number | null
           spend: number | null
         }
+        ComputedFields: never
         Insert: {
           booked_calls?: number | null
-          booking_rate?: number | null
+          booking_rate?: never
           campaign_name: string
           clicks?: number | null
-          close_rate?: number | null
-          connect_rate?: number | null
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          close_rate?: never
+          connect_rate?: never
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
-          ctr?: number | null
+          ctr?: never
           id?: string
           impressions?: number | null
           leads?: number | null
-          opt_in_rate?: number | null
+          opt_in_rate?: never
           page_views?: number | null
           report_id: string
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
         }
         Update: {
           booked_calls?: number | null
-          booking_rate?: number | null
+          booking_rate?: never
           campaign_name?: string
           clicks?: number | null
-          close_rate?: number | null
-          connect_rate?: number | null
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          close_rate?: never
+          connect_rate?: never
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
-          ctr?: number | null
+          ctr?: never
           id?: string
           impressions?: number | null
           leads?: number | null
-          opt_in_rate?: number | null
+          opt_in_rate?: never
           page_views?: number | null
           report_id?: string
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
         }
@@ -989,56 +1026,57 @@ export type Database = {
           spend: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booked_calls?: number | null
-          booking_rate?: number | null
+          booking_rate?: never
           clicks?: number | null
           client_id: string
-          close_rate?: number | null
-          connect_rate?: number | null
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          close_rate?: never
+          connect_rate?: never
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
-          ctr?: number | null
+          ctr?: never
           id?: string
           impressions?: number | null
           leads?: number | null
           notes?: string | null
-          opt_in_rate?: number | null
+          opt_in_rate?: never
           page_views?: number | null
           period: string
           period_end: string
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
           updated_at?: string
         }
         Update: {
           booked_calls?: number | null
-          booking_rate?: number | null
+          booking_rate?: never
           clicks?: number | null
           client_id?: string
-          close_rate?: number | null
-          connect_rate?: number | null
-          cost_per_booked_call?: number | null
-          cost_per_sale?: number | null
-          cpc?: number | null
-          cpl?: number | null
+          close_rate?: never
+          connect_rate?: never
+          cost_per_booked_call?: never
+          cost_per_sale?: never
+          cpc?: never
+          cpl?: never
           created_at?: string
-          ctr?: number | null
+          ctr?: never
           id?: string
           impressions?: number | null
           leads?: number | null
           notes?: string | null
-          opt_in_rate?: number | null
+          opt_in_rate?: never
           page_views?: number | null
           period?: string
           period_end?: string
           revenue?: number | null
-          roas?: number | null
+          roas?: never
           sales?: number | null
           spend?: number | null
           updated_at?: string
@@ -1088,6 +1126,7 @@ export type Database = {
           phone: string | null
           role: Database["public"]["Enums"]["user_role"]
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -1096,7 +1135,7 @@ export type Database = {
           full_name?: string | null
           id: string
           is_active?: boolean
-          is_manager?: boolean | null
+          is_manager?: never
           job_title?: string | null
           phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
@@ -1109,7 +1148,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_active?: boolean
-          is_manager?: boolean | null
+          is_manager?: never
           job_title?: string | null
           phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
@@ -1127,6 +1166,7 @@ export type Database = {
           stage: Database["public"]["Enums"]["client_phase"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
@@ -1211,7 +1251,64 @@ export type Database = {
           updated_at: string | null
           winner_count: number | null
         }
+        ComputedFields: never
         Relationships: [
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["last_finished_client_id"]
+            isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["open_run_client_id"]
+            isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["last_finished_client_id"]
+            isOneToOne: false
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["open_run_client_id"]
+            isOneToOne: false
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["last_finished_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["open_run_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["last_finished_client_id"]
+            isOneToOne: false
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["open_run_client_id"]
+            isOneToOne: false
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "ad_tests_created_by_fkey"
             columns: ["created_by"]
@@ -1245,6 +1342,7 @@ export type Database = {
           leads: number | null
           spend: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "clients_assigned_am_id_fkey"
@@ -1275,6 +1373,7 @@ export type Database = {
           client_id: string | null
           client_partner: string | null
           client_partner_id: string | null
+          client_partner_user_id: string | null
           close_model: Database["public"]["Enums"]["close_model"] | null
           close_model_id: string | null
           close_model_name: string | null
@@ -1347,6 +1446,7 @@ export type Database = {
           vsl_recorded: boolean | null
           website_platform: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "clients_assigned_am_id_fkey"
@@ -1360,6 +1460,13 @@ export type Database = {
             columns: ["client_partner_id"]
             isOneToOne: false
             referencedRelation: "client_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clients_client_partner_user_id_fkey"
+            columns: ["client_partner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -1438,6 +1545,7 @@ export type Database = {
           window_end: string | null
           window_start: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       operational_group_portfolio: {
@@ -1451,6 +1559,7 @@ export type Database = {
           member_id: string | null
           parent_group_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "clients_client_partner_id_fkey"
@@ -1514,11 +1623,15 @@ export type Database = {
           window_end: string | null
           window_start: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
-      capture_client_daily_snapshots: { Args: never; Returns: number }
+      capture_client_daily_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_ad_test_for_client: {
         Args: {
           angle: string
@@ -1587,6 +1700,10 @@ export type Database = {
           name: string
           outcome: string
         }[]
+      }
+      link_client_partner: {
+        Args: { p_client_partner_id: string; p_profile_id: string }
+        Returns: number
       }
       management_dashboard: {
         Args: {
@@ -1943,7 +2060,14 @@ export type Database = {
       client_status: "Active" | "Onboarding" | "Paused" | "Churn"
       close_model: "1 Call" | "2 Calls"
       onboarding_form_status: "Filled" | "Sent" | "Missing Info"
-      user_role: "admin" | "manager" | "account_manager" | "tech" | "viewer"
+      user_role:
+        | "admin"
+        | "manager"
+        | "media_buyer"
+        | "account_manager"
+        | "tech"
+        | "client_partner"
+        | "viewer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2120,7 +2244,15 @@ export const Constants = {
       client_status: ["Active", "Onboarding", "Paused", "Churn"],
       close_model: ["1 Call", "2 Calls"],
       onboarding_form_status: ["Filled", "Sent", "Missing Info"],
-      user_role: ["admin", "manager", "account_manager", "tech", "viewer"],
+      user_role: [
+        "admin",
+        "manager",
+        "media_buyer",
+        "account_manager",
+        "tech",
+        "client_partner",
+        "viewer",
+      ],
     },
   },
 } as const

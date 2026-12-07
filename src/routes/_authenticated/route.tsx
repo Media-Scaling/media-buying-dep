@@ -16,7 +16,7 @@ import { useRealtimeSync } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL, amDisplayName } from "@/lib/am";
 import { AppNavigation } from "@/components/app/app-navigation";
-import { canAccess, canWrite } from "@/features/management/access-control";
+import { canAccess, canCreateClient } from "@/features/management/access-control";
 import { GlobalSearch } from "@/components/app/global-search";
 import { UserAvatar } from "@/components/app/user-avatar";
 import {
@@ -83,8 +83,8 @@ function AuthedLayout() {
   const avatarName = profileName === "Unassigned" ? "Account" : profileName;
   const profileRole = profile?.role ? ROLE_LABEL[profile.role] : "Account";
   const canViewPortfolio = canAccess(profile?.role, "portfolio.view");
-  // Same rule as the Overview: writers who can see the portfolio may add clients.
-  const canAddClient = canWrite(profile?.role) && canViewPortfolio;
+  // Same rule as the Overview and the Add client screen.
+  const canAddClient = canCreateClient(profile?.role) && canViewPortfolio;
 
   useEffect(() => {
     if (profile?.is_active !== false) return;

@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AccountManager } from "@/lib/am";
 import { managementKeys } from "./query-keys";
 import { getTeamAccessStatuses } from "@/lib/team.functions";
-import { canWrite } from "./access-control";
+import { MEDIA_BUYER_ROLES, canCreateClient, canWrite } from "./access-control";
 
 export async function getCurrentProfile() {
   // Local session read (no network); the /_authenticated guard validates the
@@ -33,21 +33,30 @@ export function useCurrentProfile() {
 }
 
 /**
- * Single switch for every edit control in the UI: false for the read-only
- * `viewer` role and while the profile is still loading (controls appear once
- * the role is known, never flash for a viewer).
+ * Switch for every client-data edit control (stage, status, requirements, assets,
+ * reports, ad tests): true for admins, managers and Media Buyers; false for
+ * Client Partners, viewers and while the profile is still loading (controls
+ * appear once the role is known, never flash). See access-control.ts.
  */
 export function useCanWrite() {
   const { data: profile } = useCurrentProfile();
   return canWrite(profile?.role);
 }
 
+/** Active people who can be a client's Media Buyer. */
+/** Whether the signed-in user may add a client (Client Partners included). */
+export function useCanCreateClient() {
+  const { data: profile } = useCurrentProfile();
+  return canCreateClient(profile?.role);
+}
+
+/** Active people who can be a client's Media Buyer. */
 export async function getAccountManagers() {
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
     .eq("is_active", true)
-    .in("role", ["admin", "manager", "account_manager"])
+    .in("role", MEDIA_BUYER_ROLES)
     .order("full_name");
   if (error) throw error;
   return (data ?? []) as unknown as AccountManager[];

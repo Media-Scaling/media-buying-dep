@@ -9,8 +9,8 @@ import {
 import type { RequirementStage, StageRequirement } from "../model/requirements";
 
 /**
- * Writes to the requirement catalog (stage_requirements). Only admins and
- * managers (capability process.manage) can write; the database enforces it.
+ * Writes to the requirement catalog (stage_requirements). Only admins
+ * (capability process.manage) can write; the database enforces it.
  * Nothing is deleted: "Delete" archives the requirement, so client history
  * survives and the requirement drops out of every count.
  */
@@ -35,7 +35,7 @@ export function stageRequirementWriteError(error: DbError, name?: string) {
         code,
       );
     case "42501":
-      return new LookupWriteError("Only admins and managers can change stage requirements.", code);
+      return new LookupWriteError("Only admins can change stage requirements.", code);
     case "23514":
     case "22001":
     case "23502":

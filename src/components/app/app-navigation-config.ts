@@ -32,7 +32,7 @@ export type NavigationLink = {
   to: NavTarget;
   /** The capability its route guard checks. */
   capability: Capability;
-  /** The route also turns away read-only roles (viewer), like Add client. */
+  /** The route also turns away roles without client-data writes (see canWrite). */
   write?: boolean;
   /** Other exact paths that belong to this screen (e.g. the CSV import under Add client). */
   alsoActiveOn?: string[];
@@ -84,8 +84,7 @@ export const NAVIGATION: NavigationEntry[] = [
       {
         label: "Add client",
         to: "/clients/new",
-        capability: "portfolio.view",
-        write: true,
+        capability: "clients.create",
         alsoActiveOn: ["/clients/import"],
       },
     ],
@@ -106,7 +105,7 @@ export const NAVIGATION: NavigationEntry[] = [
     children: [
       { label: "Overview", to: "/dashboard", capability: "dashboard.view" },
       { label: "By client", to: "/reports", capability: "reports.portfolio" },
-      { label: "By Client Partner", to: "/team-performance", capability: "reports.team" },
+      { label: "By Media Buyer", to: "/team-performance", capability: "reports.team" },
     ],
   },
   {

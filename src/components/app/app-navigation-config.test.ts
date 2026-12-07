@@ -61,13 +61,13 @@ assert.deepEqual(childMap("clients"), [
   ["Pipeline", "/pipeline", "portfolio.view", false],
   ["All clients", "/clients", "portfolio.view", false],
   ["Requirements", "/setup", "setup.view", false],
-  ["Add client", "/clients/new", "portfolio.view", true],
+  ["Add client", "/clients/new", "clients.create", false],
 ]);
 assert.deepEqual(leaf("ad-tests"), ["Ad tests", "/test-slots", "test_slots.view"]);
 assert.deepEqual(childMap("reports"), [
   ["Overview", "/dashboard", "dashboard.view", false],
   ["By client", "/reports", "reports.portfolio", false],
-  ["By Client Partner", "/team-performance", "reports.team", false],
+  ["By Media Buyer", "/team-performance", "reports.team", false],
 ]);
 assert.deepEqual(childMap("settings"), [
   ["Team & access", "/team", "team.manage", false],
@@ -89,7 +89,7 @@ const activeCases: Array<[string, NavigationEntryId, string]> = [
   ["/test-slots", "ad-tests", "Ad tests"],
   ["/dashboard", "reports", "Overview"],
   ["/reports", "reports", "By client"],
-  ["/team-performance", "reports", "By Client Partner"],
+  ["/team-performance", "reports", "By Media Buyer"],
   ["/team", "settings", "Team & access"],
   ["/stage-requirements", "settings", "Stage requirements"],
   ["/client-statuses", "settings", "Client statuses"],
@@ -136,21 +136,41 @@ const everything = [
   "Today",
   ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
   "Ad tests",
-  ["Reports", ["Overview", "By client", "By Client Partner"]],
+  ["Reports", ["Overview", "By client", "By Media Buyer"]],
   ["Settings", ["Team & access", "Stage requirements", "Client statuses", "Client lists"]],
 ];
-assert.deepEqual(sidebar("admin"), everything);
-assert.deepEqual(sidebar("manager"), everything);
+assert.deepEqual(sidebar("admin"), everything, "Admins see everything, Settings included");
 
 assert.deepEqual(
-  sidebar("account_manager"),
+  sidebar("manager"),
+  [
+    "Today",
+    ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
+    "Ad tests",
+    ["Reports", ["Overview", "By client", "By Media Buyer"]],
+  ],
+  "Settings (Team & access and the lists) is admin only",
+);
+
+assert.deepEqual(
+  sidebar("media_buyer"),
+  [
+    "Today",
+    ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
+    "Ad tests",
+    ["Reports", ["Overview", "By client", "By Media Buyer"]],
+  ],
+  "Media Buyers: By Media Buyer for their own row, no Settings",
+);
+assert.deepEqual(
+  sidebar("client_partner"),
   [
     "Today",
     ["Clients", ["Pipeline", "All clients", "Requirements", "Add client"]],
     "Ad tests",
     ["Reports", ["Overview", "By client"]],
   ],
-  "Settings shows only to roles that can open one of its screens; By Client Partner is managers only",
+  "Client Partners read every screen of their clients and can add a client",
 );
 
 assert.deepEqual(
@@ -163,13 +183,6 @@ assert.deepEqual(
   ],
   "Viewers are read-only: no Add client",
 );
-
-// Tech cannot open Today, the board, the client list or the client reports.
-assert.deepEqual(sidebar("tech"), [
-  ["Clients", ["Requirements"]],
-  "Ad tests",
-  ["Reports", ["Overview"]],
-]);
 
 assert.deepEqual(
   visibleNavigation(() => false),

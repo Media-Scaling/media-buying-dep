@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { lookupSelectOptions, type LookupOption } from "@/features/portfolio/client-fields";
-import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { useCloseModels } from "@/features/portfolio/close-models";
 import { useCrms } from "@/features/portfolio/crms";
 import { useNiches } from "@/features/portfolio/niches";
@@ -23,10 +23,7 @@ function fieldState(
   return {
     options,
     loading,
-    problem:
-      !loading && !hasActive
-        ? `No ${label}s yet. An admin or manager adds them in Settings.`
-        : null,
+    problem: !loading && !hasActive ? `No ${label}s yet. An admin adds them in Settings.` : null,
   };
 }
 
@@ -44,7 +41,8 @@ export function useClientLookupOptions(current?: {
   crmId: string | null;
   crmName: string | null;
 }) {
-  const partnersQuery = useClientPartners();
+  // Linked list entries read as their user's name (as client_overview does).
+  const partnersQuery = useClientPartnersWithUserNames();
   const nichesQuery = useNiches();
   const closeModelsQuery = useCloseModels();
   const crmsQuery = useCrms();

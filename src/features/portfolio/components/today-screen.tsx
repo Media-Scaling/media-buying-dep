@@ -10,10 +10,10 @@ import { PillSelect } from "@/components/app/segmented";
 import { phaseTone, toneClass, toneFill } from "@/components/app/status-tone";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useCanWrite } from "@/features/management/queries";
+import { useCanCreateClient, useCanWrite } from "@/features/management/queries";
 import { useRequirementGrid } from "@/features/operations/api/requirement-queries";
 import { setupStatusFill, setupStatusTone } from "@/features/operations/model/setup";
-import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { useClientOverview } from "@/features/portfolio/queries";
 import {
   buildTodayRows,
@@ -42,8 +42,9 @@ const OPEN_STATUSES = ["Not started", "In progress", "Sent", "Not approved"] as 
 export function TodayScreen() {
   const overviewQuery = useClientOverview();
   const requirementsQuery = useRequirementGrid();
-  const { data: clientPartners } = useClientPartners();
+  const { data: clientPartners } = useClientPartnersWithUserNames();
   const canWrite = useCanWrite();
+  const canCreateClient = useCanCreateClient();
   const [filters, setFilters] = useState<TodayFilters>(NO_TODAY_FILTERS);
 
   const rows = useMemo(
@@ -92,7 +93,7 @@ export function TodayScreen() {
             title="No clients yet"
             description="Clients you can see show up here with their stage and what is open now."
             action={
-              canWrite ? (
+              canCreateClient ? (
                 <Button asChild variant="cta">
                   <Link to="/clients/new">Add client</Link>
                 </Button>

@@ -2,9 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Columns3 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { requireCapabilityAccess } from "@/features/management/authorization";
-import { useCanWrite } from "@/features/management/queries";
+import { useCanCreateClient, useCanWrite } from "@/features/management/queries";
 import { useClientOverview } from "@/features/portfolio/queries";
-import { useClientPartners } from "@/features/portfolio/client-partners";
+import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { prefetchPipeline } from "@/features/route-prefetch";
 import { inPipeline, isAdsLive, isPausedClient } from "@/features/portfolio/overview-model";
 import { PipelineBoard, PipelineSkeleton } from "@/features/portfolio/components/pipeline-board";
@@ -37,7 +37,8 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 function PipelinePage() {
   const riskQuery = useClientOverview();
   const canWrite = useCanWrite();
-  const { data: clientPartners } = useClientPartners();
+  const canCreateClient = useCanCreateClient();
+  const { data: clientPartners } = useClientPartnersWithUserNames();
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
   const [offer, setOffer] = useState("");
@@ -136,7 +137,7 @@ function PipelinePage() {
             title="The board is empty"
             description="Clients land in Onboarding when they are added, then move stage by stage up to Scale."
             action={
-              canWrite ? (
+              canCreateClient ? (
                 <Button asChild variant="cta">
                   <Link to="/clients/new">Add client</Link>
                 </Button>

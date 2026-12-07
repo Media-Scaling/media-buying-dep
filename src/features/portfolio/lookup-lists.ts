@@ -7,7 +7,7 @@ import type { Tables } from "@/integrations/supabase/types";
  * Admin-managed lists that clients point at by id: client_partners
  * (clients.client_partner_id) and niches (clients.niche_id) from migration 0007,
  * close_models (clients.close_model_id) and crms (clients.crm_id) from 0012.
- * Everyone signed in reads them; only admins and managers (capability
+ * Everyone signed in reads them; only admins (capability
  * process.manage) write. Entries are archived, never deleted.
  */
 export type LookupTable = "client_partners" | "niches" | "close_models" | "crms";
@@ -88,7 +88,7 @@ export function lookupWriteError(table: LookupTable, error: DbError, name?: stri
         code,
       );
     case "42501":
-      return new LookupWriteError(`Only admins and managers can change the ${label} list.`, code);
+      return new LookupWriteError(`Only admins can change the ${label} list.`, code);
     case "23514":
     case "22001":
     case "23502":

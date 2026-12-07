@@ -14,12 +14,12 @@ GRANT USAGE ON SEQUENCE transfer_checks_seq_seq TO authenticated;
 DO $$
 DECLARE
   a_id uuid := gen_random_uuid();   -- admin
-  m_id uuid := gen_random_uuid();   -- manager (actor)
-  cp1 uuid := gen_random_uuid();    -- account_manager, offboarded below
-  cp2 uuid := gen_random_uuid();    -- account_manager
-  t_id uuid := gen_random_uuid();   -- tech
+  m_id uuid := gen_random_uuid();   -- second admin (actor; Team & access is admin-only since 0021)
+  cp1 uuid := gen_random_uuid();    -- media_buyer, offboarded below
+  cp2 uuid := gen_random_uuid();    -- media_buyer
+  t_id uuid := gen_random_uuid();   -- client_partner (cannot run a client's ads; was tech)
   v_id uuid := gen_random_uuid();   -- viewer
-  x_id uuid := gen_random_uuid();   -- inactive account_manager
+  x_id uuid := gen_random_uuid();   -- inactive media_buyer
   active_status uuid := (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default);
   k1 uuid; k2 uuid; k3 uuid; k4 uuid;
   n bigint;
@@ -35,9 +35,9 @@ BEGIN
   FROM (VALUES (a_id, 'admin'), (m_id, 'manager'), (cp1, 'cp1'), (cp2, 'cp2'), (t_id, 'tech'),
                (v_id, 'viewer'), (x_id, 'inactive')) AS u(id, tag);
   UPDATE public.profiles SET role = 'admin' WHERE id = a_id;
-  UPDATE public.profiles SET role = 'manager' WHERE id = m_id;
-  UPDATE public.profiles SET role = 'account_manager' WHERE id IN (cp1, cp2, x_id);
-  UPDATE public.profiles SET role = 'tech' WHERE id = t_id;
+  UPDATE public.profiles SET role = 'admin' WHERE id = m_id;
+  UPDATE public.profiles SET role = 'media_buyer' WHERE id IN (cp1, cp2, x_id);
+  UPDATE public.profiles SET role = 'client_partner' WHERE id = t_id;
   UPDATE public.profiles SET is_active = false, deactivated_at = now() WHERE id = x_id;
 
   INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
@@ -171,9 +171,9 @@ BEGIN
   SET LOCAL ROLE authenticated;
   BEGIN
     PERFORM public.transfer_clients(jsonb_build_array(jsonb_build_object('client_id', k1, 'to_profile_id', cp2)));
-    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('account manager cannot transfer', false, 'moved');
+    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('media buyer cannot transfer', false, 'moved');
   EXCEPTION WHEN OTHERS THEN
-    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('account manager cannot transfer', SQLSTATE = '42501', SQLERRM);
+    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('media buyer cannot transfer', SQLSTATE = '42501', SQLERRM);
   END;
   RESET ROLE;
 
@@ -236,9 +236,9 @@ BEGIN
   END;
   BEGIN
     PERFORM public.transfer_clients(jsonb_build_array(jsonb_build_object('client_id', k1, 'to_profile_id', t_id)));
-    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('tech cannot receive clients', false, 'ok');
+    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('client_partner cannot receive clients', false, 'ok');
   EXCEPTION WHEN OTHERS THEN
-    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('tech cannot receive clients', SQLSTATE = '23514', SQLERRM);
+    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('client_partner cannot receive clients', SQLSTATE = '23514', SQLERRM);
   END;
   BEGIN
     PERFORM public.transfer_clients(jsonb_build_array(jsonb_build_object('client_id', k1, 'to_profile_id', x_id)));
@@ -314,10 +314,10 @@ BEGIN
   BEGIN
     PERFORM public.offboard_team_member(cp1, cp2,
       jsonb_build_array(jsonb_build_object('client_id', k2, 'to_profile_id', t_id)));
-    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('offboard: split rejects tech owner, nothing changes', false, 'ok');
+    INSERT INTO transfer_checks (rule, passed, detail) VALUES ('offboard: split rejects client_partner owner, nothing changes', false, 'ok');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO transfer_checks (rule, passed, detail)
-    VALUES ('offboard: split rejects tech owner, nothing changes',
+    VALUES ('offboard: split rejects client_partner owner, nothing changes',
       SQLSTATE = '23514' AND (SELECT is_active FROM public.profiles WHERE id = cp1)
         AND (SELECT count(*) FROM public.clients WHERE assigned_am_id = cp1) = 2, SQLERRM);
   END;
