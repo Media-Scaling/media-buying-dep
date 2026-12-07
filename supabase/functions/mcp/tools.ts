@@ -165,6 +165,8 @@ const FIELD_LABELS = {
   onboarding_form: "Onboarding form",
   status: "Status",
   links: "Links",
+  expected_launch_date: "Expected launch date",
+  launched_on: "Launched on",
 } as const;
 
 type FieldKey = keyof typeof FIELD_LABELS;
@@ -181,7 +183,6 @@ const BLOCKED_FIELDS: Record<string, string> = {
   client_partner_id: "Client Partner",
   client_partner_user_id: "Client Partner",
   requirements: "Requirements",
-  expected_launch_date: "Expected launch date",
 };
 
 function fieldKey(raw: string): string {
@@ -225,6 +226,27 @@ export function parseAmount(value: unknown, label: string): number | null {
     );
   }
   return Number(raw);
+}
+
+/**
+ * Accepts a calendar date as YYYY-MM-DD. Empty or null clears it. Who may set it, and the
+ * allowed range, is decided by the database (trg_07_client_launch_dates, migration 0024).
+ */
+export function parseDate(value: unknown, label: string): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") {
+    throw new ToolError(`${label} must be a date like 2027-01-05 (YYYY-MM-DD).`);
+  }
+  const raw = value.trim();
+  if (raw === "") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const date = match ? new Date(Date.UTC(+match[1]!, +match[2]! - 1, +match[3]!)) : null;
+  if (!date || date.toISOString().slice(0, 10) !== raw) {
+    throw new ToolError(
+      `${label} must be a real date like 2027-01-05 (YYYY-MM-DD), got '${value}'.`,
+    );
+  }
+  return raw;
 }
 
 function enumValue<T extends string>(
@@ -274,6 +296,10 @@ async function detailsPayload(db: Db, fields: Partial<Record<FieldKey, unknown>>
         break;
       case "links":
         payload["links"] = text(value, label, 5000);
+        break;
+      case "expected_launch_date":
+      case "launched_on":
+        payload[key] = parseDate(value, label);
         break;
       case "niche": {
         const name = text(value, label, 200);
@@ -365,7 +391,8 @@ export function explainDbError(error: unknown): ToolError {
 const OVERVIEW_COLUMNS =
   "client_id, name, business, offer, niche_name, ticket, close_model_name, crm_name, " +
   "monthly_ad_budget, ad_account_id, onboarding_form, status_name, phase, client_partner, " +
-  "assigned_am_id, links, last_update, created_at";
+  "assigned_am_id, links, last_update, created_at, expected_launch_date, launched_on, " +
+  "launch_status, days_overdue";
 
 export type ClientSummary = {
   id: string;
@@ -376,6 +403,13 @@ export type ClientSummary = {
   client_partner: string | null;
   media_buyer: string | null;
   last_update: string | null;
+  /** YYYY-MM-DD or null. */
+  expected_launch_date: string | null;
+  /** YYYY-MM-DD or null: the day the client launched (left Go live). */
+  launched_on: string | null;
+  /** launched | overdue | on_track | no_date (client_overview, migration 0024). */
+  launch_status: string | null;
+  days_overdue: number;
 };
 
 export type ClientDetails = ClientSummary & {
@@ -400,6 +434,15 @@ function num(value: unknown): number | null {
   return value === null || value === undefined || value === "" ? null : Number(value);
 }
 
+/** A date column as YYYY-MM-DD (supabase-js returns a string; postgres.js a Date at UTC midnight). */
+function day(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  return String(value).slice(0, 10);
+}
+
 async function mediaBuyerNames(db: Db): Promise<Map<string, string>> {
   const rows = await db.select("profiles", "id, full_name, email");
   return new Map(rows.map((row) => [String(row["id"]), String(row["full_name"] ?? row["email"])]));
@@ -416,6 +459,10 @@ function summary(row: Row, buyers: Map<string, string>): ClientSummary {
     client_partner: str(row["client_partner"]),
     media_buyer: buyerId ? (buyers.get(buyerId) ?? null) : null,
     last_update: str(row["last_update"]),
+    expected_launch_date: day(row["expected_launch_date"]),
+    launched_on: day(row["launched_on"]),
+    launch_status: str(row["launch_status"]),
+    days_overdue: num(row["days_overdue"]) ?? 0,
   };
 }
 
@@ -552,6 +599,7 @@ export type CreateClientInput = {
   ad_account_id?: string | null;
   onboarding_form?: string | null;
   links?: string | null;
+  expected_launch_date?: string | null;
 };
 
 const CREATE_FIELDS: readonly FieldKey[] = [
@@ -566,6 +614,7 @@ const CREATE_FIELDS: readonly FieldKey[] = [
   "ad_account_id",
   "onboarding_form",
   "links",
+  "expected_launch_date",
 ];
 
 /**
@@ -650,7 +699,11 @@ export async function createClient(ctx: ToolContext, input: CreateClientInput) {
 
 const UPDATE_FIELDS: readonly FieldKey[] = Object.keys(FIELD_LABELS) as FieldKey[];
 
-/** update_client: Details fields (not Stage, Media Buyer or Client Partner), Status and Links. */
+/**
+ * update_client: Details fields (not Stage, Media Buyer or Client Partner), Status, Links and
+ * the launch dates. The database refuses a launch date change from a Client Partner
+ * ("Only Media Buyers and above ...").
+ */
 export async function updateClient(ctx: ToolContext, clientId: string, input: Row) {
   const { db, caller } = ctx;
   requireWriter(caller);

@@ -6,7 +6,7 @@
  * No real row is modified.
  *
  * Run: node --experimental-strip-types supabase/functions/mcp/tools.test.ts
- * (needs DATABASE_URL in .env; migration 0023 must be applied).
+ * (needs DATABASE_URL in .env; migrations 0023 and 0024 must be applied).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -169,6 +169,7 @@ try {
       ticket: "$5,000.00",
       monthly_ad_budget: 10000,
       onboarding_form: "missing info",
+      expected_launch_date: " 2099-01-05 ",
     });
     assert.equal(created.name, "ZZ Mcp Jane");
     assert.equal(created.offer, "VSS");
@@ -181,7 +182,12 @@ try {
     assert.equal(created.client_partner, "ZZ mcp cp1");
     assert.equal(created.media_buyer, null);
     assert.equal(created.hub_url, `https://hub.test/clients/${created.id}`);
+    assert.equal(created.expected_launch_date, "2099-01-05");
+    assert.equal(created.launched_on, null);
+    assert.equal(created.launch_status, "on_track");
+    assert.equal(created.days_overdue, 0);
     ok("CP create_client: names resolved, Onboarding, default status, CP = caller, no Media Buyer");
+    ok("CP create_client sets the expected launch date: on_track");
 
     const event = (
       await tx.unsafe(
@@ -224,6 +230,36 @@ try {
       "CP cannot create for another CP",
     );
     await rejects(
+      createClient(cp1, {
+        name: "ZZ Mcp X",
+        company: "ZZ",
+        offer: "OSS",
+        expected_launch_date: "2027-02-30",
+      }),
+      /Expected launch date must be a real date like 2027-01-05 \(YYYY-MM-DD\), got '2027-02-30'/,
+      "impossible date refused",
+    );
+    await rejects(
+      createClient(cp1, {
+        name: "ZZ Mcp X",
+        company: "ZZ",
+        offer: "OSS",
+        expected_launch_date: "next friday",
+      }),
+      /Expected launch date must be a real date/,
+      "free-text date refused",
+    );
+    await rejects(
+      createClient(cp1, {
+        name: "ZZ Mcp X",
+        company: "ZZ",
+        offer: "OSS",
+        launched_on: "2026-01-01",
+      } as never),
+      /Unknown field\(s\): launched_on/,
+      "create_client does not take launched_on",
+    );
+    await rejects(
       createClient(viewer, { name: "ZZ Mcp V", company: "ZZ", offer: "OSS" }),
       /Not allowed for your role: Viewers/,
       "viewer cannot create",
@@ -251,6 +287,16 @@ try {
       updateClient(cp1, created.id, { media_buyer: "ZZ mcp mb" }),
       /Not allowed for your role: Media Buyer/,
       "Media Buyer refused",
+    );
+    await rejects(
+      updateClient(cp1, created.id, { expected_launch_date: "2099-02-01" }),
+      /Not allowed for your role: Only Media Buyers and above can change the expected launch date\./,
+      "CP cannot change the expected launch date",
+    );
+    await rejects(
+      updateClient(cp1, created.id, { launched_on: "2026-01-01" }),
+      /Not allowed for your role: Only Media Buyers and above can set the launch date\./,
+      "CP cannot set the launch date",
     );
     await rejects(
       updateClient(cp1, created.id, { colour: "blue" }),
@@ -316,6 +362,55 @@ try {
     const mbOptions = await listOptions(mb);
     assert.ok((mbOptions["client_partners"] as string[]).includes("ZZ mcp cp2"));
     ok("list_options for a media buyer includes Client Partners");
+    // Launch dates as the client's Media Buyer.
+    const today = String((await tx.unsafe("SELECT private.business_today()::text AS d"))[0]!["d"]);
+    const shift = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    const overdue = await updateClient(mb, mbClient.id, { expected_launch_date: shift(-4) });
+    assert.equal(overdue.expected_launch_date, shift(-4));
+    assert.equal(overdue.launch_status, "overdue");
+    assert.equal(overdue.days_overdue, 4);
+    ok("media buyer update_client expected_launch_date: overdue by 4 days");
+    const changeEvent = (
+      await tx.unsafe(
+        `SELECT payload FROM public.activity_events WHERE client_id = $1 AND event_type = 'client.updated'
+           AND payload->'changes' ? 'expected_launch_date'`,
+        [mbClient.id],
+      )
+    )[0]!["payload"] as Row;
+    const change = (changeEvent["changes"] as Row)["expected_launch_date"] as Row;
+    assert.equal(change["from"], null);
+    assert.equal(change["to"], shift(-4));
+    assert.equal(typeof change["to_label"], "string");
+    assert.equal(changeEvent["source"], "claude_connector");
+    ok("expected date change logged with label and connector source");
+    const scheduled = await updateClient(mb, mbClient.id, { launched_on: shift(7) });
+    assert.equal(scheduled.launched_on, shift(7));
+    assert.equal(scheduled.launch_status, "launched");
+    assert.equal(scheduled.days_overdue, 0);
+    ok("future launch date accepted (scheduled start): launched, not overdue");
+    await rejects(
+      updateClient(mb, mbClient.id, { launched_on: "2100-01-01" }),
+      /The launch date must be between 2020-01-01 and 2099-12-31\./,
+      "launch date after 2099 refused",
+    );
+    const launched = await updateClient(mb, mbClient.id, { launched_on: shift(-1) });
+    assert.equal(launched.launched_on, shift(-1));
+    assert.equal(launched.launch_status, "launched");
+    assert.equal(launched.days_overdue, 0);
+    ok("media buyer sets launched_on: launched");
+    const mbList = await listMyClients(mb);
+    const listed = mbList.clients.find((c) => c.id === mbClient.id)!;
+    assert.equal(listed.launch_status, "launched");
+    assert.equal(listed.expected_launch_date, shift(-4));
+    ok("list_my_clients includes the launch fields");
+    const cleared = await updateClient(mb, mbClient.id, {
+      launched_on: null,
+      expected_launch_date: "",
+    });
+    assert.equal(cleared.launch_status, "no_date");
+    ok("null and empty clear both dates: no_date");
+
     const cp2Sees = await listMyClients(cp2);
     assert.deepEqual(
       cp2Sees.clients.map((c) => c.id),

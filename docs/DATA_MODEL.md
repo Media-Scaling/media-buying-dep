@@ -11,6 +11,7 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 | Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`. Moves on its own when the current stage's requirements are all Approved (section 13) |
 | Onboarding start                             | `clients.onboarding_started_at`                                   | Written only by trigger (section 14.1); drives "new clients"                                                  |
 | Entry into the current stage                 | `clients.stage_entered_at`                                        | Since `0016`. Written only by trigger `trg_03_stage_entered_at`: `now()` on insert and on every `phase` change (manual or auto-advance). Bookkeeping field: never moves `last_update`, never logged; API users cannot write it. Backfill rule in `private.derive_stage_entered_at()`: last logged phase change into the current phase, else start of the latest unbroken run of daily snapshots in that phase (never before `created_at`), else `created_at` |
+| Expected launch date / launch date           | `clients.expected_launch_date`, `clients.launched_on`             | Since `0024` (section 18). Calendar dates. `launched_on` is set by trigger on the first move from Go live to Optimize or Scale; both editable by media buyers and above |
 | Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.    |
 | Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
 | Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                               |
@@ -48,6 +49,7 @@ action queue and `am_operation_overview`.
 | Stalled              | `is_stalled`                                | Not inactive and `days_since_update ≥ 7` (`private.stall_days()`)                                                                                                                                 |
 | Needs attention      | `attention_reasons`, `needs_attention`      | **Disabled since `0013` (backlog C9)**: `attention_reasons` is always an empty `text[]` and `needs_attention` always `false`. Previous rule below                                                 |
 | Risk score           | `risk_score`                                | **Disabled since `0013` (backlog C9)**: always `0`. Previous rule below                                                                                                                           |
+| Launch status        | `expected_launch_date`, `launched_on`, `launch_status`, `days_overdue` | Since `0024` (section 18): `launched` / `overdue` / `on_track` / `no_date`, computed on read with the business calendar. `days_overdue` > 0 only when overdue, else `0` |
 | Month to date        | `mtd_*`                                     | From `client_performance_month_to_date` (section 3)                                                                                                                                               |
 
 Portfolio totals: `public.portfolio_performance_month_to_date` sums `client_overview.mtd_*`
@@ -122,7 +124,11 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
 - Every change is logged to `activity_events` with the actor (`auth.uid()`), the client and
   the old → new values:
   - `client.created` {name, business, phase, status_id, status_name}
-  - `client.updated` {changes: {field: {from, to}}}; status changes add `from_label`/`to_label`
+  - `client.updated` {changes: {field: {from, to}}}; status changes add `from_label`/`to_label`;
+    since `0024` `expected_launch_date` and `launched_on` changes add `from_label`/`to_label` in US
+    format (`Jan 5, 2027`, `null` when cleared), and `client.created` carries
+    `expected_launch_date` + `expected_launch_date_label` (and `launched_on` + `launched_on_label`)
+    when set
   - `client.deleted` {name, business}
   - since `0023`, every event written during a Claude connector request (an OAuth access token,
     so the JWT has a `client_id` claim) also carries `source: 'claude_connector'` and
@@ -193,6 +199,12 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   manager, viewer, media buyer, linked and unlinked Client Partner), allowed and denied writes per
   role, admin-only Settings and Team & access, and that real admins and managers still read and
   write every client. Always rolls back.
+- Client launch date: `supabase/tests/launch_date.sql` (section 18) checks every launch status,
+  the automatic launch date (manual stage move and auto-advance, set once, kept after a demotion,
+  not set by Go live to Paused), the write rules per role (Client Partner on create only, media
+  buyer and manager change, Client Partner and viewer refused), date validation (a future launch
+  date is accepted and counts as launched), history events
+  with labels and connector source, and the Overdue bell view per caller. Always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -880,3 +892,52 @@ The Claude connector is a remote MCP server, Supabase Edge Function `mcp`
 - **Tests.** `supabase/tests/claude_connector.sql` (database rules with connector claims) and
   `supabase/functions/mcp/tools.test.ts` (the tool handlers against the real database as
   throwaway users, rolled back): `node --experimental-strip-types supabase/functions/mcp/tools.test.ts`.
+
+## 18. Client launch date (migrations `0024`, `0025`, release "Client launch date")
+
+Decided 2026-12-02 and 2026-12-07 (plan: `docs/PLAN_LAUNCH_DATE_AND_CLAUDE_CONNECTOR.md`, F13).
+
+**Columns** (`public.clients`, both `date`, nullable, no backfill):
+
+- `expected_launch_date`: the day the ads are expected to go live.
+- `launched_on`: the day the client launched, or (since `0025`) the later day its ads are
+  scheduled to start: a future date is allowed. "Launched" = the client leaves Go live for a later
+  delivery stage (Optimize or Scale). Trigger `trg_07_client_launch_dates`
+  (`private.set_client_launch_dates()`, BEFORE INSERT OR UPDATE) sets it to
+  `private.business_today()` the first time that happens, whether the move is manual or the
+  auto-advance of section 13. It is never cleared by a later demotion, and a value written by
+  hand in the same statement wins. Go live to Paused does not launch.
+
+**Write rules** (API users; RLS still decides which clients each role writes, section 16):
+
+| Who | `expected_launch_date` | `launched_on` |
+| --- | --- | --- |
+| `admin`, `manager`, `media_buyer` | set on create, change, clear | set, change, clear |
+| `client_partner` | set only on create (their own new client) | never |
+| `viewer` | no writes | no writes |
+
+Errors: `42501` `Only Media Buyers and above can change the expected launch date.` /
+`Only Media Buyers and above can set the launch date.`; `23514` `The expected launch date must be
+between 2020-01-01 and 2099-12-31.` / `The launch date must be between 2020-01-01 and
+2099-12-31.` (since `0025`; `0024` refused a future launch date). Both date changes are logged as
+`client.updated` changes with US labels (section 4), and connector requests keep their
+`source: 'claude_connector'` tag (section 17).
+
+**Status** (`client_overview`, appended at the end, computed on read, no scheduler):
+
+| `launch_status` | Rule |
+| --- | --- |
+| `launched` | `launched_on` is set, past or future (never overdue) |
+| `overdue` | not launched and `private.business_today() > expected_launch_date` |
+| `on_track` | not launched and `expected_launch_date` is today or later |
+| `no_date` | not launched and no `expected_launch_date` |
+
+`days_overdue` = `business_today - expected_launch_date` when `overdue`, else `0`. Paused and
+churned clients keep their status; only the bell leaves them out.
+
+**Overdue bell** (`public.my_overdue_launches`, `security_invoker`): one row per client with
+`launch_status = 'overdue'`, not inactive (`is_inactive` false), whose Media Buyer
+(`assigned_am_id`) is the signed-in user. Columns: `client_id`, `name`, `business`, `phase`,
+`expected_launch_date`, `days_overdue`. Nobody else gets the item, whatever their role. The rows are
+computed on read, so they are not stored in `notifications` and have no read state: an item goes
+away when the client launches, the date moves or the client is paused or churned.
