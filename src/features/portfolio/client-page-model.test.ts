@@ -144,4 +144,29 @@ assert.deepEqual(clientFieldUpdate("links", "  a.com/x\nb.com/y \n"), {
   payload: { links: "a.com/x\nb.com/y" },
 });
 
+// Launch dates (0024/0025): date input values, empty clears, DB range checked first.
+assert.deepEqual(clientFieldUpdate("expected_launch_date", "2026-12-04"), {
+  ok: true,
+  payload: { expected_launch_date: "2026-12-04" },
+});
+assert.deepEqual(clientFieldUpdate("expected_launch_date", ""), {
+  ok: true,
+  payload: { expected_launch_date: null },
+});
+assert.deepEqual(clientFieldUpdate("expected_launch_date", "2019-12-31"), {
+  ok: false,
+  error: "The expected launch date must be between 2020-01-01 and 2099-12-31.",
+});
+assert.equal(clientFieldUpdate("expected_launch_date", "2026-02-30").ok, false);
+assert.equal(clientFieldUpdate("expected_launch_date", "12/04/2026").ok, false);
+assert.deepEqual(clientFieldUpdate("launched_on", "2027-01-15"), {
+  ok: true,
+  payload: { launched_on: "2027-01-15" },
+});
+assert.deepEqual(clientFieldUpdate("launched_on", " "), {
+  ok: true,
+  payload: { launched_on: null },
+});
+assert.equal(clientFieldUpdate("launched_on", "2100-01-01").ok, false);
+
 console.log("client-page-model: ok");

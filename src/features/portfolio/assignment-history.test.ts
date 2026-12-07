@@ -137,6 +137,35 @@ assert.deepEqual(lookupChange.changes, [
   { field: "crm_id", label: "CRM", from: "HubSpot", to: "empty" },
 ]);
 
+// Launch dates (0024): the payload carries US labels; they are shown as is.
+const launchChange = toClientActivityEvent({
+  id: "event-9",
+  event_type: "client.updated",
+  actor_id: "mb-1",
+  payload: {
+    changes: {
+      expected_launch_date: {
+        from: null,
+        to: "2026-12-04",
+        from_label: null,
+        to_label: "12/04/2026",
+      },
+      launched_on: { from: "2026-12-02", to: null, from_label: "12/02/2026", to_label: null },
+    },
+  },
+  created_at: "2026-12-07T12:00:00.000Z",
+});
+assert.ok(launchChange && "changes" in launchChange);
+assert.deepEqual(launchChange.changes, [
+  {
+    field: "expected_launch_date",
+    label: "Expected launch date",
+    from: "empty",
+    to: "12/04/2026",
+  },
+  { field: "launched_on", label: "Launched on", from: "12/02/2026", to: "empty" },
+]);
+
 const legacyPhase = toClientActivityEvent({
   id: "event-7",
   event_type: "client.phase_changed",

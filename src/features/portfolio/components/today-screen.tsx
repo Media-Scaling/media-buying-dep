@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { CalendarCheck } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Chip } from "@/components/app/chip";
+import { LaunchFilterControl, LaunchListChip } from "@/components/app/launch-chip";
+import { businessDate } from "@/lib/business-calendar";
 import { EmptyState, Legend } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-band";
 import { AssetBar } from "@/components/app/progress-bars";
@@ -51,8 +53,10 @@ export function TodayScreen() {
     () => buildTodayRows(overviewQuery.data ?? [], requirementsQuery.data ?? []),
     [overviewQuery.data, requirementsQuery.data],
   );
-  const visibleRows = useMemo(() => filterTodayRows(rows, filters), [rows, filters]);
-  const counts = useMemo(() => stageCounts(rows, filters), [rows, filters]);
+  // Business today for the launch countdown and the This week / This month windows.
+  const today = businessDate();
+  const visibleRows = useMemo(() => filterTodayRows(rows, filters, today), [rows, filters, today]);
+  const counts = useMemo(() => stageCounts(rows, filters, today), [rows, filters, today]);
   const cpOptions = useMemo(
     () =>
       clientPartnerFilterOptions(
@@ -114,7 +118,11 @@ export function TodayScreen() {
             onChange={update}
             onClear={() => setFilters(NO_TODAY_FILTERS)}
           />
-          <TodayTable rows={visibleRows} onClear={() => setFilters(NO_TODAY_FILTERS)} />
+          <TodayTable
+            rows={visibleRows}
+            today={today}
+            onClear={() => setFilters(NO_TODAY_FILTERS)}
+          />
           <Legend
             items={OPEN_STATUSES.map((status) => ({
               label: status,
@@ -187,6 +195,7 @@ function Filters({
   const openOnlyId = useId();
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <LaunchFilterControl value={filters.launch} onChange={(launch) => onChange({ launch })} />
       <PillSelect
         label="Client Partner"
         value={filters.clientPartner}
@@ -218,10 +227,18 @@ function Filters({
   );
 }
 
-function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }) {
+function TodayTable({
+  rows,
+  today,
+  onClear,
+}: {
+  rows: TodayRow[];
+  today: string;
+  onClear: () => void;
+}) {
   return (
     <div className="min-w-0 overflow-x-auto rounded-xl bg-card shadow-card">
-      <table className="w-full min-w-[860px] text-sm">
+      <table className="w-full min-w-[960px] text-sm">
         <caption className="sr-only">Clients with their stage and open requirements</caption>
         <thead className="border-b border-separator bg-sunk text-left text-xs text-muted-foreground">
           <tr>
@@ -230,6 +247,9 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
             </th>
             <th scope="col" className="h-9 px-3 font-semibold">
               Stage
+            </th>
+            <th scope="col" className="h-9 px-3 font-semibold">
+              Launch
             </th>
             <th scope="col" className="h-9 px-3 font-semibold">
               To do now
@@ -245,7 +265,7 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+              <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
                 No clients match these filters.{" "}
                 <button
                   type="button"
@@ -257,7 +277,7 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
               </td>
             </tr>
           ) : (
-            rows.map((row) => <TodayTableRow key={row.clientId} row={row} />)
+            rows.map((row) => <TodayTableRow key={row.clientId} row={row} today={today} />)
           )}
         </tbody>
       </table>
@@ -265,7 +285,7 @@ function TodayTable({ rows, onClear }: { rows: TodayRow[]; onClear: () => void }
   );
 }
 
-function TodayTableRow({ row }: { row: TodayRow }) {
+function TodayTableRow({ row, today }: { row: TodayRow; today: string }) {
   const daysInStage = formatDaysInStage(row.daysInStage);
   return (
     <tr className="border-b border-separator align-top transition-colors last:border-b-0 hover:bg-muted/40">
@@ -289,6 +309,9 @@ function TodayTableRow({ row }: { row: TodayRow }) {
             className="mt-2 w-[120px]"
           />
         )}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        <LaunchListChip launch={row.launch} today={today} />
       </td>
       <td className="px-3 py-2.5">
         <TodoCell row={row} />

@@ -24,7 +24,10 @@ import {
   stageTrackSteps,
   type ClientPageSection,
 } from "@/features/portfolio/client-page-model";
+import { headerLaunchChip } from "@/features/portfolio/launch-model";
 import { ClientRequirements, ClientTestSlots } from "@/features/operations";
+import { Chip } from "@/components/app/chip";
+import { toneClass } from "@/components/app/status-tone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -110,6 +113,17 @@ function StageTrack({ phase }: { phase: ClientPhase }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** One launch chip from client_overview (0024): overdue, launch date, launched or no date. */
+function LaunchChip({ client }: { client: ClientOverviewRow }) {
+  const chip = headerLaunchChip(client);
+  return (
+    <Chip tone={toneClass[chip.tone]}>
+      <span className="sr-only">Launch: </span>
+      {chip.label}
+    </Chip>
   );
 }
 
@@ -212,6 +226,7 @@ function ClientDetailPage() {
                       <span className="sr-only">Status: </span>
                       {status?.name ?? client.status_name}
                     </span>
+                    <LaunchChip client={client} />
                   </span>
                 }
                 actions={

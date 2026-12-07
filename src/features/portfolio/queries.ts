@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AmOperationRow } from "@/lib/am";
 import { CLIENT_ACTIVITY_EVENT_TYPES, toClientActivityEvent } from "./assignment-history";
 import { clientFromOverview, toClientOverviewRow, type ClientOverviewRow } from "./client-overview";
+import { toOverdueLaunch } from "./launch-model";
 import { portfolioKeys } from "./query-keys";
 import { isValidRange } from "@/lib/compare-periods";
 import {
@@ -87,6 +88,36 @@ export function useClientOverviewRow(clientId: string) {
 export function useClient(clientId: string) {
   const queryClient = useQueryClient();
   return useQuery({ ...clientOverviewRowQuery(queryClient, clientId), select: clientFromOverview });
+}
+
+/**
+ * The signed-in user's overdue launches (public.my_overdue_launches, 0024). The
+ * database keeps only clients whose Media Buyer is this user, still overdue and
+ * not paused or churned; everyone else gets no rows. Computed on read, so there
+ * is no read state: an item goes away when the client launches or the date moves.
+ */
+export async function getOverdueLaunches() {
+  const { data, error } = await supabase
+    .from("my_overdue_launches")
+    .select("*")
+    .order("days_overdue", { ascending: false })
+    .order("name");
+  if (error) throw error;
+  return (data ?? []).flatMap((row) => {
+    const item = toOverdueLaunch(row);
+    return item ? [item] : [];
+  });
+}
+
+/** Bell items: polled like the unread count (every minute while visible, on focus once stale). */
+export function useOverdueLaunches() {
+  return useQuery({
+    queryKey: portfolioKeys.overdueLaunches(),
+    queryFn: getOverdueLaunches,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
 }
 
 export async function getClientAssignmentHistory(clientId: string) {

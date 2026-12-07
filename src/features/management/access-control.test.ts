@@ -86,6 +86,7 @@ const all: Capability[] = [
   "clients.edit_details",
   "clients.edit_status",
   "clients.write",
+  "clients.edit_launch_dates",
   "clients.assign_media_buyer",
   "clients.delete",
   "team.manage",
@@ -96,6 +97,15 @@ for (let i = 0; i < order.length - 1; i += 1) {
       assert.equal(canAccess(order[i], capability), true, `${order[i]} inherits ${capability}`);
     }
   }
+}
+
+// Launch dates (0024): media_buyer and above change them after create; Client
+// Partners only set the expected date on create; viewers never.
+for (const role of ["admin", "manager", "media_buyer"] as const) {
+  assert.equal(canAccess(role, "clients.edit_launch_dates"), true, `${role} edits launch dates`);
+}
+for (const role of ["client_partner", "viewer"] as const) {
+  assert.equal(canAccess(role, "clients.edit_launch_dates"), false, `${role} reads launch dates`);
 }
 
 // Legacy enum values read as Media Buyer, like the database maps them.

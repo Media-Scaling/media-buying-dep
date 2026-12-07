@@ -14,7 +14,10 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBand } from "@/components/app/page-band";
 import { PillSelect, Segmented } from "@/components/app/segmented";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { LaunchFilterControl } from "@/components/app/launch-chip";
+import { matchesLaunchFilter, type LaunchFilter } from "@/features/portfolio/launch-model";
 import { CLIENT_OFFERS, clientPartnerFilterOptions, matchesClientPartner } from "@/lib/am";
+import { businessDate } from "@/lib/business-calendar";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
   head: () => ({
@@ -42,6 +45,9 @@ function PipelinePage() {
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
   const [offer, setOffer] = useState("");
+  const [launch, setLaunch] = useState<LaunchFilter>("");
+  // Business today for the launch countdown and the This week / This month windows.
+  const today = businessDate();
 
   const pipeline = useMemo(() => inPipeline(riskQuery.data ?? []), [riskQuery.data]);
   const cpOptions = useMemo(
@@ -57,21 +63,22 @@ function PipelinePage() {
     return pipeline.filter((row) => {
       if (!matchesClientPartner(row.client_partner_id, cpFilter)) return false;
       if (offer && row.offer !== offer) return false;
+      if (!matchesLaunchFilter(row, launch, today)) return false;
       if (term && !`${row.name} ${row.business ?? ""}`.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [pipeline, cpFilter, offer, search]);
+  }, [pipeline, cpFilter, offer, launch, today, search]);
 
   const live = pipeline.filter(isAdsLive).length;
   const paused = pipeline.filter(isPausedClient).length;
   const building = pipeline.filter((row) => row.is_building).length;
-  const filtered = Boolean(search || cpFilter || offer);
+  const filtered = Boolean(search || cpFilter || offer || launch);
 
   return (
     <div className="space-y-6">
       <PageBand
         title="Pipeline"
-        description="One column per delivery stage. Open a card to update the client."
+        description="One column per delivery stage, earliest expected launch first. Open a card to update the client."
         stats={[
           { label: "In pipeline", value: String(pipeline.length) },
           { label: "Building", value: String(building), hint: "stages 1-4" },
@@ -105,6 +112,7 @@ function PipelinePage() {
             ...CLIENT_OFFERS.map((value) => ({ value, label: value })),
           ]}
         />
+        <LaunchFilterControl value={launch} onChange={setLaunch} />
         {filtered && (
           <Button
             variant="ghost"
@@ -113,6 +121,7 @@ function PipelinePage() {
               setSearch("");
               setCpFilter("");
               setOffer("");
+              setLaunch("");
             }}
           >
             Clear
@@ -146,7 +155,7 @@ function PipelinePage() {
           />
         </section>
       ) : (
-        <PipelineBoard rows={rows} />
+        <PipelineBoard rows={rows} today={today} />
       )}
     </div>
   );

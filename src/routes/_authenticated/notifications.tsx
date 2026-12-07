@@ -13,7 +13,9 @@ import {
   useUnreadNotificationCount,
 } from "@/features/notifications/queries";
 import { notificationKeys } from "@/features/notifications/query-keys";
-import { useClientsData } from "@/features/portfolio/queries";
+import { useClientsData, useOverdueLaunches } from "@/features/portfolio/queries";
+import { overdueLaunchText, type OverdueLaunch } from "@/features/portfolio/launch-model";
+import { businessDate } from "@/lib/business-calendar";
 import { formatDateTime } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
@@ -22,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/notifications")({
       { title: "Notifications | Media Buying Hub" },
       {
         name: "description",
-        content: "Assignment notifications and operational updates for your portfolio.",
+        content: "Overdue launches, assignment notifications and operational updates.",
       },
     ],
   }),
@@ -35,6 +37,8 @@ function NotificationsPage() {
   const { data: notifications, isLoading, error } = useNotifications(unreadOnly);
   const { data: unreadCount = 0 } = useUnreadNotificationCount();
   const { data: clientsData } = useClientsData();
+  const overdueQuery = useOverdueLaunches();
+  const overdueLaunches = overdueQuery.data ?? [];
 
   const clientsById = useMemo(
     () => new Map((clientsData ?? []).map(({ client }) => [client.id, client])),
@@ -74,6 +78,12 @@ function NotificationsPage() {
             Mark all as read
           </Button>
         }
+      />
+
+      <OverdueLaunches
+        items={overdueLaunches}
+        error={overdueQuery.isError}
+        onRetry={() => void overdueQuery.refetch()}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -195,5 +205,79 @@ function NotificationsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Overdue launches of the signed-in Media Buyer (my_overdue_launches, 0024).
+ * Computed on read: no read state, an item goes away when the client launches,
+ * its date moves or it is paused or churned. Hidden when there is none, so
+ * other roles never see the section.
+ */
+function OverdueLaunches({
+  items,
+  error,
+  onRetry,
+}: {
+  items: OverdueLaunch[];
+  error: boolean;
+  onRetry: () => void;
+}) {
+  const today = businessDate();
+  if (error) {
+    return (
+      <p
+        role="alert"
+        className="rounded-xl bg-destructive-soft p-4 text-sm font-medium text-destructive"
+      >
+        Overdue launches couldn't be loaded.{" "}
+        <button
+          type="button"
+          onClick={onRetry}
+          className="font-semibold underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
+        >
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="overdue-launches-title" className="space-y-2">
+      <h2 id="overdue-launches-title" className="text-[15px] font-semibold">
+        Overdue launches
+        <span className="ml-1.5 text-sm font-normal text-muted-foreground tabular-nums">
+          {items.length}
+        </span>
+      </h2>
+      <ol className="divide-y divide-separator overflow-hidden rounded-xl bg-card shadow-card">
+        {items.map((item) => {
+          const text = overdueLaunchText(item, today);
+          return (
+            <li key={item.client_id}>
+              <Link
+                to="/clients/$clientId"
+                params={{ clientId: item.client_id }}
+                className="flex min-h-11 items-start gap-3 px-4 py-2.5 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 size-2 shrink-0 rounded-full bg-warning"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{text.title}</span>
+                  {text.body && (
+                    <span className="mt-0.5 block text-sm text-muted-foreground">{text.body}</span>
+                  )}
+                </span>
+                <span className="shrink-0 self-center text-[13px] font-medium text-primary">
+                  Open client
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

@@ -108,6 +108,14 @@ export type ClientOverviewRow = {
   stage_entered_at: string | null;
   /** Business days since stage_entered_at (0016); null until the migration is applied. */
   days_in_stage: number | null;
+  /** Day the ads are expected to go live, YYYY-MM-DD (0024). */
+  expected_launch_date: string | null;
+  /** Day the client left Go live for Optimize or Scale, YYYY-MM-DD (0024). */
+  launched_on: string | null;
+  /** launched | overdue | on_track | no_date (0024); read with launchStatusOf(). */
+  launch_status: string | null;
+  /** Days past expected_launch_date; above 0 only when overdue (0024). */
+  days_overdue: number | null;
 };
 
 /**

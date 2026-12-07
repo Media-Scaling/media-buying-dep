@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Inbox } from "lucide-react";
 import { Chip } from "@/components/app/chip";
+import { LaunchListChip } from "@/components/app/launch-chip";
 import { AssetBar } from "@/components/app/progress-bars";
 import { phaseTone, toneFill } from "@/components/app/status-tone";
 import { CLIENT_PHASES, cpDisplayName, type ClientPhase } from "@/lib/am";
 import type { ClientOverviewRow } from "../client-overview";
 import { cn } from "@/lib/utils";
+import { compareByLaunch } from "../launch-model";
 import { PIPELINE_COLUMNS, pipelineColumnFor } from "../overview-model";
 
 const offerTone: Record<string, string> = {
@@ -27,9 +29,10 @@ function columnTitle(phase: ClientPhase) {
 
 /**
  * Board with one column per delivery stage plus Paused. The board scrolls
- * sideways inside its own container; the page never does.
+ * sideways inside its own container; the page never does. Cards run in launch
+ * order (expected date, earliest first; launched; no date), then by stage progress.
  */
-export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
+export function PipelineBoard({ rows, today }: { rows: ClientOverviewRow[]; today: string }) {
   const byColumn = new Map<ClientPhase, ClientOverviewRow[]>(
     PIPELINE_COLUMNS.map((phase) => [phase, []]),
   );
@@ -48,6 +51,7 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
         {PIPELINE_COLUMNS.map((phase) => {
           const cards = (byColumn.get(phase) ?? []).sort(
             (a, b) =>
+              compareByLaunch(a, b) ||
               stageProgress(b) - stageProgress(a) ||
               b.stage_requirements_done - a.stage_requirements_done ||
               a.name.localeCompare(b.name),
@@ -82,6 +86,7 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
                       key={row.client_id}
                       row={row}
                       cpName={cpDisplayName(row.client_partner)}
+                      today={today}
                     />
                   ))
                 )}
@@ -94,7 +99,15 @@ export function PipelineBoard({ rows }: { rows: ClientOverviewRow[] }) {
   );
 }
 
-function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string }) {
+function PipelineCard({
+  row,
+  cpName,
+  today,
+}: {
+  row: ClientOverviewRow;
+  cpName: string;
+  today: string;
+}) {
   return (
     <Link
       to="/clients/$clientId"
@@ -110,7 +123,10 @@ function PipelineCard({ row, cpName }: { row: ClientOverviewRow; cpName: string 
         </div>
         {row.offer && <Chip tone={offerTone[row.offer]}>{row.offer}</Chip>}
       </div>
-      <p className="mt-2 truncate text-xs text-muted-foreground">CP · {cpName}</p>
+      <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-xs text-muted-foreground">CP · {cpName}</p>
+        <LaunchListChip launch={row} today={today} hideLaunched className="shrink-0" />
+      </div>
       {row.stage_requirements_total > 0 && (
         <AssetBar
           done={row.stage_requirements_done}

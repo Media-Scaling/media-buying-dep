@@ -19,6 +19,7 @@
     "test:overview": "node --experimental-strip-types src/features/portfolio/overview-model.test.ts",
     "test:today": "node --experimental-strip-types src/features/portfolio/today-model.test.ts",
     "test:client-page": "node --experimental-strip-types src/features/portfolio/client-page-model.test.ts",
+    "test:launch": "node --experimental-strip-types src/features/portfolio/launch-model.test.ts",
     "test:auth-access": "node --experimental-strip-types src/lib/auth-access.test.ts",
     "test:access-control": "node --experimental-strip-types src/features/management/access-control.test.ts",
     "test:numeric-input": "node --experimental-strip-types src/lib/numeric-input.test.ts",

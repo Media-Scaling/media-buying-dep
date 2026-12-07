@@ -163,6 +163,13 @@ export type Database = {
             foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "operational_group_portfolio"
             referencedColumns: ["client_id"]
           },
@@ -300,6 +307,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_assets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_assets_client_id_fkey"
@@ -471,6 +485,13 @@ export type Database = {
             foreignKeyName: "client_requirements_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_requirements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "operational_group_portfolio"
             referencedColumns: ["client_id"]
           },
@@ -538,8 +559,10 @@ export type Database = {
           created_at: string
           crm: string | null
           crm_id: string | null
+          expected_launch_date: string | null
           id: string
           last_update: string
+          launched_on: string | null
           links: string | null
           missing_from_client: string | null
           monthly_ad_budget: number | null
@@ -571,8 +594,10 @@ export type Database = {
           created_at?: string
           crm?: string | null
           crm_id?: string | null
+          expected_launch_date?: string | null
           id?: string
           last_update?: string
+          launched_on?: string | null
           links?: string | null
           missing_from_client?: string | null
           monthly_ad_budget?: number | null
@@ -603,8 +628,10 @@ export type Database = {
           created_at?: string
           crm?: string | null
           crm_id?: string | null
+          expected_launch_date?: string | null
           id?: string
           last_update?: string
+          launched_on?: string | null
           links?: string | null
           missing_from_client?: string | null
           monthly_ad_budget?: number | null
@@ -1107,6 +1134,13 @@ export type Database = {
             foreignKeyName: "performance_reports_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "performance_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "operational_group_portfolio"
             referencedColumns: ["client_id"]
           },
@@ -1299,6 +1333,20 @@ export type Database = {
             foreignKeyName: "ad_test_runs_client_id_fkey"
             columns: ["last_finished_client_id"]
             isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["open_run_client_id"]
+            isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "ad_test_runs_client_id_fkey"
+            columns: ["last_finished_client_id"]
+            isOneToOne: false
             referencedRelation: "operational_group_portfolio"
             referencedColumns: ["client_id"]
           },
@@ -1382,7 +1430,9 @@ export type Database = {
           crm_id: string | null
           crm_name: string | null
           days_in_stage: number | null
+          days_overdue: number | null
           days_since_update: number | null
+          expected_launch_date: string | null
           in_pipeline: boolean | null
           is_building: boolean | null
           is_churned: boolean | null
@@ -1391,6 +1441,8 @@ export type Database = {
           is_stalled: boolean | null
           last_asset_update: string | null
           last_update: string | null
+          launch_status: string | null
+          launched_on: string | null
           links: string | null
           missing_from_client: string | null
           monthly_ad_budget: number | null
@@ -1544,6 +1596,18 @@ export type Database = {
           spend: number | null
           window_end: string | null
           window_start: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      my_overdue_launches: {
+        Row: {
+          business: string | null
+          client_id: string | null
+          days_overdue: number | null
+          expected_launch_date: string | null
+          name: string | null
+          phase: Database["public"]["Enums"]["client_phase"] | null
         }
         ComputedFields: never
         Relationships: []

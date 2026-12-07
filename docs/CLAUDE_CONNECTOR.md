@@ -42,11 +42,11 @@ exists.`
 
 | Tool | Input | Output |
 | --- | --- | --- |
-| `list_my_clients` | `search?` (name or company, case-insensitive) | `you` (name, role), `count`, `clients[]`: id, name, company, status, stage, client_partner, media_buyer, last_update |
-| `get_client` | `client_id` or `name` (name or company; several matches return the ids to choose from) | id, name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, stage, client_partner, media_buyer, links, last_update, created_at, hub_url |
+| `list_my_clients` | `search?` (name or company, case-insensitive) | `you` (name, role), `count`, `clients[]`: id, name, company, status, stage, client_partner, media_buyer, last_update, expected_launch_date, launched_on, launch_status, days_overdue |
+| `get_client` | `client_id` or `name` (name or company; several matches return the ids to choose from) | id, name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, stage, client_partner, media_buyer, links, last_update, expected_launch_date, launched_on, launch_status, days_overdue, created_at, hub_url |
 | `list_options` | none | `you`, offers, niches, close_models, crms, statuses, onboarding_forms; plus `client_partners` for Media Buyers and above |
-| `create_client` | required `name`, `company`, `offer`; `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `close_model`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links` | the new client, as `get_client` |
-| `update_client` | `client_id`, `fields` with any of: name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, links | the updated client, as `get_client` |
+| `create_client` | required `name`, `company`, `offer`; `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `close_model`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links`, `expected_launch_date` | the new client, as `get_client` |
+| `update_client` | `client_id`, `fields` with any of: name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on | the updated client, as `get_client` |
 
 Rules:
 
@@ -60,6 +60,15 @@ Rules:
 - `update_client` refuses Stage, Media Buyer, Client Partner and unknown fields. A CP can change
   only their own clients (RLS); since `0023` that includes Status.
 - Viewers can read but not write.
+- Launch dates (since release "Client launch date", migration `0024`, `docs/DATA_MODEL.md`
+  section 18): dates are `YYYY-MM-DD` (an impossible or free-text date returns `Expected launch
+  date must be a real date like 2027-01-05 (YYYY-MM-DD), got '...'.`). A Client Partner sets
+  `expected_launch_date` only in `create_client`; changing it later, or setting `launched_on`,
+  returns `Not allowed for your role: Only Media Buyers and above can change the expected launch
+  date.` / `... can set the launch date.` (decided by the database, not the function).
+  `launched_on` may be in the future (ads scheduled to start later) and then still counts as
+  `launched`; both dates must be between 2020-01-01 and 2099-12-31. `launch_status` is `launched`, `overdue`, `on_track` or
+  `no_date`; `days_overdue` is `0` unless overdue.
 
 ## Setup
 
@@ -98,6 +107,8 @@ endpoint above. Sign-in: OAuth with automatic registration (DCR); no client id o
 ## Tests
 
 - `supabase/tests/claude_connector.sql`: database rules under connector claims (rolled back).
-- `node --experimental-strip-types supabase/functions/mcp/tools.test.ts`: the tool handlers
+- `supabase/tests/launch_date.sql`: launch date rules, including a change made under connector
+  claims (rolled back).
+- `npm run test:connector` (`node --experimental-strip-types supabase/functions/mcp/tools.test.ts`): the tool handlers
   against the real database as throwaway users, in a transaction that rolls back (needs
   `DATABASE_URL` in `.env`).

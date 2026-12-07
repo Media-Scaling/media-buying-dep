@@ -7,6 +7,12 @@ import {
 } from "../../lib/am.ts";
 import { formatRoasValue } from "../../lib/format.ts";
 import { parseUsNumber } from "../../lib/us-format.ts";
+import {
+  EXPECTED_LAUNCH_MAX,
+  EXPECTED_LAUNCH_MIN,
+  LAUNCHED_ON_MAX,
+  LAUNCHED_ON_MIN,
+} from "./launch-model.ts";
 import { formatDaysInStage } from "./today-model.ts";
 
 /**
@@ -186,7 +192,9 @@ export type ClientFieldKey =
   | "monthly_ad_budget"
   | "ad_account_id"
   | "onboarding_form"
-  | "links";
+  | "links"
+  | "expected_launch_date"
+  | "launched_on";
 
 export type ClientFieldUpdate =
   { ok: true; payload: TablesUpdate<"clients"> } | { ok: false; error: string };
@@ -260,5 +268,42 @@ export function clientFieldUpdate(key: ClientFieldKey, raw: string): ClientField
       return { ok: true, payload: { ad_account_id: text || null } };
     case "links":
       return { ok: true, payload: { links: text || null } };
+    case "expected_launch_date": {
+      const date = dateUpdate(
+        text,
+        EXPECTED_LAUNCH_MIN,
+        EXPECTED_LAUNCH_MAX,
+        "The expected launch date must be between 2020-01-01 and 2099-12-31.",
+      );
+      return date.ok ? { ok: true, payload: { expected_launch_date: date.value } } : date;
+    }
+    case "launched_on": {
+      const date = dateUpdate(
+        text,
+        LAUNCHED_ON_MIN,
+        LAUNCHED_ON_MAX,
+        "The launch date must be between 2020-01-01 and 2099-12-31.",
+      );
+      return date.ok ? { ok: true, payload: { launched_on: date.value } } : date;
+    }
   }
+}
+
+type DateUpdate = { ok: true; value: string | null } | { ok: false; error: string };
+
+/**
+ * Date field (date input value, YYYY-MM-DD): empty = not set (clears it),
+ * otherwise a real date inside the range the database accepts.
+ */
+function dateUpdate(text: string, min: string, max: string, rangeError: string): DateUpdate {
+  if (!text) return { ok: true, value: null };
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const date = match
+    ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+    : null;
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
+    return { ok: false, error: "Enter a full date." };
+  }
+  if (text < min || text > max) return { ok: false, error: rangeError };
+  return { ok: true, value: text };
 }

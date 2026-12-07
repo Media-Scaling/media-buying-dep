@@ -21,9 +21,9 @@ Each ads client gets the date the ads are expected to go live. The Hub shows who
 
 ### Data model (one migration)
 1. `clients.expected_launch_date date`, nullable.
-2. `clients.launched_at timestamptz`, nullable: set by trigger the first time the client moves from Go live to Optimize. Never cleared by a later demotion.
-3. `client_overview` gets, appended at the end: `expected_launch_date`, `launched_at`, `launch_status` (`launched`, `on_track`, `overdue`, `no_date`), `days_overdue`.
-   - `launched`: `launched_at` is set.
+2. `clients.launched_on date`, nullable: set by trigger the first time the client moves from Go live to Optimize. Never cleared by a later demotion.
+3. `client_overview` gets, appended at the end: `expected_launch_date`, `launched_on`, `launch_status` (`launched`, `on_track`, `overdue`, `no_date`), `days_overdue`.
+   - `launched`: `launched_on` is set.
    - `overdue`: not launched and `private.business_today() > expected_launch_date`.
    - `on_track`: not launched, date today or later.
    - `no_date`: not launched, no date.
@@ -37,7 +37,7 @@ Each ads client gets the date the ads are expected to go live. The Hub shows who
 4. Bell: one item per overdue client for its media buyer.
 
 ### Tests
-Status for each case (launched, on track, overdue, no date); `launched_at` set once and kept after a demotion; CP can set the date on create but not change it; media buyer can change it; event written on change.
+Status for each case (launched, on track, overdue, no date); `launched_on` set once and kept after a demotion; CP can set the date on create but not change it; media buyer can change it; event written on change.
 
 ## F14. Claude connector (MCP)
 
@@ -80,7 +80,7 @@ CP creates a client and sees it; CP cannot read another CP's client; CP cannot c
 | F11 (access per role) | Later screen for what each role can do; F13 and F14 rules live in the database until then. |
 | F2 (CPs see funnel data) | `get_client_results` covers part of it inside Claude. |
 | C10 (cleanup) | `clients.notes` stays unused; F13 adds no free text. |
-| F12 (KPI stages) | Independent. `launched_at` marks the move Go live to Optimize that F12 starts from. |
+| F12 (KPI stages) | Independent. `launched_on` marks the move Go live to Optimize that F12 starts from. |
 | Recommended ad budget | Out of the Hub (decided 2026-12-02): agreed manually with the CPs. |
 
 Order: F4 and C7 before F13 and F14. Priority against F12 to be decided by Jesiel (CP-facing items get higher priority).
@@ -93,7 +93,7 @@ The Claude connector ships first (next feature release), without the launch date
 ### F13 decisions (Jesiel, 2026-12-07)
 - Manager can also change the expected launch date (role hierarchy: media buyer and above).
 - Existing clients start with no date ("No launch date").
-- No backfill of `launched_at`. Jesiel fills it by hand, so "Launched on" must be editable by media buyers and above.
+- No backfill of `launched_on`. Jesiel fills it by hand, so "Launched on" must be editable by media buyers and above.
 - The Overdue bell item goes only to the client's Media Buyer.
 
 ### F14 findings (docs read 2026-12-07)

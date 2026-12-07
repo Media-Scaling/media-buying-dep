@@ -31,6 +31,10 @@ function client(overrides: Partial<TodayOverview> = {}): TodayOverview {
     stage_requirements_total: 0,
     days_in_stage: 3,
     days_since_update: 1,
+    expected_launch_date: null,
+    launched_on: null,
+    launch_status: "no_date",
+    days_overdue: 0,
     ...overrides,
   };
 }
@@ -184,7 +188,9 @@ assert.deepEqual(names(filterTodayRows(rows, { ...NO_TODAY_FILTERS, openOnly: tr
   "Bluefin Health",
 ]);
 assert.deepEqual(
-  names(filterTodayRows(rows, { stage: "Approval", clientPartner: "", openOnly: true })),
+  names(
+    filterTodayRows(rows, { stage: "Approval", clientPartner: "", openOnly: true, launch: "" }),
+  ),
   [],
 );
 
@@ -234,4 +240,68 @@ console.log("today model tests passed");
   assert.equal(withCompany?.business, "Acme Inc");
   const [withoutCompany] = buildTodayRows([client({ business: "   " })], []);
   assert.equal(withoutCompany?.business, null);
+}
+
+// Launch (0024): sort by expected date (earliest first), then launched, then no date;
+// the Launch filter combines with the others and the stage cards follow it.
+{
+  const launchRows = buildTodayRows(
+    [
+      client({ client_id: "none", name: "No date", phase: "Build", pipeline_column: "Build" }),
+      client({
+        client_id: "live",
+        name: "Live",
+        phase: "Optimize",
+        pipeline_column: "Optimize",
+        launched_on: "2026-11-20",
+        launch_status: "launched",
+      }),
+      client({
+        client_id: "later",
+        name: "Later",
+        expected_launch_date: "2027-01-20",
+        launch_status: "on_track",
+      }),
+      client({
+        client_id: "soon",
+        name: "Soon",
+        phase: "Editing",
+        pipeline_column: "Editing",
+        expected_launch_date: "2026-12-10",
+        launch_status: "on_track",
+      }),
+      client({
+        client_id: "late",
+        name: "Late",
+        expected_launch_date: "2026-12-04",
+        launch_status: "overdue",
+        days_overdue: 3,
+        client_partner_id: "cp-erick",
+      }),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    launchRows.map((row) => row.clientId),
+    ["late", "soon", "later", "live", "none"],
+  );
+  const today = "2026-12-07";
+  const launchNames = (filters: Partial<typeof NO_TODAY_FILTERS>) =>
+    filterTodayRows(launchRows, { ...NO_TODAY_FILTERS, ...filters }, today).map(
+      (row) => row.clientId,
+    );
+  assert.deepEqual(launchNames({ launch: "overdue" }), ["late"]);
+  assert.deepEqual(launchNames({ launch: "this_week" }), ["soon"]);
+  assert.deepEqual(launchNames({ launch: "this_month" }), ["late", "soon"]);
+  assert.deepEqual(launchNames({ launch: "no_date" }), ["none"]);
+  assert.deepEqual(launchNames({ launch: "this_month", clientPartner: "cp-andy" }), ["soon"]);
+  assert.deepEqual(launchNames({ launch: "this_month", stage: "Build" }), ["late"]);
+  const launchCounts = Object.fromEntries(
+    stageCounts(launchRows, { ...NO_TODAY_FILTERS, launch: "overdue" }, today).map(
+      ({ stage, count }) => [stage, count],
+    ),
+  );
+  assert.equal(launchCounts["Build"], 1);
+  assert.equal(launchCounts["Editing"], 0);
+  assert.equal(isFiltered({ ...NO_TODAY_FILTERS, launch: "no_date" }), true);
 }
