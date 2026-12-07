@@ -88,8 +88,13 @@ export type AdTestRunEvent = {
   createdAt: string;
 };
 
-export type ClientActivityEvent =
+type ClientActivityEventBase =
   AssignmentHistoryEvent | AutomaticStatusEvent | ChangeEvent | AdTestRunEvent;
+
+export type ClientActivityEvent = ClientActivityEventBase & {
+  /** True when the change came through the Claude connector (payload.source, migration 0023). */
+  viaClaude: boolean;
+};
 
 /** Display names of logged client fields and asset columns. */
 export const CHANGE_FIELD_LABEL: Record<string, string> = {
@@ -217,6 +222,13 @@ export function adTestRunEventTitle(event: AdTestRunEvent) {
 }
 
 export function toClientActivityEvent(row: AssignmentEventRow): ClientActivityEvent | null {
+  const event = toClientActivityEventBase(row);
+  if (!event) return null;
+  const viaClaude = payloadRecord(row.payload)["source"] === "claude_connector";
+  return { ...event, viaClaude };
+}
+
+function toClientActivityEventBase(row: AssignmentEventRow): ClientActivityEventBase | null {
   const assignment = toAssignmentHistoryEvent(row);
   if (assignment) return assignment;
   const adTestRun = toAdTestRunEvent(row);
