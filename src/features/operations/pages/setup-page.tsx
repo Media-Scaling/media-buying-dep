@@ -21,6 +21,13 @@ import { groupRequirementsByStage, indexClientRequirements } from "../model/requ
 import { AssetsGrid } from "../components/assets-grid";
 
 type View = "all" | "attention" | "waiting" | "done";
+/** "" = every client in the pipeline (active and paused). Opens on "active". */
+type ClientState = "" | "active" | "paused";
+
+const CLIENT_STATE_OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "paused", label: "Paused" },
+] as const;
 
 /**
  * Cross-client grid: every client against the active requirements of every
@@ -38,6 +45,7 @@ export function SetupPage() {
 
   const [search, setSearch] = useState("");
   const [cpFilter, setCpFilter] = useState("");
+  const [clientState, setClientState] = useState<ClientState>("active");
   const [view, setView] = useState<View>("all");
 
   // Churned clients left; paused ones stay visible (dimmed) like on the sheet.
@@ -84,12 +92,18 @@ export function SetupPage() {
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
+    // Status: Active = not paused (churned clients are already out of the pipeline).
     return allRows
       .filter(
         ({ client }) =>
           !term || `${client.name} ${client.business ?? ""}`.toLowerCase().includes(term),
       )
       .filter(({ client }) => matchesClientPartner(client.client_partner_id, cpFilter))
+      .filter(({ client }) => {
+        if (clientState === "active") return !client.is_inactive;
+        if (clientState === "paused") return client.is_paused;
+        return true;
+      })
       .filter(({ client }) => {
         if (view === "attention") return client.assets_not_approved > 0;
         if (view === "waiting") return client.assets_sent > 0;
@@ -100,7 +114,7 @@ export function SetupPage() {
       .sort((a, b) =>
         (a.client.business || a.client.name).localeCompare(b.client.business || b.client.name),
       );
-  }, [allRows, search, cpFilter, view]);
+  }, [allRows, search, cpFilter, clientState, view]);
 
   const isLoading = clientsQuery.isPending || summaryQuery.isPending || catalogQuery.isPending;
   const isError = clientsQuery.isError || summaryQuery.isError || catalogQuery.isError;
@@ -143,6 +157,13 @@ export function SetupPage() {
           onChange={setCpFilter}
           allLabel="All Client Partners"
           options={cpOptions}
+        />
+        <PillSelect
+          label="Status"
+          value={clientState}
+          onChange={(value) => setClientState(value as ClientState)}
+          allLabel="Active and paused"
+          options={CLIENT_STATE_OPTIONS}
         />
         <Segmented
           label="Show"
