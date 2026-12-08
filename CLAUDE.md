@@ -25,17 +25,16 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.3.0 (2026-12-07, Client launch date). Next: **Client results via Claude**.
+Current release: none. Last shipped: v1.4.0 (2026-12-07, Client results via Claude). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
-| 1 | Client results via Claude | Planned | - Claude connector tool for a client's results in a period: spend, leads, booked calls, sales, revenue and the Reports rates, with the same formulas as Reports | Added 2026-12-07 (Jesiel). Each CP sees only their own clients (RLS). Position set by Claude; Jesiel may reorder. |
-| 2 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
-| 3 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
-| 4 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
-| 5 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
-| 6 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
+| 1 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
+| 2 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
+| 3 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
+| 4 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
+| 5 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
 
 ### Fix releases, in order
 | Order | Release | Status | Items | Notes |
@@ -48,6 +47,7 @@ Current release: none. Last shipped: v1.3.0 (2026-12-07, Client launch date). Ne
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.4.0 | 2026-12-07 | Feature | Client results via Claude: connector tool get_client_results returns every Reports metric for one client and period, compared with the previous period by the Reports rule; data from the daily reports Media Buyers log; no reports = "no reports logged", never zero |
 | v1.3.0 | 2026-12-07 | Feature | Client launch date: expected launch date per client (set by the CP on create, changed by media buyers and above), Launched on set automatically when the client leaves Go live (editable, may be a future scheduled start), status chips (Overdue, Launch, Launched, Scheduled, No launch date), Launch filter and sort on Today and Pipeline, overdue items in the bell for the client's Media Buyer, dates in the Claude connector (F13) |
 | v1.2.1 | 2026-12-07 | Fix | Claude connector follow-ups: Activity tab shows "via Claude" on connector changes and names Client Partners and former users correctly; connector tool tests run with the other checks (`test:connector`). Decided: requirements stay with the Media Buyer for now |
 | v1.2.0 | 2026-12-07 | Feature | Claude connector for CPs: remote MCP server (Supabase Edge Function `mcp`) with list_my_clients, get_client, list_options, create_client, update_client; sign-in through the Supabase OAuth 2.1 server and the new `/oauth/consent` page; every call runs as the user (RLS); connector writes tagged `source: claude_connector`; Client Partners can change Status of their own clients (F14) |
