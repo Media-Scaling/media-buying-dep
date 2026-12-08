@@ -1,7 +1,7 @@
 # Claude connector (MCP server)
 
-Lets each Client Partner (CP) create clients and update a client's Details from their own Claude
-(Claude Team custom connector). Every call runs as that person's Hub user, so the Hub's roles and
+Lets each Client Partner (CP) create clients, update a client's Details and read a client's
+results from their own Claude (Claude Team custom connector). Every call runs as that person's Hub user, so the Hub's roles and
 access rules (`docs/DATA_MODEL.md`, section 16) decide what they can see and change.
 
 ## Endpoint
@@ -44,6 +44,7 @@ exists.`
 | --- | --- | --- |
 | `list_my_clients` | `search?` (name or company, case-insensitive) | `you` (name, role), `count`, `clients[]`: id, name, company, status, stage, client_partner, media_buyer, last_update, expected_launch_date, launched_on, launch_status, days_overdue |
 | `get_client` | `client_id` or `name` (name or company; several matches return the ids to choose from) | id, name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, stage, client_partner, media_buyer, links, last_update, expected_launch_date, launched_on, launch_status, days_overdue, created_at, hub_url |
+| `get_client_results` | `client_id` or `name` (as `get_client`); required `from`, `to` (YYYY-MM-DD, inclusive, at most 731 days) | `client` (id, name, company), `period` and `previous_period` (from, to, days), `reports_count` and `days_with_reports` (current, previous), `metrics`: for each of spend, impressions, clicks, page_views, leads, booked_calls, sales, revenue, ctr, cpc, cpl, cost_per_booking, connect_rate, opt_in_rate, booking_rate, close_rate, cost_per_sale, roas: `current`, `previous`, `change_pct`; `units`, `source`, `note` (no reports or partial coverage, else null) |
 | `list_options` | none | `you`, offers, niches, close_models, crms, statuses, onboarding_forms; plus `client_partners` for Media Buyers and above |
 | `create_client` | required `name`, `company`, `offer`; `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `close_model`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links`, `expected_launch_date` | the new client, as `get_client` |
 | `update_client` | `client_id`, `fields` with any of: name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on | the updated client, as `get_client` |
@@ -60,6 +61,29 @@ Rules:
 - `update_client` refuses Stage, Media Buyer, Client Partner and unknown fields. A CP can change
   only their own clients (RLS); since `0023` that includes Status.
 - Viewers can read but not write.
+- `get_client_results` (release "Client results via Claude"): the numbers of the Reports screen
+  for one client, from the daily performance reports the Media Buyer logs in the Hub (until a
+  Meta integration exists). It calls `public.performance_by_client` as the caller with
+  `p_client_ids = [client]` and the comparison range, so RLS scopes the client and the overlap
+  rule applies (`docs/DATA_MODEL.md` sections 3, 10, 14.2); no formula is computed in the
+  function. `from` and `to` are required and the tool description tells Claude to ask the user
+  for the period instead of picking one. The previous period follows the Reports "Previous
+  period" option (`previousPeriod` in `tools.ts` mirrors `comparisonRange(..., "previous_period")`
+  in `src/lib/compare-periods.ts`, and a test checks both agree): a full calendar month compares
+  with the full month before (Nov 1-30 vs Oct 1-31, Feb 1-28 vs Jan 1-31); a range that starts on
+  the 1st and ends in the same month (month-to-date shape, decided by the dates, not by today)
+  compares with the same days of the previous month, clamped to its end (Dec 1-7 vs Nov 1-7, Mar
+  1-30 vs Feb 1-28); any other range compares with the same number of days right before it (Dec
+  3-9 vs Nov 26-Dec 2). The two periods can differ in length (`days` is given for each); the
+  partial note compares each period with its own length. `change_pct` = (current -
+  previous) / |previous| x 100, 1 decimal, null when either side is null or previous is 0 (same
+  as `metricChange` in `src/lib/compare-periods.ts`). No data is not zero: a period without
+  reports returns null metrics and `note` says `No reports logged for <client> between <from>
+  and <to>.`; a period with days without a report says `Partial: reports cover N of M days ...`.
+  Rates with a zero denominator are null (database rule). Another CP's client returns `Client not
+  found or not yours.`; bad dates return readable errors (`from is required (YYYY-MM-DD). Ask the
+  user which period ...`, `... must be a real date like 2027-01-05 ...`, `The period ends before
+  it starts ...`, `The period is N days long; the maximum is 731.`).
 - Launch dates (since release "Client launch date", migration `0024`, `docs/DATA_MODEL.md`
   section 18): dates are `YYYY-MM-DD` (an impossible or free-text date returns `Expected launch
   date must be a real date like 2027-01-05 (YYYY-MM-DD), got '...'.`). A Client Partner sets

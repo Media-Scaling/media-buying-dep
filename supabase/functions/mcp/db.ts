@@ -11,7 +11,7 @@ type PostgrestResult<T> = { data: T | null; error: PostgrestError; count?: numbe
 /** The slice of the supabase-js query builder this adapter uses (kept loose on purpose). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Builder = any;
-export type SupabaseLike = { from(table: string): Builder };
+export type SupabaseLike = { from(table: string): Builder; rpc(fn: string, args: Row): Builder };
 
 function fail(error: NonNullable<PostgrestError>): never {
   throw new DbError(error.code ?? "unknown", error.message ?? "Unknown database error");
@@ -46,6 +46,11 @@ export function supabaseDb(client: SupabaseLike): Db {
         .select("id")) as PostgrestResult<{ id: string }[]>;
       if (error) fail(error);
       return data?.length ?? 0;
+    },
+    async rpc(fn: string, args: Row) {
+      const { data, error } = (await client.rpc(fn, args)) as PostgrestResult<Row[]>;
+      if (error) fail(error);
+      return data ?? [];
     },
   };
 }

@@ -26,6 +26,7 @@ import {
   createClient,
   explainDbError,
   getClient,
+  getClientResults,
   listMyClients,
   listOptions,
   loadCaller,
@@ -148,6 +149,36 @@ function buildServer(context: () => Promise<ToolContext>) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (input) => run(context, (ctx) => getClient(ctx, input)),
+  );
+
+  server.registerTool(
+    "get_client_results",
+    {
+      title: "Get client results",
+      description:
+        "Get one client's results for a period, from the daily performance reports the Media " +
+        "Buyer logs in the Hub (the numbers of the Reports screen, same formulas), compared " +
+        "with the previous period as the Reports screen defines it: a full calendar month " +
+        "vs the full month before (Nov 1-30 vs Oct 1-31); a range from the 1st inside one " +
+        "month vs the same days of the previous month (Dec 1-7 vs Nov 1-7); any other range " +
+        "vs the same number of days right before it (Dec 3-9 vs Nov 26-Dec 2). " +
+        "from and to are required: if the user did not say which period, ask them first; " +
+        "never pick one yourself. Metrics: spend, impressions, clicks, page_views, leads, " +
+        "booked_calls, sales, revenue, ctr, cpc, cpl, cost_per_booking, connect_rate, " +
+        "opt_in_rate, booking_rate, close_rate, cost_per_sale, roas (units in `units`; " +
+        "percent values are already x100, roas is revenue/spend). Each metric has current, " +
+        "previous and change_pct. null means not reported or not computable (no data is not " +
+        "zero): when `note` says no reports were logged, tell the user that instead of " +
+        "showing zeros. Give client_id (preferred) or name, as in get_client.",
+      inputSchema: z.object({
+        client_id: z.string().optional().describe("Client id from list_my_clients."),
+        name: z.string().optional().describe("Client name or company, when the id is unknown."),
+        from: z.string().describe("First day of the period, YYYY-MM-DD (inclusive)."),
+        to: z.string().describe("Last day of the period, YYYY-MM-DD (inclusive)."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => run(context, (ctx) => getClientResults(ctx, input)),
   );
 
   server.registerTool(
