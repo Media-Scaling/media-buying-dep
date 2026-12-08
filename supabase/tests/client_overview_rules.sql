@@ -12,6 +12,21 @@ CREATE TEMP TABLE rule_checks (seq serial, rule text, passed boolean, detail tex
 GRANT ALL ON rule_checks TO authenticated;
 GRANT USAGE ON SEQUENCE rule_checks_seq_seq TO authenticated;
 
+-- Fixture: put the stage requirements back to the 9 seeded in migration 0014, inside this
+-- transaction only (rolled back at the end). Admins add, rename and archive requirements in
+-- Settings, so the checks below must not depend on the live list. Every active requirement
+-- is archived, then the 9 legacy rows get their seeded name, order and active state again.
+-- Restoring a legacy row fills in any missing client rows (trg_90_spread_stage_requirement).
+UPDATE public.stage_requirements SET archived_at = now() WHERE archived_at IS NULL;
+UPDATE public.stage_requirements r SET name = s.name, sort_order = s.ord, archived_at = NULL
+FROM (VALUES
+  ('ad_account', 'Ad account', 10), ('iclosed', 'iClosed', 20),
+  ('intro_deck', 'Intro deck', 10), ('landing_ty_page', 'Landing + TY page', 20),
+  ('vsl_script', 'VSL script', 30), ('emails', 'Emails', 40),
+  ('vsl_recorded', 'VSL recorded', 10), ('ty_video', 'TY video', 20), ('ad_creatives', 'Ad creatives', 30)
+) AS s(asset, name, ord)
+WHERE r.legacy_asset = s.asset::public.client_asset;
+
 SELECT set_config(
   'request.jwt.claims',
   json_build_object(

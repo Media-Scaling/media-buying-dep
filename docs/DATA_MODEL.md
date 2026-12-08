@@ -184,7 +184,10 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   mapping, backfill parity, viewer read-only, manager add/rename/import/reorder/archive/restore,
   row creation for new requirements and new clients, archived rows out of the counts,
   auto-advance (and when it must not happen), history, snapshots and the `client_assets` mirror,
-  and always rolls back.
+  and always rolls back. It first resets the requirement list to the 9 seeds of `0014` inside
+  the transaction (every active requirement archived, the 9 legacy rows restored with their
+  seeded name and order), so it does not depend on what admins add in Settings;
+  `client_overview_rules.sql` and `e2e_asset_status_propagation.sql` use the same fixture.
 - Management dashboard and overlapping reports: `supabase/tests/management_dashboard.sql`
   (section 14) checks the `onboarding_started_at` trigger, the overlap rule (week inside month,
   three levels, partial overlap, same span rejected, same length shifted, gaps, a week without
