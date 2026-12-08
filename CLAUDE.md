@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.4.1 (2026-12-07, Database test baseline). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.4.2 (2026-12-07, Team & access speed). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -39,13 +39,13 @@ Current release: none. Last shipped: v1.4.1 (2026-12-07, Database test baseline)
 ### Fix releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
-| 1 | Database cleanup | To define | - Drop columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, `clients.website_platform`<br>- Drop the legacy `user_role` values `account_manager` and `tech` (no profile can hold them since v1.1.0; the front no longer sends them)<br>- Drop the disabled attention columns once Needs attention is decided | Destructive: needs Jesiel's OK. Decided 2026-12-01: not now. Was C10. |
-| 2 | Team & access speed | Idea | - The Team screen's server function reads each user's login one by one (`src/lib/team.functions.ts`): read them in one call | Found in the 2026-12-02 performance audit. Only admins use the screen. |
-| 3 | Needs attention | To define | - Redesign the Needs attention logic | Turned off in migration 0013; the old rules are kept in `docs/DATA_MODEL.md`. Decided 2026-12-01: stays off for now. Was C9. |
+| 1 | Database cleanup | To define | - Drop columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, `clients.website_platform`<br>- Drop the legacy `user_role` values `account_manager` and `tech` (no profile can hold them since v1.1.0; the front no longer sends them)<br>- Drop the disabled attention columns once Needs attention is decided | Destructive: needs Jesiel's OK. Decided 2026-12-01: not now. Reviewed 2026-12-07, decided: later. Review: `client_overview` must be recreated without the columns and `import_clients` rewritten in the same migration (it still inserts them and would fail only at import time); `next_step`, `missing_from_client`, `website_platform` hold old text, Jesiel OK'd dropping it without backup; recommended not to drop the `user_role` values (recreating the enum touches 11 functions, 3 clients policies and a trigger, for no gain). Was C10. |
+| 2 | Needs attention | To define | - Redesign the Needs attention logic | Turned off in migration 0013; the old rules are kept in `docs/DATA_MODEL.md`. Decided 2026-12-01: stays off for now. Was C9. |
 
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.4.2 | 2026-12-07 | Fix | Team & access speed: the Team & access screen reads every user's sign-in details in one paged call instead of one call per user; a failed read shows an error instead of marking everyone unavailable |
 | v1.4.1 | 2026-12-07 | Fix | Database test baseline: DB tests reset the stage requirements to the 9 seeds inside their own rolled-back transaction, so requirements added in Settings no longer break them; all 12 DB test files pass |
 | v1.4.0 | 2026-12-07 | Feature | Client results via Claude: connector tool get_client_results returns every Reports metric for one client and period, compared with the previous period by the Reports rule; data from the daily reports Media Buyers log; no reports = "no reports logged", never zero |
 | v1.3.0 | 2026-12-07 | Feature | Client launch date: expected launch date per client (set by the CP on create, changed by media buyers and above), Launched on set automatically when the client leaves Go live (editable, may be a future scheduled start), status chips (Overdue, Launch, Launched, Scheduled, No launch date), Launch filter and sort on Today and Pipeline, overdue items in the bell for the client's Media Buyer, dates in the Claude connector (F13) |
