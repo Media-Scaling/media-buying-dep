@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.4.3 (2026-12-08, Requirements status filter). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.4.4 (2026-12-08, Requirements big numbers). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -45,6 +45,7 @@ Current release: none. Last shipped: v1.4.3 (2026-12-08, Requirements status fil
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.4.4 | 2026-12-08 | Fix | Requirements big numbers: Clients > Requirements shows total clients plus clients per delivery stage; big numbers and Show counts follow the Status, Client Partner and search filters |
 | v1.4.3 | 2026-12-08 | Fix | Requirements status filter: Clients > Requirements has a Status filter (Active, Paused, or both) and opens on Active clients only |
 | v1.4.2 | 2026-12-07 | Fix | Team & access speed: the Team & access screen reads every user's sign-in details in one paged call instead of one call per user; a failed read shows an error instead of marking everyone unavailable |
 | v1.4.1 | 2026-12-07 | Fix | Database test baseline: DB tests reset the stage requirements to the 9 seeds inside their own rolled-back transaction, so requirements added in Settings no longer break them; all 12 DB test files pass |
