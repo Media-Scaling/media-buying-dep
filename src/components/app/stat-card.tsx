@@ -95,15 +95,17 @@ export function StatGrid({
     <div
       className={cn(
         "grid grid-cols-2 gap-3 sm:gap-3.5",
-        count === 6
-          ? "sm:grid-cols-3 lg:grid-cols-6"
-          : count >= 5
-            ? "sm:grid-cols-3 lg:grid-cols-5"
-            : count === 4
-              ? "lg:grid-cols-4"
-              : count === 3
-                ? "sm:grid-cols-3"
-                : "",
+        count === 8
+          ? "sm:grid-cols-4"
+          : count === 6
+            ? "sm:grid-cols-3 lg:grid-cols-6"
+            : count >= 5
+              ? "sm:grid-cols-3 lg:grid-cols-5"
+              : count === 4
+                ? "lg:grid-cols-4"
+                : count === 3
+                  ? "sm:grid-cols-3"
+                  : "",
         // An odd last card spans the row on phones instead of leaving a gap.
         count % 2 === 1 && "[&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1",
         className,
