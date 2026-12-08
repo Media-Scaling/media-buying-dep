@@ -1,7 +1,8 @@
 -- Checks for migration 0014: stage requirements and auto-advance (backlog C6, C16).
 -- Runs against the live database in a transaction that always rolls back. Fixtures are
--- throwaway auth users, requirements and clients created inside the transaction; no real
--- row is modified (a requirement added here reaches every real client only inside the
+-- throwaway auth users, requirements and clients created inside the transaction, and the
+-- requirement list reset to the 9 seeds (see Fixture below); no real row is modified once the
+-- transaction rolls back (a requirement added here reaches every real client only inside the
 -- transaction).
 --
 -- Run with the Supabase SQL editor or the MCP execute_sql tool; the final SELECT lists every
@@ -12,6 +13,21 @@ BEGIN;
 CREATE TEMP TABLE req_checks (seq serial, rule text, passed boolean, detail text) ON COMMIT DROP;
 GRANT ALL ON req_checks TO authenticated;
 GRANT USAGE ON SEQUENCE req_checks_seq_seq TO authenticated;
+
+-- Fixture: put the stage requirements back to the 9 seeded in migration 0014, inside this
+-- transaction only (rolled back at the end). Admins add, rename and archive requirements in
+-- Settings, so the checks below must not depend on the live list. Every active requirement
+-- is archived, then the 9 legacy rows get their seeded name, order and active state again.
+-- Restoring a legacy row fills in any missing client rows (trg_90_spread_stage_requirement).
+UPDATE public.stage_requirements SET archived_at = now() WHERE archived_at IS NULL;
+UPDATE public.stage_requirements r SET name = s.name, sort_order = s.ord, archived_at = NULL
+FROM (VALUES
+  ('ad_account', 'Ad account', 10), ('iclosed', 'iClosed', 20),
+  ('intro_deck', 'Intro deck', 10), ('landing_ty_page', 'Landing + TY page', 20),
+  ('vsl_script', 'VSL script', 30), ('emails', 'Emails', 40),
+  ('vsl_recorded', 'VSL recorded', 10), ('ty_video', 'TY video', 20), ('ad_creatives', 'Ad creatives', 30)
+) AS s(asset, name, ord)
+WHERE r.legacy_asset = s.asset::public.client_asset;
 
 DO $$
 DECLARE
@@ -45,12 +61,14 @@ BEGIN
   -- -------------------------------------------------------------------------
   -- Seeds and backfill
   -- -------------------------------------------------------------------------
+  -- The live list changes in Settings, so this checks the fixture above: exactly the 9
+  -- seeded requirements are active, with the agreed legacy mapping and order.
   SELECT string_agg(stage || ': ' || names, ' | ' ORDER BY stage) INTO detail FROM (
-    SELECT stage, string_agg(name || '=' || legacy_asset, ', ' ORDER BY sort_order) AS names
-    FROM public.stage_requirements WHERE legacy_asset IS NOT NULL GROUP BY stage
+    SELECT stage, string_agg(name || '=' || coalesce(legacy_asset::text, 'none'), ', ' ORDER BY sort_order) AS names
+    FROM public.stage_requirements WHERE archived_at IS NULL GROUP BY stage
   ) s;
   INSERT INTO req_checks (rule, passed, detail) VALUES
-    ('9 requirements seeded with the agreed mapping and order', detail =
+    ('fixture: only the 9 seeded requirements active, agreed mapping and order', detail =
       'Onboarding: Ad account=ad_account, iClosed=iclosed | '
       'Build: Intro deck=intro_deck, Landing + TY page=landing_ty_page, VSL script=vsl_script, Emails=emails | '
       'Editing: VSL recorded=vsl_recorded, TY video=ty_video, Ad creatives=ad_creatives', detail);

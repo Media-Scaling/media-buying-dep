@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.4.0 (2026-12-07, Client results via Claude). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.4.1 (2026-12-07, Database test baseline). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -42,11 +42,11 @@ Current release: none. Last shipped: v1.4.0 (2026-12-07, Client results via Clau
 | 1 | Database cleanup | To define | - Drop columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, `clients.website_platform`<br>- Drop the legacy `user_role` values `account_manager` and `tech` (no profile can hold them since v1.1.0; the front no longer sends them)<br>- Drop the disabled attention columns once Needs attention is decided | Destructive: needs Jesiel's OK. Decided 2026-12-01: not now. Was C10. |
 | 2 | Team & access speed | Idea | - The Team screen's server function reads each user's login one by one (`src/lib/team.functions.ts`): read them in one call | Found in the 2026-12-02 performance audit. Only admins use the screen. |
 | 3 | Needs attention | To define | - Redesign the Needs attention logic | Turned off in migration 0013; the old rules are kept in `docs/DATA_MODEL.md`. Decided 2026-12-01: stays off for now. Was C9. |
-| 4 | Database test baseline | Planned | - Make the 19 failing DB tests in `client_overview_rules`, `e2e_asset_status_propagation` and `stage_requirements` independent of the live stage requirements (they expect the 9 seeded ones; production has 22) | Added 2026-12-07. Not related to Database cleanup (no schema change, tests only). Failing since before v1.1.0. |
 
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.4.1 | 2026-12-07 | Fix | Database test baseline: DB tests reset the stage requirements to the 9 seeds inside their own rolled-back transaction, so requirements added in Settings no longer break them; all 12 DB test files pass |
 | v1.4.0 | 2026-12-07 | Feature | Client results via Claude: connector tool get_client_results returns every Reports metric for one client and period, compared with the previous period by the Reports rule; data from the daily reports Media Buyers log; no reports = "no reports logged", never zero |
 | v1.3.0 | 2026-12-07 | Feature | Client launch date: expected launch date per client (set by the CP on create, changed by media buyers and above), Launched on set automatically when the client leaves Go live (editable, may be a future scheduled start), status chips (Overdue, Launch, Launched, Scheduled, No launch date), Launch filter and sort on Today and Pipeline, overdue items in the bell for the client's Media Buyer, dates in the Claude connector (F13) |
 | v1.2.1 | 2026-12-07 | Fix | Claude connector follow-ups: Activity tab shows "via Claude" on connector changes and names Client Partners and former users correctly; connector tool tests run with the other checks (`test:connector`). Decided: requirements stay with the Media Buyer for now |
