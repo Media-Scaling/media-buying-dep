@@ -12,13 +12,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { comparisonRange } from "../../../src/lib/compare-periods.ts";
 import {
   createClient,
   DbError,
   getClient,
+  getClientResults,
   listMyClients,
+  RESULT_METRICS,
   listOptions,
   loadCaller,
+  previousPeriod,
   ToolError,
   updateClient,
   type Db,
@@ -103,6 +107,19 @@ function pgDb(tx: Tx, userId: string): Db {
           .join(", ")} WHERE id = $${keys.length + 1} RETURNING id`;
         const rows = await sp.unsafe(q, [...keys.map((k) => values[k]), id]);
         return rows.length;
+      }),
+    rpc: (fn, args) =>
+      as(async (sp) => {
+        const keys = Object.keys(args);
+        const q = `SELECT * FROM public.${ident(fn)}(${keys
+          .map((k, i) => `${ident(k)} => $${i + 1}`)
+          .join(", ")})`;
+        // Arrays as Postgres array literals; the function signature gives them their type.
+        const params = keys.map((k) => {
+          const value = args[k];
+          return Array.isArray(value) ? `{${value.join(",")}}` : value;
+        });
+        return sp.unsafe(q, params);
       }),
   };
 }
@@ -417,6 +434,237 @@ try {
       [mbClient.id],
     );
     ok("the new client's Client Partner sees it");
+
+    // previousPeriod: the Reports "Previous period" rule (src/lib/compare-periods.ts).
+    const cases: [string, string, string, string, string][] = [
+      ["full month", "2026-11-01", "2026-11-30", "2026-10-01", "2026-10-31"],
+      ["full February", "2027-02-01", "2027-02-28", "2027-01-01", "2027-01-31"],
+      ["full March after a short February", "2027-03-01", "2027-03-31", "2027-02-01", "2027-02-28"],
+      ["leap February", "2028-02-01", "2028-02-29", "2028-01-01", "2028-01-31"],
+      ["month to date (shape, not today)", "2026-12-01", "2026-12-07", "2026-11-01", "2026-11-07"],
+      ["month to date clamped", "2027-03-01", "2027-03-30", "2027-02-01", "2027-02-28"],
+      ["one day on the 1st", "2026-12-01", "2026-12-01", "2026-11-01", "2026-11-01"],
+      ["other range", "2026-12-03", "2026-12-09", "2026-11-26", "2026-12-02"],
+      ["across months", "2026-11-20", "2026-12-05", "2026-11-04", "2026-11-19"],
+      [
+        "starts on the 1st, ends next month",
+        "2026-11-01",
+        "2026-12-05",
+        "2026-09-27",
+        "2026-10-31",
+      ],
+    ];
+    for (const [label, from, to, prevFrom, prevTo] of cases) {
+      assert.deepEqual(previousPeriod(from, to), { from: prevFrom, to: prevTo }, label);
+    }
+    ok("previousPeriod: full month, month to date, other ranges");
+    // Same answer as the Reports picker over every range in 2027-2028 starting on days 1-3
+    // or 27-31 (month edges) with lengths 1-62.
+    let compared = 0;
+    for (let start = Date.UTC(2027, 0, 1); start < Date.UTC(2029, 0, 1); start += 86_400_000) {
+      const from = new Date(start).toISOString().slice(0, 10);
+      const dayOfMonth = Number(from.slice(8));
+      if (dayOfMonth > 3 && dayOfMonth < 27) continue;
+      for (let length = 1; length <= 62; length++) {
+        const to = new Date(start + (length - 1) * 86_400_000).toISOString().slice(0, 10);
+        assert.deepEqual(
+          previousPeriod(from, to),
+          comparisonRange({ from, to }, "previous_period"),
+          `${from}..${to}`,
+        );
+        compared++;
+      }
+    }
+    ok(`previousPeriod equals the Reports comparisonRange on ${compared} ranges`);
+
+    // get_client_results. Throwaway reports on cp1's client, as the database owner:
+    // a week, a one-day report inside it (overlap rule) and the week before. Dates avoid the
+    // 1st so the week compares with the 7 days right before it.
+    const report = (values: Row) => {
+      const keys = Object.keys(values);
+      return tx.unsafe(
+        `INSERT INTO public.performance_reports (client_id, ${keys.map(ident).join(", ")})
+         VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(", ")})`,
+        [created.id, ...keys.map((k) => values[k])],
+      );
+    };
+    await report({
+      period: "2026-10-02",
+      period_end: "2026-10-08",
+      spend: 700,
+      impressions: 7000,
+      clicks: 140,
+      page_views: 70,
+      leads: 14,
+      booked_calls: 7,
+      sales: 2,
+      revenue: 5000,
+    });
+    await report({
+      period: "2026-10-04",
+      period_end: "2026-10-04",
+      spend: 200,
+      impressions: 2000,
+      clicks: 30,
+      leads: 4,
+      booked_calls: 2,
+    });
+    await report({
+      period: "2026-09-25",
+      period_end: "2026-10-01",
+      spend: 350,
+      impressions: 5000,
+      clicks: 100,
+      page_views: 50,
+      leads: 7,
+      booked_calls: 3,
+      sales: 1,
+      revenue: 2000,
+    });
+
+    const week = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2026-10-02",
+      to: "2026-10-08",
+    });
+    assert.deepEqual(week.period, { from: "2026-10-02", to: "2026-10-08", days: 7 });
+    assert.deepEqual(week.previous_period, { from: "2026-09-25", to: "2026-10-01", days: 7 });
+    ok("other range: previous period = same length right before (Oct 2-8 vs Sep 25-Oct 1)");
+    assert.equal(week.client.name, "ZZ Mcp Jane");
+    assert.deepEqual(week.reports_count, { current: 2, previous: 1 });
+    assert.deepEqual(week.days_with_reports, { current: 7, previous: 7 });
+    assert.equal(week.note, null);
+    // The one-day report sits inside the week: the week still counts $700, not $900.
+    assert.equal(week.metrics.spend.current, 700);
+    assert.equal(week.metrics.spend.previous, 350);
+    assert.equal(week.metrics.spend.change_pct, 100);
+    ok("overlapping reports are not double counted (spend 700, previous 350, +100%)");
+
+    const reference = (
+      await cp1.db.rpc("performance_by_client", {
+        p_from: "2026-10-02",
+        p_to: "2026-10-08",
+        p_compare_from: "2026-09-25",
+        p_compare_to: "2026-10-01",
+      })
+    ).find((row) => String(row["client_id"]) === created.id)!;
+    const toNum = (value: unknown) => (value === null ? null : Number(value));
+    for (const key of Object.keys(RESULT_METRICS) as (keyof typeof RESULT_METRICS)[]) {
+      assert.equal(week.metrics[key].current, toNum(reference[key]), `current ${key}`);
+      assert.equal(week.metrics[key].previous, toNum(reference[`compare_${key}`]), `prev ${key}`);
+    }
+    assert.notEqual(week.metrics.roas.current, null);
+    assert.notEqual(week.metrics.close_rate.current, null);
+    ok("every metric matches performance_by_client (the Reports function) for both periods");
+
+    const viewerSees = await getClientResults(viewer, {
+      name: "zz mcp co 2",
+      from: "2026-10-02",
+      to: "2026-10-08",
+    });
+    assert.deepEqual(viewerSees.metrics, week.metrics);
+    ok("client by company name; a viewer reads the same numbers");
+
+    const partial = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2026-10-02",
+      to: "2026-10-11",
+    });
+    assert.deepEqual(partial.previous_period, { from: "2026-09-22", to: "2026-10-01", days: 10 });
+    assert.match(partial.note ?? "", /^Partial: reports cover 7 of 10 days between 2026-10-02/);
+    assert.match(partial.note ?? "", /Previous period: Partial: reports cover 7 of 10 days/);
+    ok(`partial period noted: ${partial.note}`);
+
+    const empty = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2025-01-02",
+      to: "2025-01-08",
+    });
+    assert.deepEqual(empty.reports_count, { current: 0, previous: 0 });
+    for (const metric of Object.values(empty.metrics)) {
+      assert.deepEqual(metric, { current: null, previous: null, change_pct: null });
+    }
+    assert.match(
+      empty.note ?? "",
+      /^No reports logged for ZZ Mcp Jane \(ZZ Mcp Co 2\) between 2025-01-02 and 2025-01-08\. Previous period: No reports logged for .* between 2024-12-26 and 2025-01-01\.$/,
+    );
+    ok(`no reports: null metrics, never zeros: ${empty.note}`);
+
+    const firstWeek = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2026-09-25",
+      to: "2026-10-01",
+    });
+    assert.equal(firstWeek.metrics.spend.current, 350);
+    assert.equal(firstWeek.metrics.spend.previous, null);
+    assert.equal(firstWeek.metrics.spend.change_pct, null);
+    assert.match(firstWeek.note ?? "", /^Previous period: No reports logged for /);
+    ok("data now, none before: previous null, change null");
+
+    // Full month through the tool: October vs the full month of September (31 vs 30 days).
+    const october = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
+    assert.deepEqual(october.period, { from: "2026-10-01", to: "2026-10-31", days: 31 });
+    assert.deepEqual(october.previous_period, { from: "2026-09-01", to: "2026-09-30", days: 30 });
+    // The Oct 2-8 week (700) plus Oct 1 of the Sep 25-Oct 1 report (350 / 7 = 50).
+    assert.equal(october.metrics.spend.current, 750);
+    // Sep 25-30 of the Sep 25-Oct 1 report: 6/7 of 350.
+    assert.equal(october.metrics.spend.previous, 300);
+    assert.match(
+      october.note ?? "",
+      /^Partial: reports cover 8 of 31 days .* Previous period: Partial: reports cover 6 of 30 days/,
+    );
+    ok(`full month through the tool: Oct vs Sep 1-30: ${october.note}`);
+    const octoberToDate = await getClientResults(cp1, {
+      client_id: created.id,
+      from: "2026-10-01",
+      to: "2026-10-08",
+    });
+    assert.deepEqual(octoberToDate.previous_period, {
+      from: "2026-09-01",
+      to: "2026-09-08",
+      days: 8,
+    });
+    ok("month-to-date shape through the tool: Oct 1-8 vs Sep 1-8");
+
+    await rejects(
+      getClientResults(cp2, { client_id: created.id, from: "2026-10-02", to: "2026-10-08" }),
+      /^Client not found or not yours\.$/,
+      "another CP cannot read results",
+    );
+    await rejects(
+      getClientResults(cp2, { name: "ZZ Mcp Jane", from: "2026-10-02", to: "2026-10-08" }),
+      /No client of yours matches/,
+      "another CP cannot find the client by name",
+    );
+    await rejects(
+      getClientResults(cp1, { client_id: created.id, to: "2026-10-07" }),
+      /from is required \(YYYY-MM-DD\)\. Ask the user which period/,
+      "period required",
+    );
+    await rejects(
+      getClientResults(cp1, { client_id: created.id, from: "2026-02-30", to: "2026-03-07" }),
+      /from must be a real date like 2027-01-05 \(YYYY-MM-DD\), got '2026-02-30'/,
+      "impossible date refused",
+    );
+    await rejects(
+      getClientResults(cp1, { client_id: created.id, from: "last week", to: "2026-03-07" }),
+      /from must be a real date/,
+      "free-text date refused",
+    );
+    await rejects(
+      getClientResults(cp1, { client_id: created.id, from: "2026-10-07", to: "2026-10-01" }),
+      /The period ends before it starts: from 2026-10-07 is after to 2026-10-01\./,
+      "inverted period refused",
+    );
+    await rejects(
+      getClientResults(cp1, { client_id: created.id, from: "2020-01-01", to: "2026-01-01" }),
+      /The period is 2193 days long; the maximum is 731\./,
+      "over-long period refused",
+    );
 
     throw ROLLBACK;
   });

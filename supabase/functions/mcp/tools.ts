@@ -26,6 +26,8 @@ export interface Db {
   insert(table: string, values: Row): Promise<string>;
   /** Updates the row with this id and returns how many rows changed (0 or 1). */
   update(table: string, id: string, values: Row): Promise<number>;
+  /** Calls a public database function with named arguments and returns its rows. */
+  rpc(fn: string, args: Row): Promise<Row[]>;
 }
 
 export class DbError extends Error {
@@ -378,7 +380,7 @@ export function explainDbError(error: unknown): ToolError {
     }
     return new ToolError(`Not allowed for your role: ${message}`);
   }
-  if (["23514", "23503", "23502", "22P02", "22003", "P0002"].includes(error.code)) {
+  if (["23514", "23503", "23502", "22P02", "22003", "22023", "P0002"].includes(error.code)) {
     return new ToolError(message);
   }
   return new ToolError(`Database error (${error.code}): ${message}`);
@@ -516,22 +518,31 @@ export async function listMyClients(ctx: ToolContext, search?: string | null) {
   };
 }
 
-/** get_client: one client by id, or by name/company when the match is unique. */
-export async function getClient(
-  ctx: ToolContext,
-  input: { client_id?: string | null; name?: string | null },
-) {
-  const appUrl = ctx.appUrl ?? DEFAULT_APP_URL;
+type ClientRef = { id: string; name: string; company: string | null };
+type ClientInput = { client_id?: string | null; name?: string | null };
+
+/**
+ * Finds one client the caller can see, by id or by a name/company that matches exactly one
+ * client. Used by get_client and get_client_results.
+ */
+async function resolveClient(db: Db, input: ClientInput): Promise<ClientRef> {
+  const ref = (row: Row): ClientRef => ({
+    id: String(row["client_id"]),
+    name: String(row["name"]),
+    company: str(row["business"]),
+  });
   const id = input.client_id?.trim();
   if (id) {
     if (!UUID.test(id)) throw new ToolError("client_id must be a client id from list_my_clients.");
-    const client = await clientById(ctx.db, id, appUrl);
-    if (!client) throw new ToolError(NOT_FOUND);
-    return client;
+    const rows = await db.select("client_overview", "client_id, name, business", {
+      eq: { client_id: id },
+    });
+    if (!rows[0]) throw new ToolError(NOT_FOUND);
+    return ref(rows[0]);
   }
   const name = input.name?.trim();
   if (!name) throw new ToolError("Give client_id or name.");
-  const rows = await ctx.db.select("client_overview", "client_id, name, business", {
+  const rows = await db.select("client_overview", "client_id, name, business", {
     order: "name",
   });
   const wanted = normalize(name);
@@ -555,7 +566,13 @@ export async function getClient(
       .join("; ");
     throw new ToolError(`More than one client matches '${name}'. Retry with client_id: ${list}.`);
   }
-  const client = await clientById(ctx.db, String(matches[0]!["client_id"]), appUrl);
+  return ref(matches[0]!);
+}
+
+/** get_client: one client by id, or by name/company when the match is unique. */
+export async function getClient(ctx: ToolContext, input: ClientInput) {
+  const { id } = await resolveClient(ctx.db, input);
+  const client = await clientById(ctx.db, id, ctx.appUrl ?? DEFAULT_APP_URL);
   if (!client) throw new ToolError(NOT_FOUND);
   return client;
 }
@@ -745,6 +762,197 @@ export async function updateClient(ctx: ToolContext, clientId: string, input: Ro
     const client = await clientById(db, id, ctx.appUrl ?? DEFAULT_APP_URL);
     if (!client) throw new ToolError(NOT_FOUND);
     return client;
+  } catch (error) {
+    throw explainDbError(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Results (performance reports)
+// ---------------------------------------------------------------------------
+
+/**
+ * Metrics of get_client_results, in output order, with their unit. Names are the columns of
+ * public.performance_by_client (migrations 0008, 0009, 0015); the formulas live there
+ * (docs/DATA_MODEL.md sections 3, 10 and 14.2), never here.
+ */
+export const RESULT_METRICS = {
+  spend: "usd",
+  impressions: "count",
+  clicks: "count",
+  page_views: "count",
+  leads: "count",
+  booked_calls: "count",
+  sales: "count",
+  revenue: "usd",
+  ctr: "percent",
+  cpc: "usd",
+  cpl: "usd",
+  cost_per_booking: "usd",
+  connect_rate: "percent",
+  opt_in_rate: "percent",
+  booking_rate: "percent",
+  close_rate: "percent",
+  cost_per_sale: "usd",
+  roas: "ratio",
+} as const;
+
+export type ResultMetric = keyof typeof RESULT_METRICS;
+export type MetricResult = {
+  current: number | null;
+  previous: number | null;
+  change_pct: number | null;
+};
+
+/** Same limit as private.assert_date_range. */
+const MAX_PERIOD_DAYS = 731;
+const DAY_MS = 86_400_000;
+
+function addDays(date: string, days: number) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
+}
+
+/** Same day `months` later, clamped to the last day of the target month. */
+function addMonths(date: string, months: number) {
+  const value = new Date(`${date}T00:00:00Z`);
+  const day = value.getUTCDate();
+  value.setUTCDate(1);
+  value.setUTCMonth(value.getUTCMonth() + months);
+  const last = new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 0)).getUTCDate();
+  value.setUTCDate(Math.min(day, last));
+  return value.toISOString().slice(0, 10);
+}
+
+/** First to last day of the calendar month that contains `date`. */
+function fullMonth(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  const last = new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 0));
+  return { from: `${date.slice(0, 7)}-01`, to: last.toISOString().slice(0, 10) };
+}
+
+/**
+ * The comparison period of the Reports screen's "Previous period" option. Mirrors the
+ * `previous_period` case of comparisonRange() in src/lib/compare-periods.ts (keep the two in
+ * step; this file cannot import from src/):
+ * - a full calendar month compares with the full month before (Mar 1-31 -> Feb 1-28);
+ * - a range that starts on the 1st and ends in the same month (month-to-date shape, decided by
+ *   the dates only, not by today) compares with the same days of the previous month, clamped
+ *   to that month's end (Dec 1-7 -> Nov 1-7, Mar 1-30 -> Feb 1-28);
+ * - any other range compares with the same number of days right before it.
+ */
+export function previousPeriod(from: string, to: string): { from: string; to: string } {
+  const startsOnFirst = from.endsWith("-01");
+  if (startsOnFirst && fullMonth(from).to === to) return fullMonth(addMonths(from, -1));
+  if (startsOnFirst && from.slice(0, 7) === to.slice(0, 7)) {
+    const previousStart = addMonths(from, -1);
+    const previousEnd = fullMonth(previousStart).to;
+    const sameDay = `${previousStart.slice(0, 8)}${to.slice(8)}`;
+    const valid = new Date(`${sameDay}T00:00:00Z`).toISOString().startsWith(sameDay);
+    return { from: previousStart, to: valid && sameDay < previousEnd ? sameDay : previousEnd };
+  }
+  const previousTo = addDays(from, -1);
+  return { from: addDays(previousTo, -(daysBetween(from, to) - 1)), to: previousTo };
+}
+
+/** Percent change, 1 decimal; null when a side is missing or previous is 0 (as metricChange in src/lib/compare-periods.ts). */
+export function changePct(current: number | null, previous: number | null): number | null {
+  if (current === null || previous === null || previous === 0) return null;
+  return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+}
+
+function periodDate(value: unknown, label: "from" | "to"): string {
+  const date = parseDate(value, label);
+  if (!date) {
+    throw new ToolError(
+      `${label} is required (YYYY-MM-DD). Ask the user which period they want before calling.`,
+    );
+  }
+  return date;
+}
+
+/**
+ * get_client_results: the Reports numbers of one client for a period and for its previous
+ * period (previousPeriod, the Reports "Previous period" rule). Reads public.performance_by_client as the caller, so RLS
+ * decides which clients are visible and the overlap rule (section 14.2) applies.
+ */
+export async function getClientResults(
+  ctx: ToolContext,
+  input: ClientInput & { from?: string | null; to?: string | null },
+) {
+  const from = periodDate(input.from, "from");
+  const to = periodDate(input.to, "to");
+  if (to < from) {
+    throw new ToolError(`The period ends before it starts: from ${from} is after to ${to}.`);
+  }
+  const days = daysBetween(from, to);
+  if (days > MAX_PERIOD_DAYS) {
+    throw new ToolError(`The period is ${days} days long; the maximum is ${MAX_PERIOD_DAYS}.`);
+  }
+  const { from: previousFrom, to: previousTo } = previousPeriod(from, to);
+  const previousDays = daysBetween(previousFrom, previousTo);
+  const periodDays = { current: days, previous: previousDays };
+
+  try {
+    const client = await resolveClient(ctx.db, input);
+    const rows = await ctx.db.rpc("performance_by_client", {
+      p_from: from,
+      p_to: to,
+      p_compare_from: previousFrom,
+      p_compare_to: previousTo,
+      p_client_ids: [client.id],
+    });
+    const row = rows.find((item) => String(item["client_id"]) === client.id);
+    if (!row) throw new ToolError(NOT_FOUND);
+
+    const reports = {
+      current: num(row["report_count"]) ?? 0,
+      previous: num(row["compare_report_count"]) ?? 0,
+    };
+    const daysWithReports = {
+      current: num(row["covered_days"]) ?? 0,
+      previous: num(row["compare_covered_days"]) ?? 0,
+    };
+    const metrics = {} as Record<ResultMetric, MetricResult>;
+    for (const key of Object.keys(RESULT_METRICS) as ResultMetric[]) {
+      const current = reports.current > 0 ? num(row[key]) : null;
+      const previous = reports.previous > 0 ? num(row[`compare_${key}`]) : null;
+      metrics[key] = { current, previous, change_pct: changePct(current, previous) };
+    }
+
+    const label = client.company ? `${client.name} (${client.company})` : client.name;
+    const notes: string[] = [];
+    const describe = (
+      which: "current" | "previous",
+      start: string,
+      end: string,
+      prefix: string,
+    ) => {
+      if (reports[which] === 0) {
+        notes.push(`${prefix}No reports logged for ${label} between ${start} and ${end}.`);
+      } else if (daysWithReports[which] < periodDays[which]) {
+        notes.push(
+          `${prefix}Partial: reports cover ${daysWithReports[which]} of ${periodDays[which]} days between ${start} and ${end}.`,
+        );
+      }
+    };
+    describe("current", from, to, "");
+    describe("previous", previousFrom, previousTo, "Previous period: ");
+
+    return {
+      client: { id: client.id, name: client.name, company: client.company },
+      period: { from, to, days },
+      previous_period: { from: previousFrom, to: previousTo, days: previousDays },
+      reports_count: reports,
+      days_with_reports: daysWithReports,
+      metrics,
+      units: RESULT_METRICS,
+      source: "Daily performance reports logged by the Media Buyer in the Hub (Reports screen).",
+      note: notes.length > 0 ? notes.join(" ") : null,
+    };
   } catch (error) {
     throw explainDbError(error);
   }

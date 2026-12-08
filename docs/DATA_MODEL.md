@@ -883,6 +883,16 @@ The Claude connector is a remote MCP server, Supabase Edge Function `mcp`
   budget, Ad account ID, Onboarding form, Status and Links. Never Stage, Media Buyer or Client
   Partner (refused by the function, and for Client Partners also by
   `trg_05_protect_managed_client_fields`).
+- **What it reads for results** (`get_client_results`, release "Client results via Claude", no
+  migration). `public.performance_by_client(p_from, p_to, p_compare_from, p_compare_to,
+  p_client_ids => [client])` called as the caller (SECURITY INVOKER, section 10), with the
+  comparison set to the Reports "Previous period" (full month vs the month before, month-to-date
+  shape vs the same days of the previous month, otherwise the same number of days right before;
+  `previousPeriod` in `supabase/functions/mcp/tools.ts` mirrors `comparisonRange` in
+  `src/lib/compare-periods.ts`). Totals, rates and the
+  overlap rule (section 14.2) come from the database, so the numbers match the Reports screen for
+  the same dates. `report_count = 0` in a period means no reports logged: the tool returns null
+  metrics and says so, never zeros; `covered_days < period_days` is reported as partial.
 - **Source tagging** (`trg_00_tag_activity_event_source`, BEFORE INSERT on `activity_events`,
   function `private.tag_activity_event_source()`). When the request's JWT claims
   (`request.jwt.claims`) carry a `client_id` (only OAuth access tokens do), the event payload gets
