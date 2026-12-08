@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireActiveSupabaseAuth } from "@/features/management/active-auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { USER_ROLES, type UserRole } from "@/lib/am";
-import { teamAccessState, type TeamAccessStatus } from "@/lib/team-access";
+import { collectAuthUsers, teamAccessState, type TeamAccessStatus } from "@/lib/team-access";
 
 /**
  * Team management runs on the server because creating and banning logins needs the
@@ -127,26 +127,29 @@ export const getTeamAccessStatuses = createServerFn({ method: "GET" })
     if (profilesError) throw new Error("Could not load the team's access status.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const statuses = await Promise.all(
-      (profiles ?? []).map(async (profile): Promise<TeamAccessStatus> => {
-        const { data, error } = await supabaseAdmin.auth.admin.getUserById(profile.id);
-        const user = error ? null : data.user;
-        const confirmedAt = user?.email_confirmed_at ?? user?.confirmed_at ?? null;
+    // One paged read of all auth users instead of one request per team member.
+    const authUsers = await collectAuthUsers(async (page, perPage) => {
+      const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+      if (error) throw new Error("Could not load the team's sign-in details.");
+      return data.users;
+    });
+    const statuses = (profiles ?? []).map((profile): TeamAccessStatus => {
+      const user = authUsers.get(profile.id) ?? null;
+      const confirmedAt = user?.email_confirmed_at ?? user?.confirmed_at ?? null;
 
-        return {
-          profileId: profile.id,
-          state: teamAccessState({
-            isActive: profile.is_active,
-            authUserExists: Boolean(user),
-            confirmedAt,
-            invitedAt: user?.invited_at ?? null,
-          }),
-          invitedAt: user?.invited_at ?? null,
+      return {
+        profileId: profile.id,
+        state: teamAccessState({
+          isActive: profile.is_active,
+          authUserExists: Boolean(user),
           confirmedAt,
-          lastSignInAt: user?.last_sign_in_at ?? null,
-        };
-      }),
-    );
+          invitedAt: user?.invited_at ?? null,
+        }),
+        invitedAt: user?.invited_at ?? null,
+        confirmedAt,
+        lastSignInAt: user?.last_sign_in_at ?? null,
+      };
+    });
 
     return statuses;
   });
