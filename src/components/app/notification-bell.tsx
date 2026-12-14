@@ -5,7 +5,7 @@ import { useOverdueLaunches } from "@/features/portfolio/queries";
 
 /**
  * Header bell. The count is unread notifications plus the signed-in Media
- * Buyer's overdue launches (0024), which have no read state: they count until
+ * Buyer's overdue ads launches (0024), which have no read state: they count until
  * the client launches or its date moves.
  */
 export function NotificationBell() {
@@ -15,7 +15,7 @@ export function NotificationBell() {
   const count = unreadCount + overdueCount;
   const parts = [
     unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}` : null,
-    overdueCount ? `${overdueCount} overdue launch${overdueCount === 1 ? "" : "es"}` : null,
+    overdueCount ? `${overdueCount} overdue ads launch${overdueCount === 1 ? "" : "es"}` : null,
   ].filter(Boolean);
   const label = parts.length ? `Notifications: ${parts.join(", ")}` : "Notifications";
 

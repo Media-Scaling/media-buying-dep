@@ -116,12 +116,12 @@ function StageTrack({ phase }: { phase: ClientPhase }) {
   );
 }
 
-/** One launch chip from client_overview (0024): overdue, launch date, launched or no date. */
+/** One ads launch chip from client_overview (0024): overdue, launch date, ads live or no date. */
 function LaunchChip({ client }: { client: ClientOverviewRow }) {
   const chip = headerLaunchChip(client);
   return (
     <Chip tone={toneClass[chip.tone]}>
-      <span className="sr-only">Launch: </span>
+      <span className="sr-only">Ads launch: </span>
       {chip.label}
     </Chip>
   );

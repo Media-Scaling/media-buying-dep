@@ -84,15 +84,19 @@ Rules:
   found or not yours.`; bad dates return readable errors (`from is required (YYYY-MM-DD). Ask the
   user which period ...`, `... must be a real date like 2027-01-05 ...`, `The period ends before
   it starts ...`, `The period is N days long; the maximum is 731.`).
-- Launch dates (since release "Client launch date", migration `0024`, `docs/DATA_MODEL.md`
-  section 18): dates are `YYYY-MM-DD` (an impossible or free-text date returns `Expected launch
-  date must be a real date like 2027-01-05 (YYYY-MM-DD), got '...'.`). A Client Partner sets
-  `expected_launch_date` only in `create_client`; changing it later, or setting `launched_on`,
-  returns `Not allowed for your role: Only Media Buyers and above can change the expected launch
-  date.` / `... can set the launch date.` (decided by the database, not the function).
+- Ads launch dates (since release "Client launch date", migration `0024`, `docs/DATA_MODEL.md`
+  section 18): both dates are about the client's ads going live. `expected_launch_date` is the
+  Expected ads launch (the day the ads should go live); `launched_on` is Ads live since (the day
+  the ads went live or are scheduled to start). Dates are `YYYY-MM-DD`; an impossible or
+  free-text date returns `Expected ads launch must be a real date like 2027-01-05 (YYYY-MM-DD),
+  got '...'.` (or `Ads live since must be ...`). A Client Partner sets `expected_launch_date`
+  only in `create_client`; changing it later, or setting `launched_on`, returns `Not allowed for
+  your role: Only Media Buyers and above can change the expected ads launch.` / `... can set
+  the ads live date.` (decided by the database, migration `0026`).
   `launched_on` may be in the future (ads scheduled to start later) and then still counts as
-  `launched`; both dates must be between 2020-01-01 and 2099-12-31. `launch_status` is `launched`, `overdue`, `on_track` or
-  `no_date`; `days_overdue` is `0` unless overdue.
+  `launched`; both dates must be between 2020-01-01 and 2099-12-31. `launch_status` is the ads
+  launch status: `launched` (ads live), `overdue` (ads launch overdue), `on_track` or `no_date`
+  (no ads launch date); `days_overdue` is `0` unless the ads launch is overdue.
 
 ## Setup
 

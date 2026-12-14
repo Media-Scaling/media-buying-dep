@@ -66,7 +66,8 @@ const expectedLaunchDate = z
   .nullable()
   .optional()
   .describe(
-    "Expected launch date (the day the ads should go live), YYYY-MM-DD, e.g. 2027-01-05. " +
+    "Expected ads launch: the day the client's ads should go live, YYYY-MM-DD, e.g. " +
+      "2027-01-05. " +
       "A Client Partner can give it only when creating the client; after that only Media " +
       "Buyers and above change it. null clears it.",
   );
@@ -116,8 +117,9 @@ function buildServer(context: () => Promise<ToolContext>) {
       description:
         "List the Media Buying Hub clients you can see (a Client Partner sees only their own " +
         "clients). Returns id, name, company, status, stage, Client Partner, Media Buyer, last " +
-        "update, expected launch date, launch date and launch status (launched, overdue, " +
-        "on_track, no_date) with days overdue. Use it to find a client's id before " +
+        "update, expected ads launch (expected_launch_date), ads live since (launched_on) and " +
+        "ads launch status (launched = ads live, overdue = ads launch overdue, on_track, " +
+        "no_date = no ads launch date) with days the ads launch is overdue. Use it to find a client's id before " +
         "get_client or update_client.",
       inputSchema: z.object({
         search: z
@@ -137,8 +139,9 @@ function buildServer(context: () => Promise<ToolContext>) {
       description:
         "Get all Details fields of one client: Name, Company, Offer, Niche, Ticket, Close model, " +
         "CRM, Monthly ad budget, Ad account ID, Onboarding form, Status, Stage, Client Partner, " +
-        "Media Buyer, Links, Expected launch date, Launched on, launch status (launched, " +
-        "overdue, on_track, no_date) and days overdue, plus a link to the client page in the " +
+        "Media Buyer, Links, Expected ads launch, Ads live since, ads launch status (launched = " +
+        "ads live, overdue = ads launch overdue, on_track, no_date = no ads launch date) and " +
+        "days the ads launch is overdue, plus a link to the client page in the " +
         "Hub. Give client_id " +
         "(preferred) or name; a name or company that matches more than one client returns the " +
         "matches so you can retry with client_id.",
@@ -204,8 +207,9 @@ function buildServer(context: () => Promise<ToolContext>) {
         "company and offer. The client starts in the Onboarding stage with the default status. " +
         "A Client Partner is always set as the new client's Client Partner and cannot choose " +
         "a Media Buyer (the Media Buying team assigns one). Media Buyers, managers and admins " +
-        "must also give client_partner. Optional expected_launch_date (YYYY-MM-DD): a Client " +
-        "Partner can set it only here, at creation. Check list_my_clients first so you don't " +
+        "must also give client_partner. Optional expected_launch_date (YYYY-MM-DD), the expected " +
+        "ads launch (the day the ads should go live): a Client Partner can set it only here, " +
+        "at creation. Check list_my_clients first so you don't " +
         "create a " +
         "duplicate, and confirm the details with the user before calling.",
       inputSchema: z.object({
@@ -236,7 +240,8 @@ function buildServer(context: () => Promise<ToolContext>) {
         "name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, " +
         "ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on. Send " +
         "only the fields that change; null clears an optional field. Only Media Buyers and " +
-        "above can change expected_launch_date or launched_on (a Client Partner gets 'Not " +
+        "above can change expected_launch_date (expected ads launch) or launched_on (ads live " +
+        "since) (a Client Partner gets 'Not " +
         "allowed for your role'). Stage, Media Buyer and Client Partner cannot be changed " +
         "here. Use names from list_options for niche, close_model, crm and status.",
       inputSchema: z.object({
@@ -257,8 +262,8 @@ function buildServer(context: () => Promise<ToolContext>) {
               .nullable()
               .optional()
               .describe(
-                "Day the client launched or the ads are scheduled to start, YYYY-MM-DD " +
-                  "(a future date is allowed). Set " +
+                "Ads live since: the day the client's ads went live or are scheduled to start, " +
+                  "YYYY-MM-DD (a future date means scheduled). Set " +
                   "automatically when the client moves from Go live to Optimize; Media Buyers " +
                   "and above can correct it. null clears it.",
               ),

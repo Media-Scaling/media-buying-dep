@@ -4,7 +4,7 @@ import type { Tone } from "../../components/app/status-tone.ts";
 
 /**
  * Client launch date (release "Client launch date", migration 0024): the
- * chips, the Launch filter and the launch sort of Today, Pipeline, the client
+ * chips, the Ads launch filter and the launch sort of Today, Pipeline, the client
  * page and the bell. The status (launched, overdue, on track, no date) and the
  * days overdue come from client_overview; nothing here decides them. This file
  * only turns them into text, tones, a filter and an order, using the business
@@ -28,7 +28,7 @@ export const EXPECTED_LAUNCH_MIN = "2020-01-01";
 export const EXPECTED_LAUNCH_MAX = "2099-12-31";
 /**
  * Range the database accepts for clients.launched_on (0025). A future date is
- * allowed: ads scheduled to start later ("Launch scheduled").
+ * allowed: ads scheduled to start later ("Ads scheduled").
  */
 export const LAUNCHED_ON_MIN = "2020-01-01";
 export const LAUNCHED_ON_MAX = "2099-12-31";
@@ -83,39 +83,40 @@ function plural(count: number, noun: string) {
 export type LaunchChip = { label: string; tone: Tone };
 
 /**
- * The client page header chip: "Overdue by 3 days" (amber), "Launch Jan 5, 2027"
- * (blue), "Launched on Dec 2, 2026" (green) or "No launch date" (grey).
+ * The client page header chip: "Ads launch overdue by 3 days" (amber), "Ads launch
+ * Jan 5, 2027" (blue), "Ads live since Dec 2, 2026" (green) or "No ads launch
+ * date" (grey).
  */
 export function headerLaunchChip(row: LaunchFields, today: string = businessDate()): LaunchChip {
   const status = launchStatusOf(row);
   if (status === "launched") {
     const date = formatLaunchDate(row.launched_on);
     if (date && isLaunchScheduled(row, today)) {
-      return { label: `Launch scheduled ${date}`, tone: "green" };
+      return { label: `Ads scheduled ${date}`, tone: "green" };
     }
-    return { label: date ? `Launched on ${date}` : "Launched", tone: "green" };
+    return { label: date ? `Ads live since ${date}` : "Ads live", tone: "green" };
   }
   if (status === "overdue") {
     return {
-      label: `Overdue by ${plural(Math.max(1, row.days_overdue ?? 1), "day")}`,
+      label: `Ads launch overdue by ${plural(Math.max(1, row.days_overdue ?? 1), "day")}`,
       tone: "amber",
     };
   }
   if (status === "on_track") {
     const date = formatLaunchDate(row.expected_launch_date);
-    return { label: date ? `Launch ${date}` : "Launch date set", tone: "blue" };
+    return { label: date ? `Ads launch ${date}` : "Ads launch date set", tone: "blue" };
   }
-  return { label: "No launch date", tone: "grey" };
+  return { label: "No ads launch date", tone: "grey" };
 }
 
-/** A list chip; `tone: null` = plain muted text ("Launched"), not a chip. */
+/** A list chip; `tone: null` = plain muted text ("Ads live"), not a chip. */
 export type ListLaunchChip = { label: string; tone: Tone | null; title: string };
 
 /**
  * Chip on a Today row or Pipeline card: "Overdue 3d" (amber), "Today",
  * "In 1 day" / "In 12 days" (blue, on track within LAUNCH_SOON_DAYS), the date
  * further out ("Feb 20", or "Feb 20, 2028" in another year), "No date" (grey)
- * and a muted "Launched" for launched clients. `title` is the full sentence for
+ * and a muted "Ads live" (or "Ads scheduled Dec 15") for launched clients. `title` is the full sentence for
  * the tooltip and screen readers.
  */
 export function listLaunchChip(row: LaunchFields, today: string = businessDate()): ListLaunchChip {
@@ -125,9 +126,9 @@ export function listLaunchChip(row: LaunchFields, today: string = businessDate()
     if (date && row.launched_on && isLaunchScheduled(row, today)) {
       const sameYear = row.launched_on.slice(0, 4) === today.slice(0, 4);
       const short = formatLaunchDate(row.launched_on, { withYear: !sameYear }) ?? date;
-      return { label: `Scheduled ${short}`, tone: null, title: `Launch scheduled ${date}` };
+      return { label: `Ads scheduled ${short}`, tone: null, title: `Ads scheduled ${date}` };
     }
-    return { label: "Launched", tone: null, title: date ? `Launched on ${date}` : "Launched" };
+    return { label: "Ads live", tone: null, title: date ? `Ads live since ${date}` : "Ads live" };
   }
   if (status === "overdue") {
     const days = Math.max(1, row.days_overdue ?? 1);
@@ -135,13 +136,13 @@ export function listLaunchChip(row: LaunchFields, today: string = businessDate()
     return {
       label: `Overdue ${days}d`,
       tone: "amber",
-      title: `Launch overdue by ${plural(days, "day")}${date ? ` (expected ${date})` : ""}`,
+      title: `Ads launch overdue by ${plural(days, "day")}${date ? ` (expected ${date})` : ""}`,
     };
   }
   if (status === "on_track" && row.expected_launch_date) {
     const date = formatLaunchDate(row.expected_launch_date) ?? row.expected_launch_date;
     const days = daysBetween(today, row.expected_launch_date);
-    const title = `Expected launch ${date}`;
+    const title = `Expected ads launch ${date}`;
     if (days <= 0) return { label: "Today", tone: "blue", title };
     if (days <= LAUNCH_SOON_DAYS)
       return { label: `In ${plural(days, "day")}`, tone: "blue", title };
@@ -152,7 +153,7 @@ export function listLaunchChip(row: LaunchFields, today: string = businessDate()
       title,
     };
   }
-  return { label: "No date", tone: "grey", title: "No launch date" };
+  return { label: "No date", tone: "grey", title: "No ads launch date" };
 }
 
 export const LAUNCH_FILTERS = [
@@ -165,7 +166,7 @@ export const LAUNCH_FILTERS = [
 
 export type LaunchFilter = (typeof LAUNCH_FILTERS)[number][0];
 
-/** Segmented-control options of the Launch filter. */
+/** Segmented-control options of the Ads launch filter. */
 export const LAUNCH_FILTER_OPTIONS = LAUNCH_FILTERS.map(([value, label]) => ({ value, label }));
 
 export function isLaunchFilter(value: string): value is LaunchFilter {
@@ -189,7 +190,7 @@ export function businessMonth(today: string) {
 }
 
 /**
- * The Launch filter:
+ * The Ads launch filter:
  * - Overdue: launch_status overdue.
  * - This week / This month: not launched (overdue or on track) with the
  *   expected date inside the current business week (Monday to Sunday) or
@@ -245,7 +246,7 @@ export type OverdueLaunch = {
   days_overdue: number;
 };
 
-/** "Acme Dental is overdue by 3 days" / "Expected launch Dec 4. Still in Build." */
+/** "Acme Dental ads launch is overdue by 3 days" / "Expected ads launch Dec 4. Still in Build." */
 export function overdueLaunchText(row: OverdueLaunch, today: string = businessDate()) {
   const who = row.business?.trim() || row.name;
   const days = Math.max(1, row.days_overdue);
@@ -255,11 +256,11 @@ export function overdueLaunchText(row: OverdueLaunch, today: string = businessDa
       })
     : null;
   const parts = [
-    date ? `Expected launch ${date}.` : null,
+    date ? `Expected ads launch ${date}.` : null,
     row.phase ? `Still in ${row.phase}.` : null,
   ];
   return {
-    title: `${who} is overdue by ${plural(days, "day")}`,
+    title: `${who} ads launch is overdue by ${plural(days, "day")}`,
     body: parts.filter(Boolean).join(" "),
   };
 }

@@ -253,7 +253,7 @@ try {
         offer: "OSS",
         expected_launch_date: "2027-02-30",
       }),
-      /Expected launch date must be a real date like 2027-01-05 \(YYYY-MM-DD\), got '2027-02-30'/,
+      /Expected ads launch must be a real date like 2027-01-05 \(YYYY-MM-DD\), got '2027-02-30'/,
       "impossible date refused",
     );
     await rejects(
@@ -263,7 +263,7 @@ try {
         offer: "OSS",
         expected_launch_date: "next friday",
       }),
-      /Expected launch date must be a real date/,
+      /Expected ads launch must be a real date/,
       "free-text date refused",
     );
     await rejects(
@@ -307,12 +307,12 @@ try {
     );
     await rejects(
       updateClient(cp1, created.id, { expected_launch_date: "2099-02-01" }),
-      /Not allowed for your role: Only Media Buyers and above can change the expected launch date\./,
+      /Not allowed for your role: Only Media Buyers and above can change the expected ads launch\./,
       "CP cannot change the expected launch date",
     );
     await rejects(
       updateClient(cp1, created.id, { launched_on: "2026-01-01" }),
-      /Not allowed for your role: Only Media Buyers and above can set the launch date\./,
+      /Not allowed for your role: Only Media Buyers and above can set the ads live date\./,
       "CP cannot set the launch date",
     );
     await rejects(
@@ -408,7 +408,7 @@ try {
     ok("future launch date accepted (scheduled start): launched, not overdue");
     await rejects(
       updateClient(mb, mbClient.id, { launched_on: "2100-01-01" }),
-      /The launch date must be between 2020-01-01 and 2099-12-31\./,
+      /The ads live date must be between 2020-01-01 and 2099-12-31\./,
       "launch date after 2099 refused",
     );
     const launched = await updateClient(mb, mbClient.id, { launched_on: shift(-1) });

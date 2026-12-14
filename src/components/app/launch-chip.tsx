@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Launch chip of a Today row or Pipeline card (0024): "Overdue 3d", "In 3 days",
- * a date, "No date"; launched clients get muted text ("Launched", "Scheduled Dec 15")
+ * a date, "No date"; launched clients get muted text ("Ads live", "Ads scheduled Dec 15")
  * or nothing with `hideLaunched`.
  */
 export function LaunchListChip({
@@ -46,7 +46,7 @@ export function LaunchListChip({
   );
 }
 
-/** The segmented "Launch" filter: All, Overdue, This week, This month, No date. */
+/** The segmented "Ads launch" filter: All, Overdue, This week, This month, No date. */
 export function LaunchFilterControl({
   value,
   onChange,
@@ -57,10 +57,10 @@ export function LaunchFilterControl({
   return (
     <div className="flex max-w-full min-w-0 items-center gap-2">
       <span aria-hidden="true" className="shrink-0 text-[13px] text-muted-foreground">
-        Launch
+        Ads launch
       </span>
       <SegmentedControl
-        label="Launch"
+        label="Ads launch"
         value={value}
         onChange={(next) => {
           if (isLaunchFilter(next)) onChange(next);
