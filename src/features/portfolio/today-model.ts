@@ -12,15 +12,20 @@ import {
 } from "./launch-model.ts";
 
 /**
- * Today (C21): the daily management board. Every client in the pipeline with
+ * Today (C21): the daily management board. Every active client with
  * its stage, the progress of that stage and the requirements of the current
  * stage that are still open. The counts come from client_overview; the open
  * items come from client_requirements (already scoped by RLS). Pure, so tests
  * run with `node --experimental-strip-types`.
  */
 
-/** Stage cards, in board order: the 7 delivery stages plus Paused. */
-export const TODAY_STAGES = CLIENT_PHASES;
+/**
+ * Stage cards, in board order: the 7 delivery stages. Today shows active clients only, so
+ * Paused has no card.
+ */
+export const TODAY_STAGES: readonly ClientPhase[] = CLIENT_PHASES.filter(
+  (phase) => phase !== "Paused",
+);
 
 /** More than this many days in one stage reads as stuck. */
 export const LONG_IN_STAGE_DAYS = 14;
@@ -36,6 +41,7 @@ export type TodayOverview = Pick<
   | "client_partner_id"
   | "phase"
   | "in_pipeline"
+  | "is_inactive"
   | "pipeline_column"
   | "stage_requirements_done"
   | "stage_requirements_total"
@@ -56,10 +62,7 @@ export type OpenItem = { id: string; name: string; status: RequirementStatus };
 
 /** What the "To do now" cell shows. */
 export type TodayTodo =
-  | { kind: "open"; items: OpenItem[] }
-  | { kind: "all-approved" }
-  | { kind: "no-requirements" }
-  | { kind: "paused" };
+  { kind: "open"; items: OpenItem[] } | { kind: "all-approved" } | { kind: "no-requirements" };
 
 export type TodayRow = {
   clientId: string;
@@ -121,13 +124,12 @@ export function openItemsByClient(
   return byClient;
 }
 
-function todoFor(stage: ClientPhase, total: number, items: OpenItem[]): TodayTodo {
-  if (stage === "Paused") return { kind: "paused" };
+function todoFor(total: number, items: OpenItem[]): TodayTodo {
   if (items.length > 0) return { kind: "open", items };
   return total > 0 ? { kind: "all-approved" } : { kind: "no-requirements" };
 }
 
-/** One row per client in the pipeline (churned clients left out), in launch order. */
+/** One row per active client (paused and churned clients left out), in launch order. */
 export function buildTodayRows(
   overview: readonly TodayOverview[],
   requirements: readonly TodayRequirement[],
@@ -136,8 +138,8 @@ export function buildTodayRows(
   return overview
     .flatMap((row): TodayRow[] => {
       const stage = row.pipeline_column;
-      if (!row.in_pipeline || !stage) return [];
-      const total = stage === "Paused" ? 0 : Number(row.stage_requirements_total) || 0;
+      if (!row.in_pipeline || row.is_inactive || !stage || stage === "Paused") return [];
+      const total = Number(row.stage_requirements_total) || 0;
       return [
         {
           clientId: row.client_id,
@@ -146,9 +148,9 @@ export function buildTodayRows(
           clientPartner: row.client_partner,
           clientPartnerId: row.client_partner_id,
           stage,
-          done: stage === "Paused" ? 0 : Number(row.stage_requirements_done) || 0,
+          done: Number(row.stage_requirements_done) || 0,
           total,
-          todo: todoFor(stage, total, open.get(row.client_id) ?? []),
+          todo: todoFor(total, open.get(row.client_id) ?? []),
           daysInStage: row.days_in_stage ?? null,
           daysSinceUpdate: Number(row.days_since_update) || 0,
           launch: {
