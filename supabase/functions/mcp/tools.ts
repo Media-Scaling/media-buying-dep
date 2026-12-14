@@ -167,8 +167,8 @@ const FIELD_LABELS = {
   onboarding_form: "Onboarding form",
   status: "Status",
   links: "Links",
-  expected_launch_date: "Expected launch date",
-  launched_on: "Launched on",
+  expected_launch_date: "Expected ads launch",
+  launched_on: "Ads live since",
 } as const;
 
 type FieldKey = keyof typeof FIELD_LABELS;
@@ -405,11 +405,17 @@ export type ClientSummary = {
   client_partner: string | null;
   media_buyer: string | null;
   last_update: string | null;
-  /** YYYY-MM-DD or null. */
+  /** YYYY-MM-DD or null: expected ads launch, the day the ads should go live. */
   expected_launch_date: string | null;
-  /** YYYY-MM-DD or null: the day the client launched (left Go live). */
+  /**
+   * YYYY-MM-DD or null: ads live since, the day the ads went live (left Go live) or are
+   * scheduled to start.
+   */
   launched_on: string | null;
-  /** launched | overdue | on_track | no_date (client_overview, migration 0024). */
+  /**
+   * Ads launch status: launched (ads live) | overdue (ads launch overdue) | on_track |
+   * no_date (no ads launch date). From client_overview, migration 0024.
+   */
   launch_status: string | null;
   days_overdue: number;
 };
@@ -718,7 +724,7 @@ const UPDATE_FIELDS: readonly FieldKey[] = Object.keys(FIELD_LABELS) as FieldKey
 
 /**
  * update_client: Details fields (not Stage, Media Buyer or Client Partner), Status, Links and
- * the launch dates. The database refuses a launch date change from a Client Partner
+ * the ads launch dates. The database refuses an ads launch date change from a Client Partner
  * ("Only Media Buyers and above ...").
  */
 export async function updateClient(ctx: ToolContext, clientId: string, input: Row) {

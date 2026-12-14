@@ -273,7 +273,7 @@ export function clientFieldUpdate(key: ClientFieldKey, raw: string): ClientField
         text,
         EXPECTED_LAUNCH_MIN,
         EXPECTED_LAUNCH_MAX,
-        "The expected launch date must be between 2020-01-01 and 2099-12-31.",
+        "The expected ads launch must be between 2020-01-01 and 2099-12-31.",
       );
       return date.ok ? { ok: true, payload: { expected_launch_date: date.value } } : date;
     }
@@ -282,7 +282,7 @@ export function clientFieldUpdate(key: ClientFieldKey, raw: string): ClientField
         text,
         LAUNCHED_ON_MIN,
         LAUNCHED_ON_MAX,
-        "The launch date must be between 2020-01-01 and 2099-12-31.",
+        "The ads live date must be between 2020-01-01 and 2099-12-31.",
       );
       return date.ok ? { ok: true, payload: { launched_on: date.value } } : date;
     }

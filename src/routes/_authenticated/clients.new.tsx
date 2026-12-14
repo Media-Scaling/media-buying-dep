@@ -214,7 +214,7 @@ function NewClientPage() {
       (launchDate && (launchDate < EXPECTED_LAUNCH_MIN || launchDate > EXPECTED_LAUNCH_MAX))
     ) {
       setLaunchDateInvalid(true);
-      setError("The expected launch date must be between 2020-01-01 and 2099-12-31.");
+      setError("The expected ads launch must be between 2020-01-01 and 2099-12-31.");
       launchInput?.focus();
       return;
     }
@@ -352,10 +352,10 @@ function NewClientPage() {
         </ul>
 
         <div className="space-y-1.5">
-          <ul className={groupClass} aria-label="Launch">
+          <ul className={groupClass} aria-label="Ads launch">
             <FieldRow
               id={id("expected_launch_date")}
-              label="Expected launch date"
+              label="Expected ads launch"
               invalid={launchDateInvalid}
             >
               <input

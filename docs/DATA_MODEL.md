@@ -929,10 +929,11 @@ Decided 2026-12-02 and 2026-12-07 (plan: `docs/PLAN_LAUNCH_DATE_AND_CLAUDE_CONNE
 | `client_partner` | set only on create (their own new client) | never |
 | `viewer` | no writes | no writes |
 
-Errors: `42501` `Only Media Buyers and above can change the expected launch date.` /
-`Only Media Buyers and above can set the launch date.`; `23514` `The expected launch date must be
-between 2020-01-01 and 2099-12-31.` / `The launch date must be between 2020-01-01 and
-2099-12-31.` (since `0025`; `0024` refused a future launch date). Both date changes are logged as
+Errors (wording since `0026`, "Ads launch wording"): `42501` `Only Media Buyers and above can
+change the expected ads launch.` / `Only Media Buyers and above can set the ads live date.`;
+`23514` `The expected ads launch must be between 2020-01-01 and 2099-12-31.` / `The ads live date
+must be between 2020-01-01 and 2099-12-31.` (range since `0025`; `0024` refused a future launch
+date). The UI labels are "Expected ads launch" and "Ads live since". Both date changes are logged as
 `client.updated` changes with US labels (section 4), and connector requests keep their
 `source: 'claude_connector'` tag (section 17).
 

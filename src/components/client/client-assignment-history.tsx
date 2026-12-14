@@ -43,7 +43,7 @@ function reasonLabel(reason: string | null) {
     case "first_checklist_task_completed":
       return "First checklist task completed";
     case "actual_launch_recorded":
-      return "Actual launch recorded";
+      return "Ads launch recorded";
     case "migration_reconciliation":
       return "Existing account reconciled with lifecycle rules";
     case "status_assignment_reconciled":

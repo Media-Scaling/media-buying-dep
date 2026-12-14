@@ -61,7 +61,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO launch_checks (rule, passed, detail) VALUES
       ('CP cannot change the expected date (42501)',
-        SQLSTATE = '42501' AND SQLERRM = 'Only Media Buyers and above can change the expected launch date.', SQLERRM);
+        SQLSTATE = '42501' AND SQLERRM = 'Only Media Buyers and above can change the expected ads launch.', SQLERRM);
   END;
   BEGIN
     UPDATE public.clients SET expected_launch_date = NULL WHERE id = k_cp;
@@ -75,7 +75,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO launch_checks (rule, passed, detail) VALUES
       ('CP cannot set the launch date (42501)',
-        SQLSTATE = '42501' AND SQLERRM = 'Only Media Buyers and above can set the launch date.', SQLERRM);
+        SQLSTATE = '42501' AND SQLERRM = 'Only Media Buyers and above can set the ads live date.', SQLERRM);
   END;
   BEGIN
     INSERT INTO public.clients (name, business, offer, launched_on) VALUES ('ZZ launch cp2', 'ZZ', 'OSS', today);
@@ -217,7 +217,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO launch_checks (rule, passed, detail) VALUES
       ('launch date after 2099 refused (23514)',
-        SQLSTATE = '23514' AND SQLERRM = 'The launch date must be between 2020-01-01 and 2099-12-31.', SQLERRM);
+        SQLSTATE = '23514' AND SQLERRM = 'The ads live date must be between 2020-01-01 and 2099-12-31.', SQLERRM);
   END;
   BEGIN
     UPDATE public.clients SET launched_on = DATE '2019-12-31' WHERE id = k_launch;

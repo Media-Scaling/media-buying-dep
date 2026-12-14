@@ -159,11 +159,11 @@ assert.ok(launchChange && "changes" in launchChange);
 assert.deepEqual(launchChange.changes, [
   {
     field: "expected_launch_date",
-    label: "Expected launch date",
+    label: "Expected ads launch",
     from: "empty",
     to: "12/04/2026",
   },
-  { field: "launched_on", label: "Launched on", from: "12/02/2026", to: "empty" },
+  { field: "launched_on", label: "Ads live since", from: "12/02/2026", to: "empty" },
 ]);
 
 const legacyPhase = toClientActivityEvent({

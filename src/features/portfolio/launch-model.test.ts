@@ -58,41 +58,44 @@ assert.equal(formatLaunchDate(null), null);
 assert.equal(formatLaunchDate("12/04/2026"), null);
 
 // Header chip: one per client.
-assert.deepEqual(headerLaunchChip(overdue), { label: "Overdue by 3 days", tone: "amber" });
-assert.deepEqual(headerLaunchChip(row({ ...overdue, days_overdue: 1 })), {
-  label: "Overdue by 1 day",
+assert.deepEqual(headerLaunchChip(overdue), {
+  label: "Ads launch overdue by 3 days",
   tone: "amber",
 });
-assert.deepEqual(headerLaunchChip(dueLater), { label: "Launch Jan 20, 2027", tone: "blue" });
+assert.deepEqual(headerLaunchChip(row({ ...overdue, days_overdue: 1 })), {
+  label: "Ads launch overdue by 1 day",
+  tone: "amber",
+});
+assert.deepEqual(headerLaunchChip(dueLater), { label: "Ads launch Jan 20, 2027", tone: "blue" });
 assert.deepEqual(headerLaunchChip(launched, TODAY), {
-  label: "Launched on Dec 2, 2026",
+  label: "Ads live since Dec 2, 2026",
   tone: "green",
 });
 // 0025: launched_on may be in the future (ads scheduled to start later).
 const scheduled = row({ launched_on: "2026-12-15", launch_status: "launched" });
 assert.deepEqual(headerLaunchChip(scheduled, TODAY), {
-  label: "Launch scheduled Dec 15, 2026",
+  label: "Ads scheduled Dec 15, 2026",
   tone: "green",
 });
 assert.deepEqual(headerLaunchChip({ ...scheduled, launched_on: TODAY }, TODAY), {
-  label: "Launched on Dec 7, 2026",
+  label: "Ads live since Dec 7, 2026",
   tone: "green",
 });
 assert.deepEqual(listLaunchChip(scheduled, TODAY), {
-  label: "Scheduled Dec 15",
+  label: "Ads scheduled Dec 15",
   tone: null,
-  title: "Launch scheduled Dec 15, 2026",
+  title: "Ads scheduled Dec 15, 2026",
 });
 assert.equal(isLaunchScheduled(scheduled, TODAY), true);
 assert.equal(isLaunchScheduled(launched, TODAY), false);
-assert.deepEqual(headerLaunchChip(noDate), { label: "No launch date", tone: "grey" });
+assert.deepEqual(headerLaunchChip(noDate), { label: "No ads launch date", tone: "grey" });
 
 // List chip (Today rows, Pipeline cards).
 assert.equal(listLaunchChip(overdue, TODAY).label, "Overdue 3d");
 assert.equal(listLaunchChip(overdue, TODAY).tone, "amber");
 assert.equal(
   listLaunchChip(overdue, TODAY).title,
-  "Launch overdue by 3 days (expected Dec 4, 2026)",
+  "Ads launch overdue by 3 days (expected Dec 4, 2026)",
 );
 assert.equal(listLaunchChip(dueToday, TODAY).label, "Today");
 assert.equal(listLaunchChip(dueSoon, TODAY).label, "In 3 days");
@@ -115,12 +118,12 @@ assert.equal(listLaunchChip(dueLater, TODAY).tone, "blue");
 assert.deepEqual(listLaunchChip(noDate, TODAY), {
   label: "No date",
   tone: "grey",
-  title: "No launch date",
+  title: "No ads launch date",
 });
 assert.deepEqual(listLaunchChip(launched, TODAY), {
-  label: "Launched",
+  label: "Ads live",
   tone: null,
-  title: "Launched on Dec 2, 2026",
+  title: "Ads live since Dec 2, 2026",
 });
 
 // Week = Monday to Sunday; month = calendar month.
@@ -169,14 +172,14 @@ const bell = toOverdueLaunch({
 });
 assert.ok(bell);
 assert.deepEqual(overdueLaunchText(bell, TODAY), {
-  title: "Acme Dental is overdue by 3 days",
-  body: "Expected launch Dec 4. Still in Build.",
+  title: "Acme Dental ads launch is overdue by 3 days",
+  body: "Expected ads launch Dec 4. Still in Build.",
 });
 assert.deepEqual(
   overdueLaunchText({ ...bell, business: "  ", days_overdue: 1, phase: "Go live" }, "2027-01-02"),
   {
-    title: "Jane Doe is overdue by 1 day",
-    body: "Expected launch Dec 4, 2026. Still in Go live.",
+    title: "Jane Doe ads launch is overdue by 1 day",
+    body: "Expected ads launch Dec 4, 2026. Still in Go live.",
   },
 );
 assert.equal(

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/notifications")({
       { title: "Notifications | Media Buying Hub" },
       {
         name: "description",
-        content: "Overdue launches, assignment notifications and operational updates.",
+        content: "Overdue ads launches, assignment notifications and operational updates.",
       },
     ],
   }),
@@ -209,7 +209,7 @@ function NotificationsPage() {
 }
 
 /**
- * Overdue launches of the signed-in Media Buyer (my_overdue_launches, 0024).
+ * Overdue ads launches of the signed-in Media Buyer (my_overdue_launches, 0024).
  * Computed on read: no read state, an item goes away when the client launches,
  * its date moves or it is paused or churned. Hidden when there is none, so
  * other roles never see the section.
@@ -230,7 +230,7 @@ function OverdueLaunches({
         role="alert"
         className="rounded-xl bg-destructive-soft p-4 text-sm font-medium text-destructive"
       >
-        Overdue launches couldn't be loaded.{" "}
+        Overdue ads launches couldn't be loaded.{" "}
         <button
           type="button"
           onClick={onRetry}
@@ -245,7 +245,7 @@ function OverdueLaunches({
   return (
     <section aria-labelledby="overdue-launches-title" className="space-y-2">
       <h2 id="overdue-launches-title" className="text-[15px] font-semibold">
-        Overdue launches
+        Overdue ads launches
         <span className="ml-1.5 text-sm font-normal text-muted-foreground tabular-nums">
           {items.length}
         </span>

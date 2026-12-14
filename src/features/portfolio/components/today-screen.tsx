@@ -249,7 +249,7 @@ function TodayTable({
               Stage
             </th>
             <th scope="col" className="h-9 px-3 font-semibold">
-              Launch
+              Ads launch
             </th>
             <th scope="col" className="h-9 px-3 font-semibold">
               To do now

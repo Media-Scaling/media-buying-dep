@@ -155,7 +155,7 @@ assert.deepEqual(clientFieldUpdate("expected_launch_date", ""), {
 });
 assert.deepEqual(clientFieldUpdate("expected_launch_date", "2019-12-31"), {
   ok: false,
-  error: "The expected launch date must be between 2020-01-01 and 2099-12-31.",
+  error: "The expected ads launch must be between 2020-01-01 and 2099-12-31.",
 });
 assert.equal(clientFieldUpdate("expected_launch_date", "2026-02-30").ok, false);
 assert.equal(clientFieldUpdate("expected_launch_date", "12/04/2026").ok, false);
