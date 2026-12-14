@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.4.5 (2026-12-14, Ads launch wording). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.4.6 (2026-12-14, Today active clients only). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -45,6 +45,7 @@ Current release: none. Last shipped: v1.4.5 (2026-12-14, Ads launch wording). Ne
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.4.6 | 2026-12-14 | Fix | Today active clients only: Today leaves out paused and churned clients and drops the Paused stage card; the 7 delivery stage cards stay |
 | v1.4.5 | 2026-12-14 | Fix | Ads launch wording: every launch date text says "ads" (Expected ads launch, Ads live since, ads launch chips, filter, bell, history, validation), database errors too (migration 0026), and the Claude connector descriptions; text only, no data change |
 | v1.4.4 | 2026-12-08 | Fix | Requirements big numbers: Clients > Requirements shows total clients plus clients per delivery stage; big numbers and Show counts follow the Status, Client Partner and search filters |
 | v1.4.3 | 2026-12-08 | Fix | Requirements status filter: Clients > Requirements has a Status filter (Active, Paused, or both) and opens on Active clients only |
