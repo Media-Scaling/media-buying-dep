@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 const OPEN_STATUSES = ["Not started", "In progress", "Sent", "Not approved"] as const;
 
 /**
- * Today (C21): daily management of every client in the pipeline. Stage cards
+ * Today (C21): daily management of every active client (paused and churned left out). Stage cards
  * filter the table; each row shows what is still open in the client's current
  * stage. Account managers see only their clients (RLS on both sources).
  */
@@ -76,7 +76,7 @@ export function TodayScreen() {
       <PageHeader
         eyebrow="Daily management"
         title="Today"
-        description="Every client, its stage and what is still open to move it on."
+        description="Every active client, its stage and what is still open to move it on."
       />
 
       {isPending || isError ? (
@@ -95,7 +95,7 @@ export function TodayScreen() {
           <EmptyState
             icon={CalendarCheck}
             title="No clients yet"
-            description="Clients you can see show up here with their stage and what is open now."
+            description="Active clients you can see show up here with their stage and what is open now."
             action={
               canCreateClient ? (
                 <Button asChild variant="cta">
@@ -151,7 +151,7 @@ function StageCards({
     <div
       role="group"
       aria-label="Filter by stage"
-      className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:p-0 md:grid-cols-8"
+      className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:p-0 md:grid-cols-7"
     >
       {counts.map(({ stage, count }) => {
         const pressed = selected === stage;
@@ -362,7 +362,5 @@ function TodoCell({ row }: { row: TodayRow }) {
       return <span className="text-xs font-semibold text-success">All approved</span>;
     case "no-requirements":
       return <span className="text-xs text-muted-foreground">No requirements · move manually</span>;
-    case "paused":
-      return <span className="text-xs text-muted-foreground">Paused</span>;
   }
 }

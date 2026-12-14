@@ -26,6 +26,7 @@ function client(overrides: Partial<TodayOverview> = {}): TodayOverview {
     client_partner_id: "cp-andy",
     phase: "Build",
     in_pipeline: true,
+    is_inactive: false,
     pipeline_column: "Build",
     stage_requirements_done: 0,
     stage_requirements_total: 0,
@@ -63,7 +64,7 @@ function requirement(
   };
 }
 
-// Stage cards: the 7 delivery stages plus Paused, in board order.
+// Stage cards: the 7 delivery stages, in board order (no Paused card: Today is active only).
 assert.deepEqual(TODAY_STAGES, [
   "Onboarding",
   "Build",
@@ -72,7 +73,6 @@ assert.deepEqual(TODAY_STAGES, [
   "Go live",
   "Optimize",
   "Scale",
-  "Paused",
 ]);
 
 // Open items: only the current stage, only what is not Approved, in catalog order.
@@ -127,6 +127,7 @@ const overview: TodayOverview[] = [
     client_partner_id: null,
     phase: "Build",
     pipeline_column: "Paused",
+    is_inactive: true,
     stage_requirements_total: 0,
     days_in_stage: 30,
     days_since_update: 14,
@@ -140,6 +141,8 @@ const overview: TodayOverview[] = [
   client({
     client_id: "atlas",
     name: "Atlas Fitness",
+    client_partner: null,
+    client_partner_id: null,
     phase: "Onboarding",
     pipeline_column: "Onboarding",
   }),
@@ -147,7 +150,7 @@ const overview: TodayOverview[] = [
 ];
 const rows = buildTodayRows(overview, requirements);
 
-// Churned clients are left out; sorted by stage order, then name (case-insensitive).
+// Paused and churned clients are left out; sorted by stage order, then name (case-insensitive).
 assert.deepEqual(
   rows.map((row) => [row.stage, row.name]),
   [
@@ -156,7 +159,6 @@ assert.deepEqual(
     ["Build", "Cedar Academy"],
     ["Build", "Harbor Finance"],
     ["Approval", "summit Legal"],
-    ["Paused", "Lumen Dental"],
   ],
 );
 
@@ -165,8 +167,7 @@ assert.deepEqual(byId.get("bluefin")?.todo.kind, "open");
 assert.deepEqual([byId.get("bluefin")?.done, byId.get("bluefin")?.total], [1, 4]);
 assert.deepEqual(byId.get("harbor")?.todo, { kind: "all-approved" });
 assert.deepEqual(byId.get("atlas")?.todo, { kind: "no-requirements" });
-assert.deepEqual(byId.get("lumen")?.todo, { kind: "paused" });
-assert.equal(byId.get("lumen")?.total, 0, "Paused clients show no progress bar");
+assert.equal(byId.has("lumen"), false, "Paused clients are not on Today");
 assert.equal(byId.get("cedar")?.daysInStage, null);
 
 // Filters: stage, Client Partner (incl. Unassigned), only open items.
@@ -182,7 +183,7 @@ assert.deepEqual(names(filterTodayRows(rows, { ...NO_TODAY_FILTERS, clientPartne
 ]);
 assert.deepEqual(
   names(filterTodayRows(rows, { ...NO_TODAY_FILTERS, clientPartner: CP_FILTER_NONE })),
-  ["Lumen Dental"],
+  ["Atlas Fitness"],
 );
 assert.deepEqual(names(filterTodayRows(rows, { ...NO_TODAY_FILTERS, openOnly: true })), [
   "Bluefin Health",
@@ -205,12 +206,10 @@ assert.deepEqual(counts(), {
   "Go live": 0,
   Optimize: 0,
   Scale: 0,
-  Paused: 1,
 });
 assert.deepEqual(counts({ ...NO_TODAY_FILTERS, stage: "Build" }), counts());
 assert.equal(counts({ ...NO_TODAY_FILTERS, clientPartner: "cp-andy" })["Build"], 2);
 assert.equal(counts({ ...NO_TODAY_FILTERS, openOnly: true })["Build"], 1);
-assert.equal(counts({ ...NO_TODAY_FILTERS, openOnly: true })["Paused"], 0);
 
 // Clicking a stage card selects it; clicking it again clears it.
 assert.equal(toggleStage("", "Build"), "Build");
