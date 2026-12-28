@@ -37,6 +37,7 @@
     "format": "prettier --write .",
     "test:global-search": "node --experimental-strip-types src/components/app/global-search-model.test.ts",
     "test:requirements": "node --experimental-strip-types src/features/operations/model/requirements.test.ts",
+    "test:requirement-safeguards": "node --experimental-strip-types src/features/operations/model/requirement-safeguards.test.ts",
     "test:requirement-blocks": "node --experimental-strip-types src/features/operations/model/requirement-blocks.test.ts",
     "test:close-model-scope": "node --experimental-strip-types src/features/operations/model/close-model-scope.test.ts",
     "test:ad-tests": "node --experimental-strip-types src/features/operations/model/test-slot.test.ts",

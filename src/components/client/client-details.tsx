@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { GroupedList } from "@/components/app/grouped-list";
@@ -15,6 +17,14 @@ import {
   clientStatusFor,
   useClientStatuses,
 } from "@/features/portfolio/client-statuses";
+import {
+  clientRequirementsQuery,
+  getClientRequirements,
+} from "@/features/operations/api/requirement-queries";
+import {
+  requirementsLost,
+  requirementsLostText,
+} from "@/features/operations/model/requirement-safeguards";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { parseClientLinks, type ClientFieldKey } from "@/features/portfolio/client-page-model";
 import {
@@ -335,6 +345,32 @@ function useCanEditDetails() {
 }
 
 /**
+ * Saves a close model change, then names the requirements with work that no
+ * longer apply to the client. A failed check never stops the save.
+ */
+function useLostRequirementsNotice(clientId: string) {
+  const queryClient = useQueryClient();
+  return async (save: () => Promise<boolean>) => {
+    const query = clientRequirementsQuery(clientId);
+    const before = await queryClient.fetchQuery(query).catch(() => undefined);
+    const ok = await save();
+    if (ok && before) {
+      void getClientRequirements(clientId)
+        .then((after) => {
+          const lost = requirementsLost(before, after);
+          if (lost.length === 0) return;
+          toast.warning("Requirements with work no longer apply to this client", {
+            description: requirementsLostText(lost),
+            duration: 12_000,
+          });
+        })
+        .catch(() => undefined);
+    }
+    return ok;
+  };
+}
+
+/**
  * The Details group of the Overview tab: every client field as a grouped row,
  * edited in place one at a time. Viewers see the same rows read-only. Client
  * Partners edit the detail fields and Status but not Client Partner or Stage; the
@@ -351,6 +387,7 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   const { data: accountManagers } = useAccountManagers();
   const { data: clientStatuses } = useClientStatuses();
   const save = useSaveClientField(client);
+  const warnLostRequirements = useLostRequirementsNotice(client.client_id);
   const lookups = useClientLookupOptions({
     clientPartnerId: client.client_partner_id,
     clientPartnerName: client.client_partner,
@@ -559,7 +596,11 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
             editValue={row.editValue}
             editor={row.editor}
             readOnly={!canEditDetails || Boolean(row.readOnly)}
-            onSave={(value) => save(row.key, value, row.label)}
+            onSave={
+              row.key === "close_model_id"
+                ? (value) => warnLostRequirements(() => save(row.key, value, row.label))
+                : (value) => save(row.key, value, row.label)
+            }
           />
         ))}
       </GroupedList>

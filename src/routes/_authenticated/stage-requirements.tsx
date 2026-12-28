@@ -39,7 +39,10 @@ import {
   useCloseModelScopeMutations,
   useRequirementCloseModelTags,
 } from "@/features/operations/api/close-model-scope-queries";
-import { useStageRequirements } from "@/features/operations/api/requirement-queries";
+import {
+  useRequirementGrid,
+  useStageRequirements,
+} from "@/features/operations/api/requirement-queries";
 import {
   REQUIREMENT_NAME_MAX_LENGTH,
   useStageRequirementMutations,
@@ -63,6 +66,11 @@ import {
   type AppliesToDraft,
   type AppliesToMode,
 } from "@/features/operations/model/close-model-scope";
+import {
+  clientsLosingWork,
+  clientsLosingWorkText,
+} from "@/features/operations/model/requirement-safeguards";
+import { useClientOverview } from "@/features/portfolio/queries";
 import { useCloseModels, type CloseModel } from "@/features/portfolio/close-models";
 import { cn } from "@/lib/utils";
 
@@ -354,7 +362,7 @@ function StagePanel({
           </>
         )}
 
-        <AddRow stage={stage} mutations={mutations} />
+        <AddRow stage={stage} mutations={mutations} scope={scope} />
       </section>
 
       {archived.length > 0 && (
@@ -418,20 +426,47 @@ function StagePanel({
   );
 }
 
-function AddRow({ stage, mutations }: { stage: RequirementStage; mutations: Mutations }) {
+/** "Add a requirement" starts as All close models. */
+const APPLIES_TO_ALL: AppliesToDraft = { mode: "all", selected: [] };
+
+function AddRow({
+  stage,
+  mutations,
+  scope,
+}: {
+  stage: RequirementStage;
+  mutations: Mutations;
+  scope: Scope;
+}) {
   const id = useId();
   const [name, setName] = useState("");
+  const [draft, setDraft] = useState<AppliesToDraft>(APPLIES_TO_ALL);
+  const appliesTo = appliesToLabels(
+    appliesToSummary(appliesToRpcIds(draft), scope.closeModels),
+  ).join(", ");
   const saving = mutations.create.isPending;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !canSaveAppliesTo(draft)) return;
     try {
-      const result = await mutations.create.mutateAsync({ stage, name });
-      if (result.outcome === "created") toast.success(`"${result.name}" added to ${stage}`);
+      const result = await mutations.create.mutateAsync({
+        stage,
+        name,
+        closeModelIds: appliesToRpcIds(draft),
+      });
+      if (result.scopeError)
+        toast.error(`"${result.name}" added, but where it applies wasn't saved`, {
+          description: `${result.scopeError} Set it with Edit in the list.`,
+        });
+      else if (result.outcome === "created") toast.success(`"${result.name}" added to ${stage}`);
       else if (result.outcome === "restored") toast.success(`"${result.name}" restored`);
-      else toast.info(`"${result.name}" is already in ${stage}`);
+      else
+        toast.info(`"${result.name}" is already in ${stage}`, {
+          description: "Where it applies was not changed.",
+        });
       setName("");
+      setDraft(APPLIES_TO_ALL);
     } catch (error) {
       toast.error("Couldn't add this requirement", { description: errorMessage(error) });
     }
@@ -454,12 +489,45 @@ function AddRow({ stage, mutations }: { stage: RequirementStage; mutations: Muta
         autoComplete="off"
         className="h-8 min-w-0 flex-1 basis-48 rounded-lg bg-card"
       />
-      <Button type="submit" size="sm" variant="cta" disabled={saving || !name.trim()}>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="max-w-full min-w-0"
+            disabled={saving || scope.loading || scope.failed}
+          >
+            <span className="shrink-0 text-muted-foreground">Applies to</span>
+            <span className="max-w-48 truncate">
+              {canSaveAppliesTo(draft) ? appliesTo : "None checked"}
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] space-y-3 px-4 py-3">
+          <p className="text-[15px] font-semibold">Applies to</p>
+          <AppliesToFields
+            label="the new requirement"
+            draft={draft}
+            onChange={setDraft}
+            closeModels={scope.closeModels}
+          />
+        </PopoverContent>
+      </Popover>
+      <Button
+        type="submit"
+        size="sm"
+        variant="cta"
+        disabled={saving || !name.trim() || !canSaveAppliesTo(draft)}
+      >
         <Plus className="size-4" />
         {saving ? "Adding..." : "Add"}
       </Button>
       <p className="basis-full text-xs text-muted-foreground">
-        Every client gets it as Not started. No client changes stage when you add one.
+        {draft.mode === "all"
+          ? "Every client gets it"
+          : "Only clients of these close models get it"}{" "}
+        as Not started. No client changes stage when you add one.
       </p>
     </form>
   );
@@ -561,24 +629,13 @@ function AppliesToEditor({
   scope: Scope;
   tagged: string[] | undefined;
 }) {
-  const id = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<AppliesToDraft>({ mode: "all", selected: [] });
   const saving = scope.mutations.setRequirementCloseModels.isPending;
-  const active = scope.closeModels.filter((model) => model.archived_at === null);
 
   function onOpenChange(next: boolean) {
     if (next) setDraft(appliesToDraft(tagged, scope.closeModels));
     setOpen(next);
-  }
-
-  function toggle(modelId: string, checked: boolean) {
-    setDraft((current) => ({
-      mode: "only",
-      selected: checked
-        ? [...current.selected, modelId]
-        : current.selected.filter((selectedId) => selectedId !== modelId),
-    }));
   }
 
   async function save() {
@@ -616,61 +673,14 @@ function AppliesToEditor({
           <p className="truncate text-xs text-muted-foreground">{entry.name}</p>
         </div>
         <div className="space-y-3 px-4 py-3">
-          <RadioGroup
-            value={draft.mode}
-            onValueChange={(value) =>
-              setDraft((current) => ({ ...current, mode: value as AppliesToMode }))
-            }
-            aria-label={`Where ${entry.name} applies`}
-          >
-            <div className="flex items-center gap-2">
-              <RadioGroupItem value="all" id={`${id}-all`} />
-              <Label htmlFor={`${id}-all`} className="text-sm font-normal">
-                All close models
-              </Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <RadioGroupItem value="only" id={`${id}-only`} />
-              <Label htmlFor={`${id}-only`} className="text-sm font-normal">
-                Only these close models
-              </Label>
-            </div>
-          </RadioGroup>
-          {active.length === 0 ? (
-            <p className="pl-6 text-xs text-muted-foreground">
-              No close models yet. Add them in Settings, Client lists.
-            </p>
-          ) : (
-            <ul
-              className={cn(
-                "max-h-56 space-y-1.5 overflow-y-auto pl-6",
-                draft.mode === "all" && "opacity-60",
-              )}
-              aria-label="Close models"
-            >
-              {active.map((model) => {
-                const checkboxId = `${id}-${model.id}`;
-                return (
-                  <li key={model.id} className="flex items-center gap-2">
-                    <Checkbox
-                      id={checkboxId}
-                      checked={draft.mode === "only" && draft.selected.includes(model.id)}
-                      onCheckedChange={(value) => toggle(model.id, value === true)}
-                    />
-                    <Label htmlFor={checkboxId} className="truncate text-sm font-normal">
-                      {model.name}
-                    </Label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <AppliesToFields
+            label={entry.name}
+            draft={draft}
+            onChange={setDraft}
+            closeModels={scope.closeModels}
+          />
+          <LosingWork entry={entry} draft={draft} tagged={tagged} closeModels={scope.closeModels} />
           <p className="text-xs text-muted-foreground">{APPLIES_TO_HELP}</p>
-          {draft.mode === "only" && draft.selected.length === 0 && (
-            <p role="alert" className="text-xs font-medium text-destructive">
-              Check at least one close model.
-            </p>
-          )}
         </div>
         <div className="flex justify-end gap-2 border-t border-separator px-4 py-3">
           <Button
@@ -693,5 +703,130 @@ function AppliesToEditor({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** All close models, or only the checked ones (at least one). */
+function AppliesToFields({
+  label,
+  draft,
+  onChange,
+  closeModels,
+}: {
+  /** What the choice is about, for screen readers. */
+  label: string;
+  draft: AppliesToDraft;
+  onChange: (draft: AppliesToDraft) => void;
+  closeModels: CloseModel[];
+}) {
+  const id = useId();
+  const active = closeModels.filter((model) => model.archived_at === null);
+
+  function toggle(modelId: string, checked: boolean) {
+    onChange({
+      mode: "only",
+      selected: checked
+        ? [...draft.selected, modelId]
+        : draft.selected.filter((selectedId) => selectedId !== modelId),
+    });
+  }
+
+  return (
+    <>
+      <RadioGroup
+        value={draft.mode}
+        onValueChange={(value) => onChange({ ...draft, mode: value as AppliesToMode })}
+        aria-label={`Where ${label} applies`}
+      >
+        <div className="flex items-center gap-2">
+          <RadioGroupItem value="all" id={`${id}-all`} />
+          <Label htmlFor={`${id}-all`} className="text-sm font-normal">
+            All close models
+          </Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <RadioGroupItem value="only" id={`${id}-only`} />
+          <Label htmlFor={`${id}-only`} className="text-sm font-normal">
+            Only these close models
+          </Label>
+        </div>
+      </RadioGroup>
+      {active.length === 0 ? (
+        <p className="pl-6 text-xs text-muted-foreground">
+          No close models yet. Add them in Settings, Client lists.
+        </p>
+      ) : (
+        <ul
+          className={cn(
+            "max-h-56 space-y-1.5 overflow-y-auto pl-6",
+            draft.mode === "all" && "opacity-60",
+          )}
+          aria-label="Close models"
+        >
+          {active.map((model) => {
+            const checkboxId = `${id}-${model.id}`;
+            return (
+              <li key={model.id} className="flex items-center gap-2">
+                <Checkbox
+                  id={checkboxId}
+                  checked={draft.mode === "only" && draft.selected.includes(model.id)}
+                  onCheckedChange={(value) => toggle(model.id, value === true)}
+                />
+                <Label htmlFor={checkboxId} className="truncate text-sm font-normal">
+                  {model.name}
+                </Label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {draft.mode === "only" && draft.selected.length === 0 && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          Check at least one close model.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Warns, without blocking, that clients with work on the requirement stop seeing it. */
+function LosingWork({
+  entry,
+  draft,
+  tagged,
+  closeModels,
+}: {
+  entry: StageRequirement;
+  draft: AppliesToDraft;
+  tagged: string[] | undefined;
+  closeModels: CloseModel[];
+}) {
+  const clientsQuery = useClientOverview();
+  const rowsQuery = useRequirementGrid();
+  if (!canSaveAppliesTo(draft) || draft.mode === "all") return null;
+  if (clientsQuery.isPending || rowsQuery.isPending)
+    return <p className="text-xs text-muted-foreground">Checking clients with work on this...</p>;
+  if (!clientsQuery.data || !rowsQuery.data)
+    return (
+      <p className="text-xs text-warning">
+        Couldn't check which clients already have work on this.
+      </p>
+    );
+  const losing = clientsLosingWork({
+    requirementId: entry.id,
+    draft,
+    tagged,
+    closeModels,
+    clients: clientsQuery.data,
+    rows: rowsQuery.data,
+  });
+  if (losing.length === 0) return null;
+  return (
+    <p
+      role="status"
+      className="rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning"
+    >
+      {clientsLosingWorkText(losing)}
+    </p>
   );
 }

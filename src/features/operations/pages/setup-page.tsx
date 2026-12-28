@@ -27,6 +27,7 @@ import {
   type RowProgress,
 } from "../model/requirement-blocks";
 import { SETUP_STATUS, setupStatusFill } from "../model/setup";
+import { useStageMoveNotice } from "../components/use-stage-move-notice";
 import { RequirementBlockCard } from "../components/requirement-block";
 
 type View = "all" | "attention" | "waiting" | "done";
@@ -81,6 +82,7 @@ export function SetupPage() {
     () => (clientsQuery.data ?? []).filter((client) => client.in_pipeline),
     [clientsQuery.data],
   );
+  const expectMove = useStageMoveNotice(clients);
   const byClient = useMemo(() => indexClientRequirements(summaryQuery.data), [summaryQuery.data]);
   const groups = useMemo(
     () => groupRequirementsByStage(catalogQuery.data, { skipEmpty: true }),
@@ -319,7 +321,10 @@ export function SetupPage() {
               open={!collapsed.has(block.key)}
               onOpenChange={(open) => toggleBlock(block.key, open)}
               readOnly={!canWrite}
-              onChange={(row, status) => updateRequirement(row.id, { status })}
+              onChange={(row, status) => {
+                if (status === "Approved") expectMove(row.client_id);
+                return updateRequirement(row.id, { status });
+              }}
             />
           ))}
         </div>
