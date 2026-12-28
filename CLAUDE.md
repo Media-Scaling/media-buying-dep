@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.4.6 (2026-12-14, Today active clients only). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.5.0 (2026-12-28, Requirements by close model). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -35,6 +35,7 @@ Current release: none. Last shipped: v1.4.6 (2026-12-14, Today active clients on
 | 3 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
 | 4 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
 | 5 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
+| 6 | Report metrics by close model | Idea | - Reports show the metrics of each close model (e-commerce: purchases, ROAS, AOV; lead gen: leads, bookings, close rate) | Split from Requirements by close model on 2026-12-28. |
 
 ### Fix releases, in order
 | Order | Release | Status | Items | Notes |
@@ -45,6 +46,7 @@ Current release: none. Last shipped: v1.4.6 (2026-12-14, Today active clients on
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.5.0 | 2026-12-28 | Feature | Requirements by close model: each stage requirement applies to all close models or only to chosen ones ("Applies to" in Settings, admins); checklists, stage progress, counts and auto-advance use only the requirements of the client's close model; a new close model can copy the requirements of another; close model required on new clients (Hub, CSV import and Claude connector) and never cleared; "Set close model" warning on clients without one (migration 0027). Decided: by close model, not by business type |
 | v1.4.6 | 2026-12-14 | Fix | Today active clients only: Today leaves out paused and churned clients and drops the Paused stage card; the 7 delivery stage cards stay |
 | v1.4.5 | 2026-12-14 | Fix | Ads launch wording: every launch date text says "ads" (Expected ads launch, Ads live since, ads launch chips, filter, bell, history, validation), database errors too (migration 0026), and the Claude connector descriptions; text only, no data change |
 | v1.4.4 | 2026-12-08 | Fix | Requirements big numbers: Clients > Requirements shows total clients plus clients per delivery stage; big numbers and Show counts follow the Status, Client Partner and search filters |
