@@ -33,6 +33,7 @@ export type DataSource =
   | "clients"
   | "client_requirements"
   | "stage_requirements"
+  | "stage_requirement_close_models"
   | "ad_tests"
   | "ad_test_runs"
   | "performance_reports"
@@ -55,6 +56,9 @@ export type DataSource =
  *   roots as a client change.
  * - Requirement catalog edits (add, rename, archive, reorder) change the Assets
  *   grid columns, the client checklists and the stage counts in client_overview.
+ * - Close model tags of a requirement (0027) decide which clients see and count
+ *   it: same screens as a catalog edit, plus the checklist counts per close
+ *   model (operations).
  * - The Assets grid and client tabs live under operations.
  * - Reports and the client Performance tab live under media-buying.
  * - Client Partner and niche names (0007), close model and CRM names (0012)
@@ -65,6 +69,7 @@ export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[
   clients: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   client_requirements: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   stage_requirements: [stageRequirementKeys.all, portfolioKeys.all, operationsKeys.all],
+  stage_requirement_close_models: [stageRequirementKeys.all, portfolioKeys.all, operationsKeys.all],
   ad_tests: [portfolioKeys.all, operationsKeys.all],
   ad_test_runs: [portfolioKeys.all, operationsKeys.all],
   performance_reports: [portfolioKeys.all, mediaBuyingKeys.all],

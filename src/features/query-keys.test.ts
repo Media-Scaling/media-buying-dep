@@ -98,6 +98,27 @@ for (const key of [
   assert.ok(covered("stage_requirements", key), `stage_requirements -> ${key.join("/")}`);
 }
 
+// Close model tags (0027) change which clients see and count a requirement:
+// catalog tags, checklists, grid, client tabs and the stage counts.
+for (const key of [
+  stageRequirementKeys.closeModelTags(),
+  operationsKeys.closeModelChecklists(),
+  screens.overviewPipelineListAndGrid,
+  screens.clientPage,
+  screens.clientRequirementsTab,
+  screens.assetsGridCells,
+]) {
+  assert.ok(
+    covered("stage_requirement_close_models", key),
+    `stage_requirement_close_models -> ${key.join("/")}`,
+  );
+}
+// Checklist counts per close model follow clients, catalog and close model changes.
+for (const source of ["clients", "stage_requirements", "close_models"] as const) {
+  assert.ok(covered(source, operationsKeys.closeModelChecklists()), `${source} -> checklists`);
+}
+assert.ok(covered("stage_requirements", stageRequirementKeys.closeModelTags()));
+
 // A client field change reaches the lists, the page, the grid and the reports.
 for (const key of [
   screens.overviewPipelineListAndGrid,

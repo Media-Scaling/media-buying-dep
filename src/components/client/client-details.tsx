@@ -376,10 +376,13 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
   );
   const owner = (accountManagers ?? []).find((am) => am.id === client.assigned_am_id) ?? null;
 
-  const lookupEditor = (field: (typeof lookups)["niche"]): Editor => ({
+  const lookupEditor = (
+    field: (typeof lookups)["niche"],
+    emptyLabel: string | null = "None",
+  ): Editor => ({
     kind: "select",
     options: field.options.map((option) => ({ value: option.id, label: option.label })),
-    emptyLabel: "None",
+    emptyLabel,
     loading: field.loading,
     problem: field.problem,
   });
@@ -492,7 +495,12 @@ export function ClientDetails({ client }: { client: ClientOverviewRow }) {
       label: "Close model",
       display: client.close_model_name ?? <Empty />,
       editValue: client.close_model_id ?? "",
-      editor: lookupEditor(lookups.closeModel),
+      // Once set, a close model can be changed but not cleared (0027): it decides
+      // the client's checklist.
+      editor: lookupEditor(
+        lookups.closeModel,
+        client.close_model_id ? null : "Choose a close model",
+      ),
     },
     {
       key: "crm_id",

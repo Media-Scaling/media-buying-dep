@@ -25,6 +25,10 @@ import {
   clientIdentityError,
   findClientByIdentity,
 } from "@/lib/client-identity";
+import {
+  CLOSE_MODEL_REQUIRED_MESSAGE,
+  missingFieldsMessage,
+} from "@/features/operations/model/close-model-scope";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/clients/new")({
@@ -43,12 +47,16 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
   component: NewClientPage,
 });
 
-/** The four fields a new client needs; everything else can wait for the client page. */
+/**
+ * The fields a new client needs; everything else can wait for the client page.
+ * Close model is required since 0027: it decides the client's checklist.
+ */
 const REQUIRED_FIELDS = [
   ["name", "Name"],
   ["business", "Company"],
   ["client_partner_id", "Client Partner"],
   ["offer", "Offer"],
+  ["close_model_id", "Close model"],
 ] as const;
 
 type RequiredKey = (typeof REQUIRED_FIELDS)[number][0];
@@ -196,8 +204,10 @@ function NewClientPage() {
     const empty = requiredFields.filter(([key]) => !values[key]?.trim()).map(([key]) => key);
     if (empty.length > 0) {
       setMissing(empty);
-      const labels = requiredFields.filter(([key]) => empty.includes(key)).map(([, l]) => l);
-      setError(`Fill in ${labels.join(", ")}.`);
+      const labels = requiredFields
+        .filter(([key]) => empty.includes(key) && key !== "close_model_id")
+        .map(([, l]) => l);
+      setError(missingFieldsMessage(labels, empty.includes("close_model_id")));
       document.getElementById(id(empty[0]!))?.focus();
       return;
     }
@@ -349,7 +359,24 @@ function NewClientPage() {
               { required: true },
             )}
           </FieldRow>
+          <FieldRow
+            id={id("close_model_id")}
+            label="Close model"
+            invalid={isMissing("close_model_id")}
+          >
+            {listSelect(
+              "close_model_id",
+              lookupOptions(lookups.closeModel),
+              "Choose a close model",
+              { required: true, loading: lookups.closeModel.loading },
+            )}
+          </FieldRow>
         </ul>
+        {isMissing("close_model_id") && (
+          <p className="-mt-4 px-4 text-xs font-medium text-destructive">
+            {CLOSE_MODEL_REQUIRED_MESSAGE}
+          </p>
+        )}
 
         <div className="space-y-1.5">
           <ul className={groupClass} aria-label="Ads launch">
@@ -397,11 +424,6 @@ function NewClientPage() {
               </FieldRow>
               <FieldRow id={id("ticket")} label="Ticket">
                 {moneyInput("ticket", "$5,000.00")}
-              </FieldRow>
-              <FieldRow id={id("close_model_id")} label="Close model">
-                {listSelect("close_model_id", lookupOptions(lookups.closeModel), "None", {
-                  loading: lookups.closeModel.loading,
-                })}
               </FieldRow>
               <FieldRow id={id("crm_id")} label="CRM">
                 {listSelect("crm_id", lookupOptions(lookups.crm), "None", {

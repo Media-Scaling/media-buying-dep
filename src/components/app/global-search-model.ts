@@ -193,14 +193,20 @@ export function searchClients(clients: readonly SearchClient[], term: string): S
 }
 
 /** Requirement fields the search needs (client_requirements + stage_requirements). */
-export type SearchRequirement = Pick<ActiveClientRequirement, "id" | "client_id" | "status"> & {
+export type SearchRequirement = Pick<
+  ActiveClientRequirement,
+  "id" | "client_id" | "status" | "applies"
+> & {
   stage_requirements: Pick<
     ActiveClientRequirement["stage_requirements"],
     "name" | "stage" | "sort_order"
   >;
 };
 
-/** Client requirements (shown as "Assets"): requirement name + client name. */
+/**
+ * Client requirements (shown as "Assets"): requirement name + client name. Rows
+ * that don't apply to the client's close model (0027) are left out.
+ */
 export function searchAssets(
   rows: readonly SearchRequirement[],
   clientsById: ReadonlyMap<string, SearchClient>,
@@ -210,6 +216,7 @@ export function searchAssets(
   if (tokens.length === 0) return [];
   const ranked: Ranked[] = [];
   for (const row of rows) {
+    if (!row.applies) continue;
     const client = clientsById.get(row.client_id);
     const clientName = clientDisplayName(client) ?? "Client";
     const { name: label, stage, sort_order: sortOrder } = row.stage_requirements;

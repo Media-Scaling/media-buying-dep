@@ -50,6 +50,7 @@ const allSent = (clientId: string): SearchRequirement[] =>
     id: `${clientId}-r${index}`,
     client_id: clientId,
     status,
+    applies: true,
     stage_requirements: { name, stage, sort_order: (index + 1) * 10 },
   }));
 
@@ -75,6 +76,15 @@ assert.equal(searchAssets(allSent("c1"), byId, "extropy").length, 0);
 assert.ok(searchAssets([...allSent("c1"), ...allSent("c2")], byId, "vsl").length <= MAX_PER_GROUP);
 assert.equal(searchAssets(allSent("c1"), byId, "extropy assets").length, MAX_PER_GROUP);
 // A stage name lists that stage's requirements in their order, with the stage in the detail.
+// Requirements that don't apply to the client's close model (0027) are not listed.
+assert.equal(
+  searchAssets(
+    allSent("c1").map((row) => ({ ...row, applies: false })),
+    byId,
+    "VSL script",
+  ).length,
+  0,
+);
 const onboarding = searchAssets(allSent("c1"), byId, "onboarding");
 assert.deepEqual(
   onboarding.map((r) => [r.title, r.detail, r.badge]),

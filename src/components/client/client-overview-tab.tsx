@@ -62,7 +62,10 @@ function OpenRequirements({
   const canWrite = useCanWrite();
   const expectAdvance = useAutoAdvanceNotice(client.phase);
   const stage = isRequirementStage(client.phase) ? client.phase : null;
-  const items = (query.data ?? []).filter((item) => item.stage_requirements.stage === stage);
+  // Only the requirements that apply to the client's close model (0027).
+  const items = (query.data ?? []).filter(
+    (item) => item.applies && item.stage_requirements.stage === stage,
+  );
 
   async function setStatus(
     item: ActiveClientRequirement,

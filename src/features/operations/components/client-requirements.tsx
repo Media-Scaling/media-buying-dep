@@ -14,10 +14,10 @@ import {
   useUpdateRequirement,
   type RequirementPatch,
 } from "../api/requirement-queries";
+import { groupScopedRequirements, hiddenRowsLabel } from "../model/close-model-scope";
 import {
   NO_REQUIREMENTS_TEXT,
   approvedCount,
-  groupClientRequirements,
   isRequirementStage,
   linkHref,
   stageIndex,
@@ -30,7 +30,10 @@ import { useAutoAdvanceNotice } from "./use-auto-advance-notice";
 
 /**
  * The client's requirements: the checklist of the current stage (status, link
- * and note, saved in place) and the other stages in a collapsed section. The
+ * and note, saved in place) and the other stages in a collapsed section. Only
+ * the requirements that apply to the client's close model are listed and
+ * counted (applies, from client_requirements_scoped); the others of each stage
+ * sit in a collapsed, read-only "Doesn't apply to ..." row. The
  * stage track and the "n of m approved" count are in the client page header. When the last requirement of the current stage is
  * approved, the database moves the client to the next stage and the page
  * refreshes with it.
@@ -43,11 +46,14 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
   const { data: overview } = useClientOverviewRow(clientId);
   const expectAdvance = useAutoAdvanceNotice(overview?.phase);
 
-  const groups = groupClientRequirements(query.data);
+  const groups = groupScopedRequirements(query.data);
+  const closeModelName = overview?.close_model_name ?? null;
   const phase = overview?.phase;
   const current: RequirementStage | null = isRequirementStage(phase) ? phase : null;
   const currentGroup = current ? groups.find((group) => group.stage === current) : undefined;
-  const otherGroups = groups.filter((group) => group.stage !== current && group.items.length > 0);
+  const otherGroups = groups.filter(
+    (group) => group.stage !== current && (group.items.length > 0 || group.hidden.length > 0),
+  );
   const otherCount = otherGroups.reduce((sum, group) => sum + group.items.length, 0);
 
   async function save(row: ActiveClientRequirement, patch: RequirementPatch) {
@@ -83,25 +89,30 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
             />
           </div>
         ) : current ? (
-          currentGroup && currentGroup.items.length > 0 ? (
-            <RequirementRows
-              rows={currentGroup.items}
-              readOnly={!canWrite}
-              onSave={(row, patch) => save(row, patch)}
-            />
-          ) : (
-            <EmptyState
-              compact
-              className="border-t border-separator"
-              icon={ListChecks}
-              title={`No requirements in ${current}`}
-              description={NO_REQUIREMENTS_TEXT}
-            />
-          )
+          <>
+            {currentGroup && currentGroup.items.length > 0 ? (
+              <RequirementRows
+                rows={currentGroup.items}
+                readOnly={!canWrite}
+                onSave={(row, patch) => save(row, patch)}
+              />
+            ) : (
+              <EmptyState
+                compact
+                className="border-t border-separator"
+                icon={ListChecks}
+                title={`No requirements in ${current}`}
+                description={NO_REQUIREMENTS_TEXT}
+              />
+            )}
+            {currentGroup && currentGroup.hidden.length > 0 && (
+              <HiddenRequirements rows={currentGroup.hidden} closeModelName={closeModelName} />
+            )}
+          </>
         ) : null}
       </section>
 
-      {!query.isPending && !query.isError && otherCount > 0 && (
+      {!query.isPending && !query.isError && otherGroups.length > 0 && (
         <Collapsible
           defaultOpen={current === null}
           className="overflow-hidden rounded-xl bg-card shadow-card"
@@ -128,21 +139,71 @@ export function ClientRequirements({ clientId }: { clientId: string }) {
                     {stageIndex(group.stage) + 1} · {group.stage}
                   </h3>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {approvedCount(group.items)}/{group.items.length} approved
+                    {group.items.length > 0
+                      ? `${approvedCount(group.items)}/${group.items.length} approved`
+                      : "None apply"}
                   </span>
                 </div>
-                <RequirementRows
-                  rows={group.items}
-                  readOnly={!canWrite}
-                  onSave={(row, patch) => save(row, patch)}
-                  bordered={false}
-                />
+                {group.items.length > 0 && (
+                  <RequirementRows
+                    rows={group.items}
+                    readOnly={!canWrite}
+                    onSave={(row, patch) => save(row, patch)}
+                    bordered={false}
+                  />
+                )}
+                {group.hidden.length > 0 && (
+                  <HiddenRequirements rows={group.hidden} closeModelName={closeModelName} />
+                )}
               </div>
             ))}
           </CollapsibleContent>
         </Collapsible>
       )}
     </div>
+  );
+}
+
+/**
+ * The requirements of one stage that don't apply to the client's close model:
+ * collapsed, read only. They never block the stage and are not counted.
+ */
+function HiddenRequirements({
+  rows,
+  closeModelName,
+}: {
+  rows: ActiveClientRequirement[];
+  closeModelName: string | null;
+}) {
+  return (
+    <Collapsible className="border-t border-separator">
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
+        <ChevronRight
+          className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">{hiddenRowsLabel(closeModelName, rows.length)}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ul className="divide-y divide-separator border-t border-separator">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex min-h-10 items-center gap-3 px-4 py-2 pl-10 text-sm text-muted-foreground"
+            >
+              <span className="min-w-0 flex-1 truncate">{row.stage_requirements.name}</span>
+              <span className="shrink-0 text-xs">
+                <span className="sr-only">Last status: </span>
+                {row.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-separator px-4 py-2 pl-10 text-xs text-muted-foreground">
+          These don't block the stage and aren't counted. Their statuses stay in history.
+        </p>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

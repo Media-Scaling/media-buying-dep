@@ -19,13 +19,19 @@ export type RequirementStage = Exclude<Enums["client_phase"], "Paused">;
 
 export type StageRequirement = Tables<"stage_requirements">;
 
-/** A client_requirements row with its catalog entry embedded (stage_requirements(*)). */
+/**
+ * A client_requirements_scoped row (migration 0027) with its catalog entry.
+ * `applies` comes from the database: false when the requirement doesn't apply
+ * to the client's close model (see ./close-model-scope.ts).
+ */
 export type ClientRequirement = Tables<"client_requirements"> & {
+  applies: boolean;
   stage_requirements: StageRequirement | null;
 };
 
 /** A client requirement whose catalog entry is known and active. */
 export type ActiveClientRequirement = Tables<"client_requirements"> & {
+  applies: boolean;
   stage_requirements: StageRequirement;
 };
 

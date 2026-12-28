@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Ellipsis, Trash2, UserX } from "lucide-react";
+import { ChevronLeft, Ellipsis, Trash2, TriangleAlert, UserX } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { runWrite } from "@/lib/db";
@@ -26,6 +26,10 @@ import {
 } from "@/features/portfolio/client-page-model";
 import { headerLaunchChip } from "@/features/portfolio/launch-model";
 import { ClientRequirements, ClientTestSlots } from "@/features/operations";
+import {
+  NO_CLOSE_MODEL_TEXT,
+  NO_CLOSE_MODEL_TITLE,
+} from "@/features/operations/model/close-model-scope";
 import { Chip } from "@/components/app/chip";
 import { toneClass } from "@/components/app/status-tone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -181,7 +185,14 @@ function ClientDetailPage() {
     ? clientStatusFor(clientStatuses, client.status_id, client.status_behavior)
     : null;
   const subtitle = client
-    ? [client.business, client.offer, client.niche_name].filter(Boolean).join(" · ")
+    ? [
+        client.business,
+        client.offer,
+        client.niche_name,
+        client.close_model_name ? `Close model: ${client.close_model_name}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : "";
   const canDelete = canAccess(profile?.role, "clients.delete");
 
@@ -275,6 +286,33 @@ function ClientDetailPage() {
               <StageTrack phase={client.phase} />
               <p className="text-[13px] text-muted-foreground">{stageMetaLine(client)}</p>
             </div>
+
+            {!client.close_model_id && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3 text-sm"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{NO_CLOSE_MODEL_TITLE}</p>
+                  <p className="text-[13px] text-foreground/80">
+                    {NO_CLOSE_MODEL_TEXT}
+                    {activeSection !== "overview" && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          onClick={() => setActiveSection("overview")}
+                          className="rounded-sm font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          Open details
+                        </button>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="mt-2 space-y-5" aria-busy="true" aria-label="Loading client">

@@ -25,11 +25,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Chip } from "@/components/app/chip";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireCapabilityAccess } from "@/features/management/authorization";
+import {
+  useCloseModelScopeMutations,
+  useRequirementCloseModelTags,
+} from "@/features/operations/api/close-model-scope-queries";
 import { useStageRequirements } from "@/features/operations/api/requirement-queries";
 import {
   REQUIREMENT_NAME_MAX_LENGTH,
@@ -43,6 +52,18 @@ import {
   type RequirementStage,
   type StageRequirement,
 } from "@/features/operations/model/requirements";
+import {
+  APPLIES_TO_HELP,
+  appliesToDraft,
+  appliesToLabels,
+  appliesToRpcIds,
+  appliesToSummary,
+  canSaveAppliesTo,
+  tagsByRequirement,
+  type AppliesToDraft,
+  type AppliesToMode,
+} from "@/features/operations/model/close-model-scope";
+import { useCloseModels, type CloseModel } from "@/features/portfolio/close-models";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/stage-requirements")({
@@ -60,6 +81,18 @@ export const Route = createFileRoute("/_authenticated/stage-requirements")({
 });
 
 type Mutations = ReturnType<typeof useStageRequirementMutations>;
+type ScopeMutations = ReturnType<typeof useCloseModelScopeMutations>;
+
+/** Close model tags and the close model list, shared by every stage panel. */
+type Scope = {
+  tags: Map<string, string[]>;
+  closeModels: CloseModel[];
+  /** True while the tags or the close model list load (chips wait). */
+  loading: boolean;
+  /** Set when the tags or the close model list failed to load. */
+  failed: boolean;
+  mutations: ScopeMutations;
+};
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
@@ -69,6 +102,27 @@ function StageRequirementsPage() {
   const [tab, setTab] = useState<RequirementStage>("Onboarding");
   const query = useStageRequirements();
   const mutations = useStageRequirementMutations();
+  const tagsQuery = useRequirementCloseModelTags();
+  const closeModelsQuery = useCloseModels();
+  const scopeMutations = useCloseModelScopeMutations();
+  const scope = useMemo<Scope>(
+    () => ({
+      tags: tagsByRequirement(tagsQuery.data),
+      closeModels: closeModelsQuery.data ?? [],
+      loading: tagsQuery.isPending || closeModelsQuery.isPending,
+      failed: tagsQuery.isError || closeModelsQuery.isError,
+      mutations: scopeMutations,
+    }),
+    [
+      tagsQuery.data,
+      tagsQuery.isPending,
+      tagsQuery.isError,
+      closeModelsQuery.data,
+      closeModelsQuery.isPending,
+      closeModelsQuery.isError,
+      scopeMutations,
+    ],
+  );
 
   const byStage = useMemo(() => {
     const map = new Map<
@@ -91,7 +145,7 @@ function StageRequirementsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Stage requirements"
-        description="What each delivery stage needs. When every requirement of a client's current stage is approved, the client moves to the next stage automatically."
+        description="What each delivery stage needs. Each requirement applies to all close models or only to the ones you pick. A client sees only the requirements of its close model."
       />
 
       {query.isPending || query.isError ? (
@@ -130,6 +184,7 @@ function StageRequirementsPage() {
                 active={byStage.get(stage)?.active ?? []}
                 archived={byStage.get(stage)?.archived ?? []}
                 mutations={mutations}
+                scope={scope}
               />
             </TabsContent>
           ))}
@@ -144,11 +199,13 @@ function StagePanel({
   active,
   archived,
   mutations,
+  scope,
 }: {
   stage: RequirementStage;
   active: StageRequirement[];
   archived: StageRequirement[];
   mutations: Mutations;
+  scope: Scope;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -204,75 +261,97 @@ function StagePanel({
           </p>
         </div>
 
+        {scope.failed && (
+          <p
+            role="alert"
+            className="border-b border-separator px-4 py-2.5 text-xs text-destructive"
+          >
+            Couldn't load which close models each requirement applies to. Reload the page to try
+            again.
+          </p>
+        )}
+
         {active.length === 0 ? (
           <EmptyState compact icon={ListChecks} title={NO_REQUIREMENTS_TEXT} />
         ) : (
-          <ol className="divide-y divide-separator">
-            {active.map((entry, index) => (
-              <li key={entry.id} className="min-h-11 px-4 py-2.5">
-                {editingId === entry.id ? (
-                  <RenameRow
-                    entry={entry}
-                    mutations={mutations}
-                    onDone={() => setEditingId(null)}
-                  />
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {index + 1}
-                    </span>
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.name}</p>
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={`Move ${entry.name} up`}
-                        disabled={index === 0 || busyId !== null}
-                        onClick={() => void move(index, -1)}
-                      >
-                        <ArrowUp />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={`Move ${entry.name} down`}
-                        disabled={index === active.length - 1 || busyId !== null}
-                        onClick={() => void move(index, 1)}
-                      >
-                        <ArrowDown />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={`Rename ${entry.name}`}
-                        disabled={busyId === entry.id}
-                        onClick={() => setEditingId(entry.id)}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-destructive hover:text-destructive"
-                        aria-label={`Delete ${entry.name}`}
-                        disabled={busyId === entry.id}
-                        onClick={() => setToDelete(entry)}
-                      >
-                        <Trash2 />
-                      </Button>
+          <>
+            <div
+              aria-hidden="true"
+              className="hidden h-9 items-center gap-2 border-b border-separator bg-sunk px-4 text-xs font-semibold text-muted-foreground md:flex dark:bg-fill"
+            >
+              <span className="w-5 shrink-0">#</span>
+              <span className="min-w-0 flex-1">Requirement</span>
+              <span className="w-[min(320px,40%)] shrink-0">Applies to</span>
+              <span className="w-[178px] shrink-0" />
+            </div>
+            <ol className="divide-y divide-separator">
+              {active.map((entry, index) => (
+                <li key={entry.id} className="min-h-11 px-4 py-2.5">
+                  {editingId === entry.id ? (
+                    <RenameRow
+                      entry={entry}
+                      mutations={mutations}
+                      onDone={() => setEditingId(null)}
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 md:flex-nowrap">
+                      <span className="w-5 shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {index + 1}
+                      </span>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.name}</p>
+                      <AppliesTo entry={entry} scope={scope} />
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          aria-label={`Move ${entry.name} up`}
+                          disabled={index === 0 || busyId !== null}
+                          onClick={() => void move(index, -1)}
+                        >
+                          <ArrowUp />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          aria-label={`Move ${entry.name} down`}
+                          disabled={index === active.length - 1 || busyId !== null}
+                          onClick={() => void move(index, 1)}
+                        >
+                          <ArrowDown />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          aria-label={`Rename ${entry.name}`}
+                          disabled={busyId === entry.id}
+                          onClick={() => setEditingId(entry.id)}
+                        >
+                          <Pencil />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8 text-destructive hover:text-destructive"
+                          aria-label={`Delete ${entry.name}`}
+                          disabled={busyId === entry.id}
+                          onClick={() => setToDelete(entry)}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
         )}
 
         <AddRow stage={stage} mutations={mutations} />
@@ -440,5 +519,179 @@ function RenameRow({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * "Applies to" cell: grey "All close models" chip, or blue chips with the close
+ * model names ("All except X" when that is shorter), plus Edit.
+ */
+function AppliesTo({ entry, scope }: { entry: StageRequirement; scope: Scope }) {
+  const tagged = scope.tags.get(entry.id);
+  const summary = appliesToSummary(tagged, scope.closeModels);
+  const labels = appliesToLabels(summary);
+  return (
+    <div className="order-last flex basis-full items-center gap-2 pl-7 md:order-none md:w-[min(320px,40%)] md:shrink-0 md:basis-auto md:pl-0">
+      <div
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+        aria-label={`${entry.name} applies to`}
+      >
+        {scope.loading ? (
+          <span className="h-5 w-28 animate-pulse rounded-full bg-fill" aria-label="Loading" />
+        ) : (
+          labels.map((label) => (
+            <Chip key={label} tone={summary.kind === "all" ? undefined : "bg-info-soft text-info"}>
+              {label}
+            </Chip>
+          ))
+        )}
+      </div>
+      <AppliesToEditor entry={entry} scope={scope} tagged={tagged} />
+    </div>
+  );
+}
+
+/** Edit popover: All close models, or only the checked ones (at least one). */
+function AppliesToEditor({
+  entry,
+  scope,
+  tagged,
+}: {
+  entry: StageRequirement;
+  scope: Scope;
+  tagged: string[] | undefined;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<AppliesToDraft>({ mode: "all", selected: [] });
+  const saving = scope.mutations.setRequirementCloseModels.isPending;
+  const active = scope.closeModels.filter((model) => model.archived_at === null);
+
+  function onOpenChange(next: boolean) {
+    if (next) setDraft(appliesToDraft(tagged, scope.closeModels));
+    setOpen(next);
+  }
+
+  function toggle(modelId: string, checked: boolean) {
+    setDraft((current) => ({
+      mode: "only",
+      selected: checked
+        ? [...current.selected, modelId]
+        : current.selected.filter((selectedId) => selectedId !== modelId),
+    }));
+  }
+
+  async function save() {
+    try {
+      await scope.mutations.setRequirementCloseModels.mutateAsync({
+        requirementId: entry.id,
+        closeModelIds: appliesToRpcIds(draft),
+      });
+      toast.success(`"${entry.name}" updated`);
+      setOpen(false);
+    } catch (error) {
+      toast.error(`Couldn't change where "${entry.name}" applies`, {
+        description: errorMessage(error),
+      });
+    }
+  }
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 shrink-0 px-2 text-primary"
+          disabled={scope.loading || scope.failed}
+          aria-label={`Edit where ${entry.name} applies`}
+        >
+          Edit
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] p-0">
+        <div className="border-b border-separator px-4 py-3">
+          <p className="text-[15px] font-semibold">Applies to</p>
+          <p className="truncate text-xs text-muted-foreground">{entry.name}</p>
+        </div>
+        <div className="space-y-3 px-4 py-3">
+          <RadioGroup
+            value={draft.mode}
+            onValueChange={(value) =>
+              setDraft((current) => ({ ...current, mode: value as AppliesToMode }))
+            }
+            aria-label={`Where ${entry.name} applies`}
+          >
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="all" id={`${id}-all`} />
+              <Label htmlFor={`${id}-all`} className="text-sm font-normal">
+                All close models
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="only" id={`${id}-only`} />
+              <Label htmlFor={`${id}-only`} className="text-sm font-normal">
+                Only these close models
+              </Label>
+            </div>
+          </RadioGroup>
+          {active.length === 0 ? (
+            <p className="pl-6 text-xs text-muted-foreground">
+              No close models yet. Add them in Settings, Client lists.
+            </p>
+          ) : (
+            <ul
+              className={cn(
+                "max-h-56 space-y-1.5 overflow-y-auto pl-6",
+                draft.mode === "all" && "opacity-60",
+              )}
+              aria-label="Close models"
+            >
+              {active.map((model) => {
+                const checkboxId = `${id}-${model.id}`;
+                return (
+                  <li key={model.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={checkboxId}
+                      checked={draft.mode === "only" && draft.selected.includes(model.id)}
+                      onCheckedChange={(value) => toggle(model.id, value === true)}
+                    />
+                    <Label htmlFor={checkboxId} className="truncate text-sm font-normal">
+                      {model.name}
+                    </Label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">{APPLIES_TO_HELP}</p>
+          {draft.mode === "only" && draft.selected.length === 0 && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              Check at least one close model.
+            </p>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-separator px-4 py-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setOpen(false)}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void save()}
+            disabled={saving || !canSaveAppliesTo(draft)}
+          >
+            {saving ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

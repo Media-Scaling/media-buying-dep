@@ -55,7 +55,7 @@ export type TodayOverview = Pick<
 
 export type TodayRequirement = Pick<
   ActiveClientRequirement,
-  "id" | "client_id" | "status" | "stage_requirements"
+  "id" | "client_id" | "status" | "applies" | "stage_requirements"
 >;
 
 export type OpenItem = { id: string; name: string; status: RequirementStatus };
@@ -99,8 +99,8 @@ export const NO_TODAY_FILTERS: TodayFilters = {
 };
 
 /**
- * The not-approved requirements of each client's current stage, keyed by
- * client id. Requirements keep their catalog order (sort them first, as
+ * The not-approved requirements of each client's current stage that apply to
+ * its close model (`applies`, 0027), keyed by client id. Requirements keep their catalog order (sort them first, as
  * activeClientRequirements does).
  */
 export function openItemsByClient(
@@ -110,7 +110,7 @@ export function openItemsByClient(
   const phaseOf = new Map(overview.map((row) => [row.client_id, row.phase]));
   const byClient = new Map<string, OpenItem[]>();
   for (const requirement of requirements) {
-    if (requirement.status === "Approved") continue;
+    if (requirement.status === "Approved" || !requirement.applies) continue;
     const phase = phaseOf.get(requirement.client_id);
     if (!phase || requirement.stage_requirements.stage !== phase) continue;
     const items = byClient.get(requirement.client_id) ?? [];
