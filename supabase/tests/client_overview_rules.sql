@@ -17,6 +17,8 @@ GRANT USAGE ON SEQUENCE rule_checks_seq_seq TO authenticated;
 -- Settings, so the checks below must not depend on the live list. Every active requirement
 -- is archived, then the 9 legacy rows get their seeded name, order and active state again.
 -- Restoring a legacy row fills in any missing client rows (trg_90_spread_stage_requirement).
+-- Since 0027: drop every close model tag too, so every requirement applies to every client.
+DELETE FROM public.stage_requirement_close_models;
 UPDATE public.stage_requirements SET archived_at = now() WHERE archived_at IS NULL;
 UPDATE public.stage_requirements r SET name = s.name, sort_order = s.ord, archived_at = NULL
 FROM (VALUES
@@ -51,8 +53,8 @@ DECLARE
 BEGIN
   -- Stage n/7 for every phase; Paused has no stage.
   FOREACH phase_value IN ARRAY enum_range(NULL::public.client_phase) LOOP
-    INSERT INTO public.clients (name, business, phase, status_id, next_step)
-    VALUES ('Rule stage ' || phase_value, 'Rules', phase_value, active_status, 'Do it')
+    INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
+    VALUES ('Rule stage ' || phase_value, 'Rules', phase_value, active_status, 'Do it', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
     RETURNING id INTO c;
     SELECT * INTO o FROM public.client_overview WHERE client_id = c;
     expected := CASE WHEN phase_value = 'Paused' THEN NULL
@@ -65,8 +67,8 @@ BEGIN
   END LOOP;
 
   -- Assets approved of 9, percent, VSL recorded.
-  INSERT INTO public.clients (name, business, phase, status_id, next_step)
-  VALUES ('Rule assets', 'Rules', 'Build', active_status, 'Do it') RETURNING id INTO c;
+  INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
+  VALUES ('Rule assets', 'Rules', 'Build', active_status, 'Do it', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c;
   UPDATE public.client_assets SET status = 'Approved'
   WHERE client_id = c AND asset IN ('intro_deck', 'vsl_script', 'vsl_recorded');
   UPDATE public.client_assets SET status = 'Sent' WHERE client_id = c AND asset = 'emails';
@@ -86,8 +88,8 @@ BEGIN
     ('VSL recorded only when Approved', NOT o.vsl_recorded, '');
 
   -- Stalled: 7+ business days without update (6 is not stalled).
-  INSERT INTO public.clients (name, business, phase, status_id, next_step)
-  VALUES ('Rule stall', 'Rules', 'Build', active_status, 'Do it') RETURNING id INTO c;
+  INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
+  VALUES ('Rule stall', 'Rules', 'Build', active_status, 'Do it', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c;
   UPDATE public.clients SET last_update = now() - interval '6 days' WHERE id = c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
@@ -103,8 +105,8 @@ BEGIN
   -- Needs attention is disabled since 0013 (backlog C9): the inputs of every
   -- previous reason (waiting on client, onboarding, no report, no next step,
   -- next step waiting) yield no reason, needs_attention false and risk 0.
-  INSERT INTO public.clients (name, business, phase, status_id, missing_from_client, onboarding_form, next_step)
-  VALUES ('Rule reasons', 'Rules', 'Go live', active_status, 'Logo', 'Missing Info', NULL) RETURNING id INTO c;
+  INSERT INTO public.clients (name, business, phase, status_id, missing_from_client, onboarding_form, next_step, close_model_id)
+  VALUES ('Rule reasons', 'Rules', 'Go live', active_status, 'Logo', 'Missing Info', NULL, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES
     ('attention off: missing from client, onboarding Missing Info, no report, no next step',
@@ -132,14 +134,14 @@ BEGIN
     ('Churn => out of pipeline', o.is_churned AND o.is_inactive AND NOT o.in_pipeline AND o.pipeline_column IS NULL, '');
 
   -- Building = in pipeline, not paused, stages 1-4.
-  INSERT INTO public.clients (name, business, phase, status_id, next_step)
-  VALUES ('Rule building', 'Rules', 'Editing', active_status, 'Do it') RETURNING id INTO c;
+  INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
+  VALUES ('Rule building', 'Rules', 'Editing', active_status, 'Do it', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c;
   SELECT * INTO o FROM public.client_overview WHERE client_id = c;
   INSERT INTO rule_checks (rule, passed, detail) VALUES ('stage 4 is building', o.is_building AND NOT o.ads_live, '');
 
   -- Report metrics: generated columns (CTR, CPC, CPL, cost per booked call).
-  INSERT INTO public.clients (name, business, phase, status_id, next_step)
-  VALUES ('Rule metrics', 'Rules', 'Optimize', active_status, 'Do it') RETURNING id INTO c;
+  INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
+  VALUES ('Rule metrics', 'Rules', 'Optimize', active_status, 'Do it', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c;
   INSERT INTO public.performance_reports (client_id, period, period_end, spend, impressions, clicks, leads, booked_calls)
   VALUES (c, today, today, 1000, 40000, 600, 30, 7) RETURNING * INTO r;
   INSERT INTO rule_checks (rule, passed, detail) VALUES

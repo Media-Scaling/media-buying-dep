@@ -20,6 +20,8 @@ GRANT USAGE ON SEQUENCE e2e_checks_seq_seq TO authenticated;
 -- Settings, so the checks below must not depend on the live list. Every active requirement
 -- is archived, then the 9 legacy rows get their seeded name, order and active state again.
 -- Restoring a legacy row fills in any missing client rows (trg_90_spread_stage_requirement).
+-- Since 0027: drop every close model tag too, so every requirement applies to every client.
+DELETE FROM public.stage_requirement_close_models;
 UPDATE public.stage_requirements SET archived_at = now() WHERE archived_at IS NULL;
 UPDATE public.stage_requirements r SET name = s.name, sort_order = s.ord, archived_at = NULL
 FROM (VALUES
@@ -54,9 +56,9 @@ DECLARE
 
 BEGIN
   -- 1. Throwaway client (9 assets created by trigger)
-  INSERT INTO public.clients (name, business, phase, status_id, next_step)
+  INSERT INTO public.clients (name, business, phase, status_id, next_step, close_model_id)
   VALUES ('E2E throwaway ' || gen_random_uuid(), 'E2E business', 'Build',
-    (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default), 'Write VSL')
+    (SELECT id FROM public.client_statuses WHERE behavior = 'Active' AND is_default), 'Write VSL', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO test_id;
 
   SELECT * INTO o FROM public.client_overview WHERE client_id = test_id;

@@ -46,18 +46,18 @@ BEGIN
   INSERT INTO public.client_partners (name) VALUES ('ZZ dash CP') RETURNING id INTO cp1;
   INSERT INTO public.niches (name) VALUES ('ZZ dash niche') RETURNING id INTO n1;
 
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, niche_id)
-  VALUES ('ZZ dash A', 'ZZ', 'Scale', active_status, a_id, cp1, NULL) RETURNING id INTO c_a;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, niche_id)
-  VALUES ('ZZ dash B', 'ZZ', 'Scale', active_status, a_id, cp1, n1) RETURNING id INTO c_b;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ dash C', 'ZZ', 'Scale', active_status, a_id) RETURNING id INTO c_c;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ dash D', 'ZZ', 'Scale', active_status, m_id) RETURNING id INTO c_d;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ dash E', 'ZZ', 'Scale', paused_status, m_id) RETURNING id INTO c_e;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ dash F', 'ZZ', 'Scale', active_status, m_id) RETURNING id INTO c_f;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, niche_id, close_model_id)
+  VALUES ('ZZ dash A', 'ZZ', 'Scale', active_status, a_id, cp1, NULL, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_a;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, niche_id, close_model_id)
+  VALUES ('ZZ dash B', 'ZZ', 'Scale', active_status, a_id, cp1, n1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_b;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ dash C', 'ZZ', 'Scale', active_status, a_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_c;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ dash D', 'ZZ', 'Scale', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_d;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ dash E', 'ZZ', 'Scale', paused_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_e;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ dash F', 'ZZ', 'Scale', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_f;
   perf := ARRAY[c_a, c_b, c_c, c_d, c_e, c_f];
 
   -- A: weekly inside monthly.            Month 3100 (Mar 1-31), week 1400 (Mar 8-14).
@@ -81,21 +81,21 @@ BEGIN
          (c_f, '2025-03-08', '2025-03-14', 1400, 140, 28, NULL, NULL);
 
   -- Client-count fixtures (privileged inserts may set onboarding_started_at).
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at)
-  VALUES ('ZZ dash N10', 'ZZ', 'Build', active_status, m_id, now() - interval '10 days') RETURNING id INTO c_n10;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at)
-  VALUES ('ZZ dash N60', 'ZZ', 'Build', active_status, m_id, now() - interval '60 days') RETURNING id INTO c_n60;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at)
-  VALUES ('ZZ dash N200', 'ZZ', 'Build', active_status, m_id, now() - interval '200 days') RETURNING id INTO c_n200;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at)
-  VALUES ('ZZ dash NP', 'ZZ', 'Paused', active_status, m_id, now() - interval '5 days') RETURNING id INTO c_np;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at, close_model_id)
+  VALUES ('ZZ dash N10', 'ZZ', 'Build', active_status, m_id, now() - interval '10 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_n10;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at, close_model_id)
+  VALUES ('ZZ dash N60', 'ZZ', 'Build', active_status, m_id, now() - interval '60 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_n60;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at, close_model_id)
+  VALUES ('ZZ dash N200', 'ZZ', 'Build', active_status, m_id, now() - interval '200 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_n200;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, onboarding_started_at, close_model_id)
+  VALUES ('ZZ dash NP', 'ZZ', 'Paused', active_status, m_id, now() - interval '5 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_np;
   counts := ARRAY[c_n10, c_n60, c_n200, c_np];
 
   -- -------------------------------------------------------------------------
   -- onboarding_started_at trigger
   -- -------------------------------------------------------------------------
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ dash T', 'ZZ', 'Onboarding', active_status, m_id) RETURNING id INTO c_t;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ dash T', 'ZZ', 'Onboarding', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_t;
   SELECT onboarding_started_at INTO t1 FROM public.clients WHERE id = c_t;
   INSERT INTO dash_checks (rule, passed, detail) VALUES
     ('insert in Onboarding sets onboarding_started_at = now()', t1 = now(), coalesce(t1::text, 'NULL')),

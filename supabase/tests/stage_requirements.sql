@@ -19,6 +19,8 @@ GRANT USAGE ON SEQUENCE req_checks_seq_seq TO authenticated;
 -- Settings, so the checks below must not depend on the live list. Every active requirement
 -- is archived, then the 9 legacy rows get their seeded name, order and active state again.
 -- Restoring a legacy row fills in any missing client rows (trg_90_spread_stage_requirement).
+-- Since 0027: drop every close model tag too, so every requirement applies to every client.
+DELETE FROM public.stage_requirement_close_models;
 UPDATE public.stage_requirements SET archived_at = now() WHERE archived_at IS NULL;
 UPDATE public.stage_requirements r SET name = s.name, sort_order = s.ord, archived_at = NULL
 FROM (VALUES
@@ -144,16 +146,16 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', m_id, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
 
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req build', 'ZZ', 'Build', active_status) RETURNING id INTO c_build;
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req empty', 'ZZ', 'Approval', active_status) RETURNING id INTO c_empty;
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req paused', 'ZZ', 'Paused', active_status) RETURNING id INTO c_paused;
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req scale', 'ZZ', 'Scale', active_status) RETURNING id INTO c_scale;
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req multi', 'ZZ', 'Onboarding', active_status) RETURNING id INTO c_multi;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req build', 'ZZ', 'Build', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_build;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req empty', 'ZZ', 'Approval', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_empty;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req paused', 'ZZ', 'Paused', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_paused;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req scale', 'ZZ', 'Scale', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_scale;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req multi', 'ZZ', 'Onboarding', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_multi;
 
   SELECT count(*) INTO n FROM public.client_requirements WHERE client_id = c_build;
   INSERT INTO req_checks (rule, passed, detail) VALUES
@@ -298,8 +300,8 @@ BEGIN
     ('archived requirement keeps client rows', (SELECT count(*) FROM public.client_requirements WHERE requirement_id = r_new) > 0, '');
 
   -- Restore through import: rows come back for clients created meanwhile.
-  INSERT INTO public.clients (name, business, phase, status_id) VALUES
-    ('ZZ req new', 'ZZ', 'Onboarding', active_status) RETURNING id INTO c_new;
+  INSERT INTO public.clients (name, business, phase, status_id, close_model_id) VALUES
+    ('ZZ req new', 'ZZ', 'Onboarding', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_new;
   INSERT INTO req_checks (rule, passed, detail) VALUES
     ('client created while archived has no row for it',
       NOT EXISTS (SELECT 1 FROM public.client_requirements WHERE client_id = c_new AND requirement_id = r_new), '');

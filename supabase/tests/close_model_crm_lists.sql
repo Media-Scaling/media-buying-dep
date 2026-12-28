@@ -196,8 +196,8 @@ BEGIN
       ('archived close model not assignable on insert', detail = 'Close model "ZZ Renamed Close" is archived and cannot be newly assigned.', detail);
   END;
 
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ lookups 2', 'Lookups', 'Build', active_status, m_id) RETURNING id INTO k2;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ lookups 2', 'Lookups', 'Build', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k2;
   BEGIN
     UPDATE public.clients SET crm_id = crm_new WHERE id = k2;
     INSERT INTO lookup_checks (rule, passed, detail) VALUES ('archived CRM not assignable on update', false, 'updated');
@@ -229,7 +229,8 @@ BEGIN
       format('%s %s %s %s', o.close_model_id, o.close_model_name, o.crm_id, o.crm_name));
   SELECT * INTO o FROM public.client_overview WHERE client_id = k2;
   INSERT INTO lookup_checks (rule, passed, detail) VALUES
-    ('overview names are NULL without a value', o.close_model_name IS NULL AND o.crm_name IS NULL, '');
+    -- k2 has a close model since 0027 (required on new clients); only the CRM is empty.
+    ('overview names are NULL without a value', o.crm_name IS NULL, '');
 
   -- import_clients takes close_model_id / crm_id.
   SELECT i.outcome INTO detail FROM public.import_clients(jsonb_build_array(jsonb_build_object(
@@ -242,7 +243,7 @@ BEGIN
   BEGIN
     PERFORM * FROM public.import_clients(jsonb_build_array(jsonb_build_object(
       'row_number', '1', 'name', 'ZZ lookups import 2', 'assigned_am_id', m_id::text,
-      'crm_id', crm_new::text)));
+      'close_model_id', webinar::text, 'crm_id', crm_new::text)));
     INSERT INTO lookup_checks (rule, passed, detail) VALUES ('import_clients rejects archived crm_id', false, 'imported');
   EXCEPTION WHEN foreign_key_violation THEN
     GET STACKED DIAGNOSTICS detail = MESSAGE_TEXT;

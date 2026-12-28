@@ -46,10 +46,10 @@ BEGIN
   UPDATE public.profiles SET role = 'manager' WHERE id = m_id;
   UPDATE public.profiles SET role = 'account_manager' WHERE id IN (am1, am2);
 
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ runs client one', 'ZZ', 'Build', active_status, am1) RETURNING id INTO c1;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ runs client two', 'ZZ', 'Build', active_status, am2) RETURNING id INTO c2;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ runs client one', 'ZZ', 'Build', active_status, am1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c1;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ runs client two', 'ZZ', 'Build', active_status, am2, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c2;
 
   -- -------------------------------------------------------------------------
   -- Manager: library, one open run per test, finish, restart, history

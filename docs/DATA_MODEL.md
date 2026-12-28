@@ -208,6 +208,14 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   buyer and manager change, Client Partner and viewer refused), date validation (a future launch
   date is accepted and counts as launched), history events
   with labels and connector source, and the Overdue bell view per caller. Always rolls back.
+- Requirements by close model: `supabase/tests/requirements_by_close_model.sql` (section 19)
+  checks `requirement_applies`, the scoped view, the `client_overview` counts, auto-advance with
+  hidden requirements (hidden ones never block, approving a hidden one never advances, a phase
+  with zero applicable requirements never advances), that tag and close model changes never move
+  a client, both RPCs (permissions, errors, archived tags), `close_model_checklists` and the
+  close model rule on insert, update and `import_clients`. Always rolls back. Since `0027` every
+  test inserts its clients with a close model, and the three fixtures that reset the requirement
+  list also delete every close model tag, so the DB tests need `0027` applied.
 
 ## 7. `0004` (applied 23/11)
 
@@ -549,6 +557,9 @@ and `notes`. Rows are created by triggers only:
   (`trg_90_spread_stage_requirement`). Neither moves any client.
 
 Archived requirements keep their client rows (history survives) but disappear from every count.
+Since `0027` a requirement can also apply to some close models only; requirements that do not
+apply to a client's close model keep their rows too and are left out of that client's counts and
+auto-advance (section 19).
 
 **Backfill.** Every `client_assets` row was copied (status, link, notes, `status_changed_at`,
 timestamps) to the requirement with the same `legacy_asset`: 81 rows for 9 clients, checked
@@ -561,13 +572,15 @@ inside the migration. No history was written and `last_update` did not move.
 **Auto-advance** (`trg_92_advance_client_stage`, statement-level). After an UPDATE that turns a
 requirement `Approved`, the client moves to the next stage when:
 
-1. the approved requirement is active and belongs to the client's current `phase`;
-2. every active requirement of that phase is `Approved`;
+1. the approved requirement is active, belongs to the client's current `phase` and (since
+   `0027`) applies to the client's close model;
+2. every active requirement of that phase that applies to the client is `Approved`;
 3. the phase is not `Scale` or `Paused`.
 
 One step per statement, even when the statement approves two stages at once. A stage with no
-active requirements never auto-advances; the client is moved by hand, as before. Archiving,
-restoring or adding a requirement never advances anyone retroactively: only status changes do.
+active requirements (since `0027`: no applicable requirements) never auto-advances; the client is
+moved by hand, as before. Archiving, restoring or adding a requirement, changing its close models
+or changing a client's close model never advances anyone retroactively: only status changes do.
 The move is a plain `UPDATE clients SET phase`, so `last_update`, the `client.updated` event and
 the daily snapshot are the same as for a manual move; the event adds `automatic: true` and
 `trigger`. The actor is the user who approved the requirement. Manual phase changes are
@@ -584,7 +597,8 @@ outcome text)`. Upsert within the stage by case-insensitive name; outcome `creat
 
 **Reads.** `client_overview` computes the `assets_*` columns and `vsl_recorded` from
 `client_requirements` (section 2) and appends `stage_requirements_total` and
-`stage_requirements_done`. Every other column kept its name, type and position, so
+`stage_requirements_done`. Since `0027` all of them count only the requirements that apply to
+the client's close model (section 19). Every other column kept its name, type and position, so
 `am_operation_overview` (including `assets_not_approved`), `portfolio_performance_month_to_date`,
 `capture_client_snapshots` and `pipeline_series` follow without changes. Both tables are in the
 `supabase_realtime` publication.
@@ -955,3 +969,72 @@ churned clients keep their status; only the bell leaves them out.
 `expected_launch_date`, `days_overdue`. Nobody else gets the item, whatever their role. The rows are
 computed on read, so they are not stored in `notifications` and have no read state: an item goes
 away when the client launches, the date moves or the client is paused or churned.
+
+## 19. Requirements by close model (migration `0027`, release v1.5.0)
+
+Decided by Jesiel 2026-12-28. E-commerce and lead generation clients need different checklists,
+so each stage requirement applies to every close model (the default) or only to the close models
+tagged on it.
+
+**Tags: `public.stage_requirement_close_models`.** `requirement_id` (cascade on requirement
+delete), `close_model_id` (restrict), `created_at`; primary key `(requirement_id,
+close_model_id)`. No rows for a requirement = it applies to every close model. Every active user
+reads; nobody writes through the API (no insert, update or delete grants): only the two RPCs
+below. In the `supabase_realtime` publication. Archiving a close model keeps its tags.
+
+**Rule: `private.requirement_applies(requirement_id, close_model_id)`** (stable). True when the
+requirement has no tags, else true only when the close model is one of its tags. A client with
+no close model (legacy clients) sees only untagged requirements.
+
+**No row churn.** `client_requirements` rows are still created for every requirement x client
+(section 13). Applicability is computed on read, so changing a client's close model or a
+requirement's tags only hides or shows rows; their statuses stay in history and come back when
+the requirement applies again. Neither change moves a client: only a status change can
+auto-advance (section 13, conditions 1 and 2 count only applicable requirements; a phase with
+no applicable requirements never auto-advances).
+
+**Reads.**
+
+- `public.client_requirements_scoped` (`security_invoker`, so the `client_requirements` RLS
+  applies): every column of `client_requirements` plus `applies boolean`. Read only; writes go
+  to `client_requirements`.
+- `public.close_model_checklists` (`security_invoker`): one row per non-archived close model with
+  `close_model_id`, `requirement_count` (active requirements that apply to it, tagged or
+  untagged) and `client_count` (clients the caller can see with that close model, any status).
+- `client_overview`: `stage_requirements_total/done`, every `assets_*` column, `assets_pct`,
+  `vsl_recorded` and `last_asset_update` count only applicable requirements. Same columns, types
+  and order, so `am_operation_overview`, `portfolio_performance_month_to_date`,
+  `my_overdue_launches`, `capture_client_snapshots` and `pipeline_series` follow.
+
+**RPCs** (admins only, like every Settings list since `0021`: `42501` `Only admins can manage
+stage requirements.`; `SECURITY DEFINER` because the tag table has no API write grants, with the
+caller's role checked first):
+
+- `set_requirement_close_models(p_requirement_id uuid, p_close_model_ids uuid[])` → `void`.
+  Replaces the tags of one active requirement atomically. Empty array or `NULL` = applies to
+  every close model (every tag removed). Repeated ids count once. Errors (`22023`): `Requirement
+  not found.`; `This requirement is archived. Restore it before choosing close models.`; `Close
+  model is not in the list or is archived.` (unknown, archived or `NULL` id). Tags of close models
+  archived after they were set are kept when a non-empty list is saved (the Settings screen lists
+  only non-archived close models), so clients that still have an archived close model keep their
+  checklist; an empty list removes them too.
+- `copy_close_model_requirements(p_target uuid, p_source uuid)` → `integer`. Tags `p_target` on
+  every active requirement tagged with `p_source` (untagged requirements already apply to it).
+  Idempotent; returns how many requirements got the tag. Both ids must exist and not be archived
+  (`22023` `Close model is not in the list or is archived.`).
+
+**Close model required** (trigger `trg_01_require_close_model`,
+`private.require_client_close_model()`, BEFORE INSERT OR UPDATE OF `close_model_id`; both errors
+`23502`):
+
+- INSERT without `close_model_id` by a signed-in caller (`auth.uid()` set: web app, Claude
+  connector, `import_clients`): `Choose a close model. It decides the client's checklist.`.
+  Writes without a signed-in user (migrations, maintenance, DB test fixtures) are exempt.
+- UPDATE from a close model to `NULL`, by anyone: `The close model can't be cleared.`. Legacy
+  clients with no close model keep working (other fields save) until one is set.
+- `import_clients`: a row without `close_model_id` fails with `Row N: choose a close model. It
+  decides the client's checklist.` (`23502`), checked with the other row fields before any row
+  is inserted, so the whole import is refused.
+
+**Connector.** `create_client` requires `close_model` for every role (section 17); `update_client`
+refuses `close_model: null`.
