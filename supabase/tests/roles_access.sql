@@ -56,12 +56,12 @@ BEGIN
   INSERT INTO public.client_partners (name, sort_order) VALUES ('ZZ roles CP B', 9002) RETURNING id INTO cp_b;
   INSERT INTO public.client_partners (name, sort_order, archived_at) VALUES ('ZZ roles CP old', 9003, now()) RETURNING id INTO cp_old;
 
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id)
-  VALUES ('ZZ roles k1', 'ZZ', 'Build', active_status, mb1, cp_a) RETURNING id INTO k1;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id)
-  VALUES ('ZZ roles k2', 'ZZ', 'Build', active_status, mb2, cp_b) RETURNING id INTO k2;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ roles k3', 'ZZ', 'Onboarding', onboarding_status, mb1) RETURNING id INTO k3;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, close_model_id)
+  VALUES ('ZZ roles k1', 'ZZ', 'Build', active_status, mb1, cp_a, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k1;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, close_model_id)
+  VALUES ('ZZ roles k2', 'ZZ', 'Build', active_status, mb2, cp_b, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k2;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ roles k3', 'ZZ', 'Onboarding', onboarding_status, mb1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k3;
   INSERT INTO public.performance_reports (client_id, period, period_end, spend, leads)
   VALUES (k1, '2025-02-01', '2025-02-28', 2800, 28), (k2, '2025-02-01', '2025-02-28', 1400, 14);
   SELECT count(*) INTO total FROM public.clients;
@@ -286,13 +286,13 @@ BEGIN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('media buyer cannot reassign (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, assigned_am_id) VALUES ('ZZ roles mb new', 'ZZ', mb1) RETURNING id INTO k_new;
+    INSERT INTO public.clients (name, business, assigned_am_id, close_model_id) VALUES ('ZZ roles mb new', 'ZZ', mb1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_new;
     INSERT INTO role_checks (rule, passed, detail) VALUES ('media buyer creates own client', k_new IS NOT NULL, coalesce(k_new::text, 'null'));
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('media buyer creates own client', false, SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, assigned_am_id) VALUES ('ZZ roles mb other', 'ZZ', mb2);
+    INSERT INTO public.clients (name, business, assigned_am_id, close_model_id) VALUES ('ZZ roles mb other', 'ZZ', mb2, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('media buyer cannot create a client for someone else', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('media buyer cannot create a client for someone else (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
@@ -330,7 +330,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', cpu1, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   BEGIN
-    INSERT INTO public.clients (name, business) VALUES ('ZZ roles cp new', 'ZZ') RETURNING id INTO k_cp;
+    INSERT INTO public.clients (name, business, close_model_id) VALUES ('ZZ roles cp new', 'ZZ', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_cp;
     SELECT * INTO ov FROM public.client_overview WHERE client_id = k_cp;
     INSERT INTO role_checks (rule, passed, detail) VALUES
       ('Client Partner creates a client: CP = self (linked entry), no Media Buyer, Onboarding, default status',
@@ -341,31 +341,31 @@ BEGIN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner creates a client', false, SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, assigned_am_id) VALUES ('ZZ roles cp am', 'ZZ', mb1);
+    INSERT INTO public.clients (name, business, assigned_am_id, close_model_id) VALUES ('ZZ roles cp am', 'ZZ', mb1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot choose the Media Buyer', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot choose the Media Buyer (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, phase) VALUES ('ZZ roles cp build', 'ZZ', 'Build');
+    INSERT INTO public.clients (name, business, phase, close_model_id) VALUES ('ZZ roles cp build', 'ZZ', 'Build', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner client starts in Onboarding', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner client starts in Onboarding (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, status_id) VALUES ('ZZ roles cp status', 'ZZ', active_status);
+    INSERT INTO public.clients (name, business, status_id, close_model_id) VALUES ('ZZ roles cp status', 'ZZ', active_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner client starts with the default status', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner client starts with the default status (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, client_partner_id) VALUES ('ZZ roles cp other', 'ZZ', cp_b);
+    INSERT INTO public.clients (name, business, client_partner_id, close_model_id) VALUES ('ZZ roles cp other', 'ZZ', cp_b, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot pick another Client Partner', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot pick another Client Partner (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, client_partner_user_id) VALUES ('ZZ roles cp other user', 'ZZ', cpu2);
+    INSERT INTO public.clients (name, business, client_partner_user_id, close_model_id) VALUES ('ZZ roles cp other user', 'ZZ', cpu2, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot create for another CP user', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('Client Partner cannot create for another CP user (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
@@ -442,7 +442,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', cpu2, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   BEGIN
-    INSERT INTO public.clients (name, business) VALUES ('ZZ roles cp2 new', 'ZZ') RETURNING id INTO k_cp2;
+    INSERT INTO public.clients (name, business, close_model_id) VALUES ('ZZ roles cp2 new', 'ZZ', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_cp2;
     SELECT * INTO ov FROM public.client_overview WHERE client_id = k_cp2;
     INSERT INTO role_checks (rule, passed, detail) VALUES
       ('unlinked Client Partner creates a client: user = self, no list entry, name from the user',
@@ -459,7 +459,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', vw, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   BEGIN
-    INSERT INTO public.clients (name, business) VALUES ('ZZ roles viewer', 'ZZ');
+    INSERT INTO public.clients (name, business, close_model_id) VALUES ('ZZ roles viewer', 'ZZ', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO role_checks (rule, passed, detail) VALUES ('viewer cannot create clients', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO role_checks (rule, passed, detail) VALUES ('viewer cannot create clients (42501)', SQLSTATE = '42501', SQLSTATE || ' ' || SQLERRM);
@@ -561,8 +561,8 @@ BEGIN
       'zz.roles.' || u.tag || '@mediascaling.com', json_build_object('full_name', 'ZZ roles ' || u.tag)::jsonb, now(), now()
     FROM (VALUES (cpx, 'cpx'), (cpy, 'cpy'), (cpz, 'cpz')) AS u(id, tag);
     INSERT INTO public.client_partners (name, sort_order) VALUES ('ZZ roles CP C', 9004) RETURNING id INTO cp_c;
-    INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id)
-    VALUES ('ZZ roles kc', 'ZZ', 'Build', active_status, mb1, cp_c) RETURNING id INTO k_c;
+    INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, client_partner_id, close_model_id)
+    VALUES ('ZZ roles kc', 'ZZ', 'Build', active_status, mb1, cp_c, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_c;
 
     PERFORM set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
     SET LOCAL ROLE authenticated;

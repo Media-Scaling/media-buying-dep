@@ -244,8 +244,9 @@ function ClientImportPage() {
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">1. Import settings</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             The client_partner, niche, close_model and crm columns must match names in Settings →
-            Client lists. owner_email is optional and sets the Media Buyer, the app user who runs
-            the client's ads.
+            Client lists. close_model is required on every new client: it decides the client's
+            checklist. owner_email is optional and sets the Media Buyer, the app user who runs the
+            client's ads.
           </p>
         </div>
 

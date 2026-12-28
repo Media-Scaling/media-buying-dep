@@ -46,12 +46,14 @@ function requirement(
   stage: TodayRequirement["stage_requirements"]["stage"],
   name: string,
   status: TodayRequirement["status"],
+  applies = true,
 ): TodayRequirement {
   nextId += 1;
   return {
     id: `r${nextId}`,
     client_id: clientId,
     status,
+    applies,
     stage_requirements: {
       id: `sr-${name}`,
       name,
@@ -104,6 +106,20 @@ assert.deepEqual(
   ],
 );
 assert.equal(open.has("ghost"), false, "Requirements of clients not on the board are ignored");
+
+// Requirements that don't apply to the client's close model (0027) are never open items.
+const scoped = openItemsByClient(
+  [bluefin],
+  [
+    requirement("bluefin", "Build", "Product feed", "Not started", false),
+    requirement("bluefin", "Build", "Landing page", "Sent"),
+  ],
+);
+assert.deepEqual(
+  scoped.get("bluefin")?.map((item) => item.name),
+  ["Landing page"],
+  "a hidden requirement is not open work",
+);
 
 const overview: TodayOverview[] = [
   client({

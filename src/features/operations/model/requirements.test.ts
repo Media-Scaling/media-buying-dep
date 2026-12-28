@@ -51,6 +51,7 @@ function clientRow(
     status_changed_at: null,
     created_at: TS,
     updated_at: TS,
+    applies: true,
     stage_requirements: req,
   };
 }

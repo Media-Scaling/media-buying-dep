@@ -6,7 +6,8 @@
  * No real row is modified.
  *
  * Run: node --experimental-strip-types supabase/functions/mcp/tools.test.ts
- * (needs DATABASE_URL in .env; migrations 0023 and 0024 must be applied).
+ * (needs DATABASE_URL in .env; migrations 0023 and 0024 must be applied). Set
+ * MCP_TEST_MIGRATION to a migration file to apply it first inside the transaction.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -144,6 +145,17 @@ const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
 let failed = false;
 try {
   await sql.begin(async (tx: Tx) => {
+    // Optional: apply a migration that is not in production yet, inside this rolled-back
+    // transaction (MCP_TEST_MIGRATION=drizzle/migrations/0027_requirements_by_close_model.sql).
+    const pending = process.env["MCP_TEST_MIGRATION"];
+    if (pending) {
+      const body = readFileSync(join(root, pending), "utf8")
+        .split(/\r?\n/)
+        .filter((line) => !["BEGIN;", "COMMIT;"].includes(line.trim()))
+        .join("\n");
+      await tx.unsafe(body);
+      console.log(`ok  applied ${pending} inside the transaction`);
+    }
     // Fixtures, as the database owner.
     const ids = { cp1: "", cp2: "", mb: "", viewer: "" };
     for (const tag of Object.keys(ids) as (keyof typeof ids)[]) {
@@ -165,6 +177,11 @@ try {
         "SELECT name FROM public.niches WHERE archived_at IS NULL ORDER BY sort_order LIMIT 1",
       )
     )[0]!["name"] as string;
+    const closeModel = (
+      await tx.unsafe(
+        "SELECT name FROM public.close_models WHERE archived_at IS NULL ORDER BY sort_order LIMIT 1",
+      )
+    )[0]!["name"] as string;
 
     const ctx = async (id: string): Promise<ToolContext> => {
       const db = pgDb(tx, id);
@@ -182,6 +199,7 @@ try {
       name: "  ZZ Mcp Jane ",
       company: "ZZ Mcp Co",
       offer: "vss",
+      close_model: closeModel.toLowerCase(),
       niche: niche.toUpperCase(),
       ticket: "$5,000.00",
       monthly_ad_budget: 10000,
@@ -190,6 +208,7 @@ try {
     });
     assert.equal(created.name, "ZZ Mcp Jane");
     assert.equal(created.offer, "VSS");
+    assert.equal(created.close_model, closeModel);
     assert.equal(created.niche, niche);
     assert.equal(created.ticket, 5000);
     assert.equal(created.monthly_ad_budget, 10000);
@@ -217,22 +236,49 @@ try {
     ok("client.created event tagged source = claude_connector");
 
     await rejects(
-      createClient(cp1, { name: "zz mcp jane", company: "zz mcp co", offer: "OSS" }),
+      createClient(cp1, {
+        name: "zz mcp jane",
+        company: "zz mcp co",
+        offer: "OSS",
+        close_model: closeModel,
+      }),
       /already exists/,
       "duplicate refused",
     );
     await rejects(
-      createClient(cp1, { name: "ZZ Mcp X", company: "ZZ", offer: "OSS", niche: "Nope" }),
+      createClient(cp1, {
+        name: "ZZ Mcp X",
+        company: "ZZ",
+        offer: "OSS",
+        niche: "Nope",
+        close_model: closeModel,
+      }),
       /Niche 'Nope' not found\. Options: /,
       "unknown niche lists options",
     );
     await rejects(
-      createClient(cp1, { name: "ZZ Mcp X", company: "", offer: "" }),
+      createClient(cp1, { name: "ZZ Mcp X", company: "", offer: "", close_model: closeModel }),
       /Fill in Company, Offer/,
       "missing required fields",
     );
     await rejects(
-      createClient(cp1, { name: "ZZ Mcp X", company: "ZZ", offer: "OSS", ticket: "lots" }),
+      createClient(cp1, { name: "ZZ Mcp X", company: "ZZ", offer: "OSS" } as never),
+      /^Fill in Close model\. Choose a close model\. It decides the client's checklist\.$/,
+      "close model required on create",
+    );
+    await rejects(
+      createClient(cp1, { name: "ZZ Mcp X", company: "ZZ", offer: "OSS", close_model: "Nope" }),
+      /Close model 'Nope' not found\. Options: /,
+      "unknown close model lists options",
+    );
+    await rejects(
+      createClient(cp1, {
+        name: "ZZ Mcp X",
+        company: "ZZ",
+        offer: "OSS",
+        ticket: "lots",
+        close_model: closeModel,
+      }),
       /Ticket must be an amount/,
       "bad amount",
     );
@@ -241,6 +287,7 @@ try {
         name: "ZZ Mcp X",
         company: "ZZ",
         offer: "OSS",
+        close_model: closeModel,
         client_partner: "ZZ mcp cp2",
       }),
       /Not allowed for your role: Client Partner/,
@@ -251,6 +298,7 @@ try {
         name: "ZZ Mcp X",
         company: "ZZ",
         offer: "OSS",
+        close_model: closeModel,
         expected_launch_date: "2027-02-30",
       }),
       /Expected ads launch must be a real date like 2027-01-05 \(YYYY-MM-DD\), got '2027-02-30'/,
@@ -261,6 +309,7 @@ try {
         name: "ZZ Mcp X",
         company: "ZZ",
         offer: "OSS",
+        close_model: closeModel,
         expected_launch_date: "next friday",
       }),
       /Expected ads launch must be a real date/,
@@ -271,13 +320,19 @@ try {
         name: "ZZ Mcp X",
         company: "ZZ",
         offer: "OSS",
+        close_model: closeModel,
         launched_on: "2026-01-01",
       } as never),
       /Unknown field\(s\): launched_on/,
       "create_client does not take launched_on",
     );
     await rejects(
-      createClient(viewer, { name: "ZZ Mcp V", company: "ZZ", offer: "OSS" }),
+      createClient(viewer, {
+        name: "ZZ Mcp V",
+        company: "ZZ",
+        offer: "OSS",
+        close_model: closeModel,
+      }),
       /Not allowed for your role: Viewers/,
       "viewer cannot create",
     );
@@ -294,6 +349,11 @@ try {
     assert.equal(updated.stage, "Onboarding");
     assert.equal(updated.crm, null);
     ok("CP update_client: status, company and links changed; stage unchanged");
+    await rejects(
+      updateClient(cp1, created.id, { close_model: null }),
+      /^The close model can't be cleared\.$/,
+      "close model cannot be cleared",
+    );
 
     await rejects(
       updateClient(cp1, created.id, { stage: "Build" }),
@@ -363,7 +423,7 @@ try {
 
     // Media Buyer
     await rejects(
-      createClient(mb, { name: "ZZ Mcp MB", company: "ZZ", offer: "ISS" }),
+      createClient(mb, { name: "ZZ Mcp MB", company: "ZZ", offer: "ISS", close_model: closeModel }),
       /Fill in Client Partner/,
       "media buyer must give a Client Partner",
     );
@@ -371,6 +431,7 @@ try {
       name: "ZZ Mcp MB",
       company: "ZZ",
       offer: "ISS",
+      close_model: closeModel,
       client_partner: "zz mcp cp2",
     });
     assert.equal(mbClient.media_buyer, "ZZ mcp mb");

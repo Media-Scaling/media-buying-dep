@@ -104,6 +104,9 @@ export type ClientImportContext = {
 type CsvRecord = { line: number; cells: string[] };
 
 const REQUIRED_HEADERS = ["name"] as const;
+/** Row issue when a new client has no close model (same rule as New client, 0027). */
+export const CLOSE_MODEL_IMPORT_MESSAGE =
+  "Close model is required. It decides the client's checklist.";
 const HEADER_SET = new Set<string>(CLIENT_IMPORT_HEADERS);
 /**
  * Columns of older templates that the app no longer reads (the process is a fixed
@@ -281,6 +284,11 @@ function validateRow(
     record.line,
     issues,
   );
+  // Required on new clients since 0027 (it decides the checklist). Duplicates are
+  // skipped by the import, so they don't need one.
+  if (!alreadyExists && !raw.close_model.trim()) {
+    addRowIssue(issues, record.line, "close_model", CLOSE_MODEL_IMPORT_MESSAGE);
+  }
   const crm = resolveLookup(raw.crm, context.crms, "crm", "CRM", record.line, issues);
 
   const payload: ClientImportPayload = {

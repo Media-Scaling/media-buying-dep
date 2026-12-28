@@ -6,16 +6,17 @@ import { invalidateAfterWrite } from "@/features/data-sync";
 import { applyOptimistic } from "@/features/optimistic-cache";
 import { patchById } from "@/lib/cache-patch";
 import {
-  activeClientRequirements,
+  activeRequirements,
   type ClientRequirement,
   type RequirementStatus,
   type StageRequirement,
 } from "../model/requirements";
+import {
+  joinScopedRequirements,
+  type ScopedClientRequirementRow,
+} from "../model/close-model-scope";
 import { operationsKeys } from "../query-keys";
 import { stageRequirementKeys } from "../stage-requirement-keys";
-
-/** client_requirements with the catalog entry embedded; archived requirements are left out. */
-const CLIENT_REQUIREMENT_SELECT = "*, stage_requirements!inner(*)";
 
 /** Every requirement of every stage, archived included (Settings shows both). */
 export async function getStageRequirements() {
@@ -33,15 +34,31 @@ export function useStageRequirements() {
   return useQuery({ queryKey: stageRequirementKeys.all, queryFn: getStageRequirements });
 }
 
-/** One client's active requirements, in stage order. */
-export async function getClientRequirements(clientId: string) {
-  const { data, error } = await supabase
-    .from("client_requirements")
-    .select(CLIENT_REQUIREMENT_SELECT)
-    .eq("client_id", clientId)
-    .is("stage_requirements.archived_at", null);
+/**
+ * Requirement rows of the active catalog entries, from client_requirements_scoped
+ * (migration 0027: client_requirements plus `applies` for the client's close
+ * model; RLS of client_requirements applies). The catalog is read first so
+ * rows of archived requirements are never fetched, then joined in
+ * joinScopedRequirements (the view has no relationship to embed).
+ * Writes still go to client_requirements.
+ */
+async function getScopedRequirements(clientId?: string) {
+  const catalog = await getStageRequirements();
+  const activeIds = activeRequirements(catalog).map((requirement) => requirement.id);
+  if (activeIds.length === 0) return [];
+  let request = supabase
+    .from("client_requirements_scoped")
+    .select("*")
+    .in("requirement_id", activeIds);
+  if (clientId) request = request.eq("client_id", clientId);
+  const { data, error } = await request;
   if (error) throw error;
-  return activeClientRequirements((data ?? []) as ClientRequirement[]);
+  return joinScopedRequirements((data ?? []) as ScopedClientRequirementRow[], catalog);
+}
+
+/** One client's active requirements in stage order, each with `applies`. */
+export function getClientRequirements(clientId: string) {
+  return getScopedRequirements(clientId);
 }
 
 /** Shared by useClientRequirements and the client page loader. */
@@ -57,14 +74,9 @@ export function useClientRequirements(clientId: string) {
   return useQuery(clientRequirementsQuery(clientId));
 }
 
-/** Every visible client's active requirements (RLS decides which clients). */
-export async function getRequirementGrid() {
-  const { data, error } = await supabase
-    .from("client_requirements")
-    .select(CLIENT_REQUIREMENT_SELECT)
-    .is("stage_requirements.archived_at", null);
-  if (error) throw error;
-  return activeClientRequirements((data ?? []) as ClientRequirement[]);
+/** Every visible client's active requirements, each with `applies` (RLS decides which clients). */
+export function getRequirementGrid() {
+  return getScopedRequirements();
 }
 
 /** Shared by useRequirementGrid and the Today loader. */

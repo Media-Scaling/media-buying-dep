@@ -36,7 +36,9 @@ export type AssetsGridRow = {
  * per stage in stage order. Every cell is colored by status and editable in
  * place, like the Client Management sheet. The first column stays pinned while
  * the grid scrolls sideways inside its own container. The columns of the
- * client's current stage are highlighted.
+ * client's current stage are highlighted. A requirement that doesn't apply to
+ * the client's close model (applies = false, 0027) shows a muted "N/A" that
+ * can't be edited; the Approved count (client_overview) leaves it out.
  */
 export function AssetsGrid({
   rows,
@@ -168,14 +170,26 @@ export function AssetsGrid({
                               isCurrent && "bg-primary-soft/40",
                             )}
                           >
-                            <AssetStatusMenu
-                              variant="cell"
-                              status={row?.status ?? null}
-                              label={`${requirement.name} for ${clientName}`}
-                              readOnly={readOnly}
-                              disabled={!row}
-                              onChange={(status) => (row ? onChange(row, status) : undefined)}
-                            />
+                            {row && !row.applies ? (
+                              <span
+                                className="flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-separator text-[11.5px] font-medium text-muted-foreground"
+                                title={`${requirement.name} doesn't apply to ${clientName}'s close model`}
+                              >
+                                <span aria-hidden="true">N/A</span>
+                                <span className="sr-only">
+                                  {requirement.name} doesn't apply to {clientName}
+                                </span>
+                              </span>
+                            ) : (
+                              <AssetStatusMenu
+                                variant="cell"
+                                status={row?.status ?? null}
+                                label={`${requirement.name} for ${clientName}`}
+                                readOnly={readOnly}
+                                disabled={!row}
+                                onChange={(status) => (row ? onChange(row, status) : undefined)}
+                              />
+                            )}
                           </td>
                         );
                       })}

@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import {
   CLIENT_IMPORT_HEADERS,
+  CLOSE_MODEL_IMPORT_MESSAGE,
   createClientImportTemplate,
   validateClientImportCsv,
 } from "./client-import";
@@ -89,7 +90,7 @@ assert.equal(
   "the retired website platform column is not sent",
 );
 
-const defaults = validateClientImportCsv("name\nSolo", {
+const defaults = validateClientImportCsv("name,close_model\nSolo,application", {
   actor: cp,
   accountManagers,
   ...lists,
@@ -102,14 +103,17 @@ assert.equal(defaults.rows[0]?.payload?.assigned_am_id, cp.id);
 assert.equal(defaults.rows[0]?.payload?.client_partner, null);
 assert.equal(defaults.rows[0]?.payload?.client_partner_id, null);
 assert.equal(defaults.rows[0]?.payload?.niche_id, null);
-assert.equal(defaults.rows[0]?.payload?.close_model_id, null);
+assert.equal(defaults.rows[0]?.payload?.close_model_id, "cm-application");
 assert.equal(defaults.rows[0]?.payload?.crm_id, null);
 
-const unowned = validateClientImportCsv("name,client_partner\nSolo,Erick Abramson", {
-  actor: manager,
-  accountManagers,
-  ...lists,
-});
+const unowned = validateClientImportCsv(
+  "name,client_partner,close_model\nSolo,Erick Abramson,Application",
+  {
+    actor: manager,
+    accountManagers,
+    ...lists,
+  },
+);
 assert.equal(unowned.canImport, true);
 assert.equal(unowned.rows[0]?.payload?.assigned_am_id, null);
 assert.equal(unowned.rows[0]?.payload?.client_partner, "Erick Abramson");
@@ -117,7 +121,7 @@ assert.equal(unowned.rows[0]?.payload?.client_partner_id, "cp-erick");
 
 // Names match case-insensitively with collapsed whitespace and resolve to the canonical entry.
 const fuzzy = validateClientImportCsv(
-  "name,client_partner,niche\nOne,  erick   ABRAMSON ,real estate",
+  "name,client_partner,niche,close_model\nOne,  erick   ABRAMSON ,real estate,Application",
   {
     actor: manager,
     accountManagers,
@@ -178,10 +182,10 @@ assert.match(
 
 const multiline = validateClientImportCsv(
   [
-    "name,business,owner_email,links",
+    "name,business,owner_email,links,close_model",
     'One,A,other@example.com,"first line',
-    'second line"',
-    "Two,B,cp@example.com,plain note",
+    'second line",Application',
+    "Two,B,cp@example.com,plain note,DM / Chat",
   ].join("\r\n"),
   { actor: manager, accountManagers, defaultAssignedAmId: cp.id, ...lists },
 );
@@ -190,6 +194,18 @@ assert.equal(multiline.rows.length, 2);
 assert.equal(multiline.rows[0]?.payload?.links, "first line\r\nsecond line");
 assert.equal(multiline.rows[0]?.payload?.assigned_am_id, otherCp.id);
 assert.equal(multiline.rows[1]?.rowNumber, 4);
+
+// Close model is required on new clients (0027); duplicates are skipped, so they don't need one.
+const noCloseModel = validateClientImportCsv("name\nSolo", {
+  actor: cp,
+  accountManagers,
+  ...lists,
+});
+assert.equal(noCloseModel.canImport, false);
+assert.equal(
+  noCloseModel.rows[0]?.issues.find((issue) => issue.field === "close_model")?.message,
+  CLOSE_MODEL_IMPORT_MESSAGE,
+);
 
 const duplicate = validateClientImportCsv("name,business\nOne,Acme\n one , ACME ", {
   actor: cp,

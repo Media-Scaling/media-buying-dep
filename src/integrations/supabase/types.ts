@@ -1189,6 +1189,40 @@ export type Database = {
         }
         Relationships: []
       }
+      stage_requirement_close_models: {
+        Row: {
+          close_model_id: string
+          created_at: string
+          requirement_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          close_model_id: string
+          created_at?: string
+          requirement_id: string
+        }
+        Update: {
+          close_model_id?: string
+          created_at?: string
+          requirement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_requirement_close_models_close_model_id_fkey"
+            columns: ["close_model_id"]
+            isOneToOne: false
+            referencedRelation: "close_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stage_requirement_close_models_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "stage_requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stage_requirements: {
         Row: {
           archived_at: string | null
@@ -1600,6 +1634,31 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      client_requirements_scoped: {
+        Row: {
+          applies: boolean | null
+          client_id: string | null
+          created_at: string | null
+          id: string | null
+          link: string | null
+          notes: string | null
+          requirement_id: string | null
+          status: Database["public"]["Enums"]["asset_status"] | null
+          status_changed_at: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      close_model_checklists: {
+        Row: {
+          client_count: number | null
+          close_model_id: string | null
+          requirement_count: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       my_overdue_launches: {
         Row: {
           business: string | null
@@ -1694,6 +1753,10 @@ export type Database = {
     Functions: {
       capture_client_daily_snapshots: {
         Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      copy_close_model_requirements: {
+        Args: { p_source: string; p_target: string }
         Returns: number
       }
       create_ad_test_for_client: {
@@ -2031,6 +2094,10 @@ export type Database = {
           ids: string[]
           stage: Database["public"]["Enums"]["client_phase"]
         }
+        Returns: undefined
+      }
+      set_requirement_close_models: {
+        Args: { p_close_model_ids: string[]; p_requirement_id: string }
         Returns: undefined
       }
       set_user_role: {

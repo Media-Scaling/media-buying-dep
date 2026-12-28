@@ -72,6 +72,7 @@ const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
   "clients",
   "client_requirements",
   "stage_requirements",
+  "stage_requirement_close_models",
   "ad_tests",
   "ad_test_runs",
   "performance_reports",

@@ -33,6 +33,19 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { requireCapabilityAccess } from "@/features/management/authorization";
+import {
+  useCloseModelChecklists,
+  useCloseModelScopeMutations,
+  useRequirementCloseModelTags,
+} from "@/features/operations/api/close-model-scope-queries";
+import { useStageRequirements } from "@/features/operations/api/requirement-queries";
+import {
+  allCloseModelsCount,
+  checklistsById,
+  copyRequirementsHint,
+  requirementsLabel,
+  type CloseModelChecklist,
+} from "@/features/operations/model/close-model-scope";
 import { useClientPartnerMutations, useClientPartners } from "@/features/portfolio/client-partners";
 import { useCloseModelMutations, useCloseModels } from "@/features/portfolio/close-models";
 import { useCrmMutations, useCrms } from "@/features/portfolio/crms";
@@ -143,6 +156,8 @@ function ClientListsPage() {
   const crmsQuery = useCrms();
   const closeModelMutations = useCloseModelMutations();
   const crmMutations = useCrmMutations();
+  const checklistsQuery = useCloseModelChecklists();
+  const checklists = useMemo(() => checklistsById(checklistsQuery.data), [checklistsQuery.data]);
 
   const usage = useMemo(() => {
     const counts: Record<ListKind, Map<string, number>> = {
@@ -205,6 +220,8 @@ function ClientListsPage() {
             mutations={closeModelMutations}
             usage={usage.close_models}
             usageLoading={clientsQuery.isPending}
+            checklists={checklistsQuery.isError ? null : checklists}
+            checklistsLoading={checklistsQuery.isPending}
           />
         </TabsContent>
         <TabsContent value="crms" className="mt-0">
@@ -227,12 +244,21 @@ function LookupListPanel({
   mutations,
   usage,
   usageLoading,
+  checklists,
+  checklistsLoading = false,
 }: {
   kind: ListKind;
   query: ListQuery;
   mutations: ListMutations;
   usage: Map<string, number>;
   usageLoading: boolean;
+  /**
+   * Close models only: client and requirement counts per close model
+   * (close_model_checklists, 0027). null when they failed to load; the client
+   * count then falls back to `usage`.
+   */
+  checklists?: Map<string, CloseModelChecklist> | null;
+  checklistsLoading?: boolean;
 }) {
   const copy = COPY[kind];
   const [addOpen, setAddOpen] = useState(false);
@@ -244,7 +270,13 @@ function LookupListPanel({
   const active = useMemo(() => entries.filter((entry) => entry.archived_at === null), [entries]);
   const archived = useMemo(() => entries.filter((entry) => entry.archived_at !== null), [entries]);
   const assigned = [...usage.values()].reduce((sum, count) => sum + count, 0);
-  const usedBy = (id: string) => (usageLoading ? "…" : clientsLabel(usage.get(id) ?? 0));
+  const usedBy = (id: string) => {
+    if (checklists === undefined) return usageLoading ? "…" : clientsLabel(usage.get(id) ?? 0);
+    if (checklistsLoading) return "…";
+    const checklist = checklists?.get(id);
+    if (!checklist) return usageLoading ? "…" : clientsLabel(usage.get(id) ?? 0);
+    return `${clientsLabel(checklist.client_count)} · ${requirementsLabel(checklist.requirement_count)}`;
+  };
 
   async function move(index: number, offset: -1 | 1) {
     const target = index + offset;
@@ -451,7 +483,14 @@ function LookupListPanel({
         </Collapsible>
       )}
 
-      <AddDialog open={addOpen} onOpenChange={setAddOpen} copy={copy} mutations={mutations} />
+      <AddDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        copy={copy}
+        mutations={mutations}
+        copySources={kind === "close_models" ? active : null}
+        checklists={checklists ?? null}
+      />
       <ImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
@@ -522,37 +561,74 @@ function RenameRow({
   );
 }
 
+/** "Copy requirements from" value meaning no copy. */
+const DONT_COPY = "";
+
 function AddDialog({
   open,
   onOpenChange,
   copy,
   mutations,
+  copySources = null,
+  checklists = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   copy: ListCopy;
   mutations: ListMutations;
+  /** Close models only: the active close models to copy requirements from. */
+  copySources?: LookupEntry[] | null;
+  checklists?: Map<string, CloseModelChecklist> | null;
 }) {
   const [name, setName] = useState("");
-  const saving = mutations.create.isPending;
+  const [copyFrom, setCopyFrom] = useState(DONT_COPY);
+  const scopeMutations = useCloseModelScopeMutations();
+  const saving = mutations.create.isPending || scopeMutations.copyRequirements.isPending;
 
   function close(next: boolean) {
-    if (!next) setName("");
+    if (!next) {
+      setName("");
+      setCopyFrom(DONT_COPY);
+    }
     onOpenChange(next);
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    let result: LookupImportResult;
     try {
-      const result = await mutations.create.mutateAsync(name);
-      if (result.outcome === "created") toast.success(`"${result.name}" added`);
-      else if (result.outcome === "restored")
-        toast.success(`"${result.name}" restored from the archive`);
-      else toast.info(`"${result.name}" is already in the list`);
-      close(false);
+      result = await mutations.create.mutateAsync(name);
     } catch (error) {
       toast.error(`Couldn't add this ${copy.oneLower}`, { description: errorMessage(error) });
+      return;
     }
+    if (result.outcome === "existing") {
+      toast.info(`"${result.name}" is already in the list`, {
+        description: copyFrom ? "Its requirements were not changed." : undefined,
+      });
+      close(false);
+      return;
+    }
+    const added = result.outcome === "created" ? "added" : "restored from the archive";
+    const source = copySources?.find((entry) => entry.id === copyFrom) ?? null;
+    if (source && source.id !== result.id) {
+      try {
+        const count = await scopeMutations.copyRequirements.mutateAsync({
+          target: result.id,
+          source: source.id,
+        });
+        toast.success(`"${result.name}" ${added}`, {
+          description: `${requirementsLabel(count)} copied from ${source.name}.`,
+        });
+      } catch (error) {
+        toast.error(`"${result.name}" ${added}, but its requirements weren't copied`, {
+          description: `${errorMessage(error)} Set them in Settings, Stage requirements.`,
+        });
+      }
+    } else {
+      toast.success(`"${result.name}" ${added}`);
+    }
+    close(false);
   }
 
   return (
@@ -576,6 +652,15 @@ function AddDialog({
               autoComplete="off"
             />
           </div>
+          {copySources && open && (
+            <CopyRequirementsField
+              name={name}
+              value={copyFrom}
+              onChange={setCopyFrom}
+              sources={copySources}
+              checklists={checklists}
+            />
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => close(false)}>
               Cancel
@@ -587,6 +672,65 @@ function AddDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Add close model: which close model's requirements the new one also gets
+ * (copy_close_model_requirements). "All close models" requirements apply to
+ * every close model anyway.
+ */
+function CopyRequirementsField({
+  name,
+  value,
+  onChange,
+  sources,
+  checklists,
+}: {
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  sources: LookupEntry[];
+  checklists: Map<string, CloseModelChecklist> | null;
+}) {
+  const catalogQuery = useStageRequirements();
+  const tagsQuery = useRequirementCloseModelTags();
+  const source = sources.find((entry) => entry.id === value) ?? null;
+  const allCount = allCloseModelsCount(catalogQuery.data, tagsQuery.data);
+  const countsReady = !catalogQuery.isPending && !tagsQuery.isPending;
+  const failed = catalogQuery.isError || tagsQuery.isError;
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="lookup-add-copy">Copy requirements from</Label>
+      <select
+        id="lookup-add-copy"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-describedby="lookup-add-copy-help"
+        className="h-9 w-full cursor-pointer rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <option value={DONT_COPY}>Don't copy</option>
+        {sources.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.name}
+          </option>
+        ))}
+      </select>
+      <p id="lookup-add-copy-help" className="text-xs text-muted-foreground" aria-live="polite">
+        {failed && !source
+          ? 'With "Don\'t copy", it starts with only the requirements set to All close models.'
+          : !countsReady && !source
+            ? "Counting requirements..."
+            : copyRequirementsHint({
+                name,
+                source,
+                sourceCount: source
+                  ? (checklists?.get(source.id)?.requirement_count ?? null)
+                  : null,
+                allCount,
+              })}
+      </p>
+    </div>
   );
 }
 

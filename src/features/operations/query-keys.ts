@@ -3,6 +3,12 @@ export const operationsKeys = {
   /** One client's requirements (client_requirements with the catalog entry embedded). */
   clientRequirements: (clientId: string) =>
     [...operationsKeys.all, "client-requirements", clientId] as const,
+  /**
+   * close_model_checklists (0027): requirement and client counts per close model.
+   * Under operations so client, requirement, catalog and close model changes all
+   * refresh it.
+   */
+  closeModelChecklists: () => [...operationsKeys.all, "close-model-checklists"] as const,
   /** Every visible client's requirements (Assets grid, global search). */
   requirementGrid: () => [...operationsKeys.all, "requirement-grid"] as const,
   /** One client's ad test runs with their test (client profile, Ad tests tab). */

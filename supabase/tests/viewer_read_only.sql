@@ -42,7 +42,7 @@ BEGIN
   IF n = total_clients THEN out := out || E'\nPASS viewer reads every client (' || n || ')';
   ELSE fails := fails + 1; out := out || E'\nFAIL viewer reads ' || n || ' of ' || total_clients; END IF;
   BEGIN
-    INSERT INTO public.clients (name, assigned_am_id, phase) VALUES ('zz viewer test', v_id, 'Onboarding');
+    INSERT INTO public.clients (name, assigned_am_id, phase, close_model_id) VALUES ('zz viewer test', v_id, 'Onboarding', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     fails := fails + 1; out := out || E'\nFAIL viewer inserted a client';
   EXCEPTION WHEN insufficient_privilege THEN out := out || E'\nPASS viewer INSERT clients blocked'; END;
   UPDATE public.clients SET notes = notes WHERE true; GET DIAGNOSTICS n = ROW_COUNT;

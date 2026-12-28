@@ -35,7 +35,7 @@ BEGIN
   -- Another CP's client, created through the web app (no client_id claim).
   PERFORM set_config('request.jwt.claims', json_build_object('sub', cp2, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer) VALUES ('ZZ connector web', 'ZZ', 'OSS') RETURNING id INTO k_cp2;
+  INSERT INTO public.clients (name, business, offer, close_model_id) VALUES ('ZZ connector web', 'ZZ', 'OSS', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_cp2;
   SELECT payload INTO ev FROM public.activity_events WHERE client_id = k_cp2 AND event_type = 'client.created';
   INSERT INTO connector_checks (rule, passed, detail) VALUES
     ('web app event has no source key', ev IS NOT NULL AND NOT (ev ? 'source'), ev::text);
@@ -45,8 +45,8 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', cp1, 'role', 'authenticated', 'client_id', oauth_client)::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer, phase, assigned_am_id)
-  VALUES ('ZZ connector new', 'ZZ', 'VSS', 'Onboarding', NULL) RETURNING id INTO k_cp1;
+  INSERT INTO public.clients (name, business, offer, phase, assigned_am_id, close_model_id)
+  VALUES ('ZZ connector new', 'ZZ', 'VSS', 'Onboarding', NULL, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_cp1;
   SELECT payload INTO ev FROM public.activity_events WHERE client_id = k_cp1 AND event_type = 'client.created';
   INSERT INTO connector_checks (rule, passed, detail) VALUES
     ('connector create: client.created tagged source = claude_connector with the OAuth client',
@@ -92,7 +92,7 @@ BEGIN
   -- Web request after the connector one: no tag.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', cp1, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer) VALUES ('ZZ connector web 2', 'ZZ', 'ISS') RETURNING id INTO k_web;
+  INSERT INTO public.clients (name, business, offer, close_model_id) VALUES ('ZZ connector web 2', 'ZZ', 'ISS', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_web;
   SELECT payload INTO ev FROM public.activity_events WHERE client_id = k_web AND event_type = 'client.created';
   INSERT INTO connector_checks (rule, passed, detail) VALUES
     ('web app event of the same user is not tagged', NOT (ev ? 'source'), ev::text);

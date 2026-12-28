@@ -39,10 +39,10 @@ BEGIN
   -- -------------------------------------------------------------------------
   -- Insert
   -- -------------------------------------------------------------------------
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ stage insert', 'ZZ', 'Build', active_status, m_id) RETURNING id INTO c_ins;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at)
-  VALUES ('ZZ stage privileged', 'ZZ', 'Build', active_status, m_id, now() - interval '45 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ stage insert', 'ZZ', 'Build', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_ins;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at, close_model_id)
+  VALUES ('ZZ stage privileged', 'ZZ', 'Build', active_status, m_id, now() - interval '45 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_priv;
   INSERT INTO stage_checks (rule, passed, detail) VALUES
     ('insert sets stage_entered_at = now()',
@@ -52,8 +52,8 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', m_id, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at)
-  VALUES ('ZZ stage api', 'ZZ', 'Build', active_status, m_id, now() - interval '400 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at, close_model_id)
+  VALUES ('ZZ stage api', 'ZZ', 'Build', active_status, m_id, now() - interval '400 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_api;
   INSERT INTO stage_checks (rule, passed, detail) VALUES
     ('API insert cannot choose stage_entered_at (gets now())',
@@ -63,8 +63,8 @@ BEGIN
   -- -------------------------------------------------------------------------
   -- Bookkeeping: a privileged correction moves neither last_update nor history
   -- -------------------------------------------------------------------------
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ stage move', 'ZZ', 'Build', active_status, m_id) RETURNING id INTO c_move;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ stage move', 'ZZ', 'Build', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_move;
   UPDATE public.clients SET last_update = now() - interval '3 days' WHERE id = c_move;
   SELECT last_update INTO lu FROM public.clients WHERE id = c_move;
   UPDATE public.clients SET stage_entered_at = now() - interval '10 days' WHERE id = c_move;
@@ -117,8 +117,8 @@ BEGIN
   ORDER BY array_position(enum_range(NULL::public.client_phase), r.stage)
   LIMIT 1;
   next_stage := (enum_range(NULL::public.client_phase))[array_position(enum_range(NULL::public.client_phase), auto_stage) + 1];
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at)
-  VALUES ('ZZ stage auto', 'ZZ', auto_stage, active_status, m_id, now() - interval '20 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, stage_entered_at, close_model_id)
+  VALUES ('ZZ stage auto', 'ZZ', auto_stage, active_status, m_id, now() - interval '20 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_auto;
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', m_id, 'role', 'authenticated')::text, true);
@@ -142,8 +142,8 @@ BEGIN
   -- Backfill rule: private.derive_stage_entered_at()
   -- -------------------------------------------------------------------------
   -- History wins: the last logged phase change into the current phase.
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at)
-  VALUES ('ZZ stage hist', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at, close_model_id)
+  VALUES ('ZZ stage hist', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_hist;
   INSERT INTO public.activity_events (event_type, client_id, subject_type, subject_id, payload, created_at) VALUES
     ('client.updated', c_hist, 'client', c_hist,
@@ -157,8 +157,8 @@ BEGIN
 
   -- Snapshots: the last logged change is not into the current phase, so the start of
   -- the latest unbroken run in the current phase is used.
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at)
-  VALUES ('ZZ stage snap', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at, close_model_id)
+  VALUES ('ZZ stage snap', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_snap;
   INSERT INTO public.activity_events (event_type, client_id, subject_type, subject_id, payload, created_at) VALUES
     ('client.updated', c_snap, 'client', c_snap,
@@ -170,14 +170,14 @@ BEGIN
   ON CONFLICT (client_id, day) DO UPDATE SET phase = excluded.phase;
 
   -- Neither history nor snapshots: created_at.
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at)
-  VALUES ('ZZ stage created', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days')
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, created_at, close_model_id)
+  VALUES ('ZZ stage created', 'ZZ', 'Build', active_status, m_id, now() - interval '30 days', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1))
   RETURNING id INTO c_created;
   DELETE FROM public.client_daily_snapshots WHERE client_id = c_created;
 
   -- A snapshot day never puts the entry before created_at.
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ stage clamp', 'ZZ', 'Build', active_status, m_id) RETURNING id INTO c_clamp;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ stage clamp', 'ZZ', 'Build', active_status, m_id, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO c_clamp;
   INSERT INTO public.client_daily_snapshots (day, client_id, phase, source)
   VALUES (today - 3, c_clamp, 'Build', 'backfill')
   ON CONFLICT (client_id, day) DO UPDATE SET phase = excluded.phase;

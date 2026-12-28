@@ -198,7 +198,10 @@ function InspectorRequirements({ row, canWrite }: { row: ClientOverviewRow; canW
   const query = useClientRequirements(row.client_id);
   const update = useUpdateRequirement();
   const stage = isRequirementStage(row.phase) ? row.phase : null;
-  const items = (query.data ?? []).filter((item) => item.stage_requirements.stage === stage);
+  // Only the requirements that apply to the client's close model (0027).
+  const items = (query.data ?? []).filter(
+    (item) => item.applies && item.stage_requirements.stage === stage,
+  );
   const done = row.stage_requirements_done ?? 0;
   const total = row.stage_requirements_total ?? 0;
 

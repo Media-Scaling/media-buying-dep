@@ -41,8 +41,8 @@ BEGIN
   -- Client Partner creates a client with an expected date (web app).
   PERFORM set_config('request.jwt.claims', json_build_object('sub', cp, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer, expected_launch_date)
-  VALUES ('ZZ launch cp', 'ZZ', 'OSS', today + 10) RETURNING id INTO k_cp;
+  INSERT INTO public.clients (name, business, offer, expected_launch_date, close_model_id)
+  VALUES ('ZZ launch cp', 'ZZ', 'OSS', today + 10, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_cp;
   SELECT launch_status, days_overdue, expected_launch_date, launched_on INTO r
   FROM public.client_overview WHERE client_id = k_cp;
   INSERT INTO launch_checks (rule, passed, detail) VALUES
@@ -78,13 +78,13 @@ BEGIN
         SQLSTATE = '42501' AND SQLERRM = 'Only Media Buyers and above can set the ads live date.', SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, offer, launched_on) VALUES ('ZZ launch cp2', 'ZZ', 'OSS', today);
+    INSERT INTO public.clients (name, business, offer, launched_on, close_model_id) VALUES ('ZZ launch cp2', 'ZZ', 'OSS', today, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO launch_checks (rule, passed, detail) VALUES ('CP cannot create a client with a launch date', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO launch_checks (rule, passed, detail) VALUES ('CP cannot create a client with a launch date (42501)', SQLSTATE = '42501', SQLERRM);
   END;
   BEGIN
-    INSERT INTO public.clients (name, business, offer, expected_launch_date) VALUES ('ZZ launch cp3', 'ZZ', 'OSS', DATE '1999-01-01');
+    INSERT INTO public.clients (name, business, offer, expected_launch_date, close_model_id) VALUES ('ZZ launch cp3', 'ZZ', 'OSS', DATE '1999-01-01', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1));
     INSERT INTO launch_checks (rule, passed, detail) VALUES ('expected date out of range refused', false, 'inserted');
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO launch_checks (rule, passed, detail) VALUES ('expected date out of range refused (23514)', SQLSTATE = '23514', SQLERRM);
@@ -92,7 +92,7 @@ BEGIN
   UPDATE public.clients SET links = 'https://example.com' WHERE id = k_cp; GET DIAGNOSTICS n = ROW_COUNT;
   INSERT INTO launch_checks (rule, passed, detail) VALUES
     ('CP still edits other fields of a client with an expected date', n = 1, n::text);
-  INSERT INTO public.clients (name, business, offer) VALUES ('ZZ launch nodate', 'ZZ', 'VSS') RETURNING id INTO k_nodate;
+  INSERT INTO public.clients (name, business, offer, close_model_id) VALUES ('ZZ launch nodate', 'ZZ', 'VSS', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_nodate;
   RESET ROLE;
 
   SELECT launch_status, days_overdue INTO r FROM public.client_overview WHERE client_id = k_nodate;
@@ -135,8 +135,8 @@ BEGIN
       (SELECT json_agg(m)::text FROM public.my_overdue_launches m));
 
   -- A paused overdue client does not ring the bell.
-  INSERT INTO public.clients (name, business, offer, assigned_am_id, expected_launch_date, status_id)
-  VALUES ('ZZ launch paused', 'ZZ', 'ISS', mb, today - 5, paused_status) RETURNING id INTO k_paused;
+  INSERT INTO public.clients (name, business, offer, assigned_am_id, expected_launch_date, status_id, close_model_id)
+  VALUES ('ZZ launch paused', 'ZZ', 'ISS', mb, today - 5, paused_status, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_paused;
   INSERT INTO launch_checks (rule, passed, detail) VALUES
     ('bell: paused overdue client is left out (status still overdue)',
       NOT EXISTS (SELECT 1 FROM public.my_overdue_launches WHERE client_id = k_paused)
@@ -173,8 +173,8 @@ BEGIN
   -- Automatic launch date, as the Media Buyer moving the stage.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', mb, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer, assigned_am_id, client_partner_user_id, expected_launch_date, phase)
-  VALUES ('ZZ launch go', 'ZZ', 'VSS', mb, cp, today - 1, 'Go live') RETURNING id INTO k_launch;
+  INSERT INTO public.clients (name, business, offer, assigned_am_id, client_partner_user_id, expected_launch_date, phase, close_model_id)
+  VALUES ('ZZ launch go', 'ZZ', 'VSS', mb, cp, today - 1, 'Go live', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_launch;
   UPDATE public.clients SET phase = 'Paused' WHERE id = k_launch;
   UPDATE public.clients SET phase = 'Go live' WHERE id = k_launch;
   INSERT INTO launch_checks (rule, passed, detail) VALUES
@@ -240,8 +240,8 @@ BEGIN
   -- (advance_client_stage, SECURITY DEFINER) and records the launch date.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', mb, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.clients (name, business, offer, assigned_am_id, client_partner_user_id, expected_launch_date, phase)
-  VALUES ('ZZ launch auto', 'ZZ', 'OSS', mb, cp, today + 5, 'Go live') RETURNING id INTO k_auto;
+  INSERT INTO public.clients (name, business, offer, assigned_am_id, client_partner_user_id, expected_launch_date, phase, close_model_id)
+  VALUES ('ZZ launch auto', 'ZZ', 'OSS', mb, cp, today + 5, 'Go live', (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k_auto;
   UPDATE public.client_requirements cr SET status = 'Approved'
   FROM public.stage_requirements sr
   WHERE cr.client_id = k_auto AND sr.id = cr.requirement_id AND sr.stage = 'Go live' AND sr.archived_at IS NULL;

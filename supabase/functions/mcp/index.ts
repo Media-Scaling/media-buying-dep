@@ -83,7 +83,10 @@ const detailShape = {
     .string()
     .nullable()
     .optional()
-    .describe("Close model name from list_options (close_models). null clears it."),
+    .describe(
+      "Close model name from list_options (close_models). It decides the client's checklist " +
+        "(the stage requirements that apply). Once set it can't be cleared (null is refused).",
+    ),
   crm: z
     .string()
     .nullable()
@@ -204,10 +207,12 @@ function buildServer(context: () => Promise<ToolContext>) {
       title: "Create client",
       description:
         "Create a new client in the Media Buying Hub. Required: name (the client person), " +
-        "company and offer. The client starts in the Onboarding stage with the default status. " +
+        "company, offer and close_model. The client starts in the Onboarding stage with the default status. " +
         "A Client Partner is always set as the new client's Client Partner and cannot choose " +
         "a Media Buyer (the Media Buying team assigns one). Media Buyers, managers and admins " +
-        "must also give client_partner. Optional expected_launch_date (YYYY-MM-DD), the expected " +
+        "must also give client_partner. Every role must give close_model: it decides the " +
+        "client's checklist (which stage requirements apply). Optional expected_launch_date " +
+        "(YYYY-MM-DD), the expected " +
         "ads launch (the day the ads should go live): a Client Partner can set it only here, " +
         "at creation. Check list_my_clients first so you don't " +
         "create a " +
@@ -224,6 +229,12 @@ function buildServer(context: () => Promise<ToolContext>) {
               "leave it out when you are the Client Partner.",
           ),
         ...detailShape,
+        close_model: z
+          .string()
+          .describe(
+            "Close model name from list_options (close_models). Required: it decides the " +
+              "client's checklist (which stage requirements apply).",
+          ),
         expected_launch_date: expectedLaunchDate,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -239,7 +250,8 @@ function buildServer(context: () => Promise<ToolContext>) {
         "Change Details fields of one of your clients and return the updated client. Fields: " +
         "name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, " +
         "ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on. Send " +
-        "only the fields that change; null clears an optional field. Only Media Buyers and " +
+        "only the fields that change; null clears an optional field (close_model can't be " +
+        "cleared). Only Media Buyers and " +
         "above can change expected_launch_date (expected ads launch) or launched_on (ads live " +
         "since) (a Client Partner gets 'Not " +
         "allowed for your role'). Stage, Media Buyer and Client Partner cannot be changed " +

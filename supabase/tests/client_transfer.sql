@@ -40,14 +40,14 @@ BEGIN
   UPDATE public.profiles SET role = 'client_partner' WHERE id = t_id;
   UPDATE public.profiles SET is_active = false, deactivated_at = now() WHERE id = x_id;
 
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ transfer 1', 'Transfer', 'Build', active_status, cp1) RETURNING id INTO k1;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ transfer 2', 'Transfer', 'Build', active_status, cp1) RETURNING id INTO k2;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ transfer 3', 'Transfer', 'Build', active_status, cp1) RETURNING id INTO k3;
-  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id)
-  VALUES ('ZZ transfer 4', 'Transfer', 'Build', active_status, cp2) RETURNING id INTO k4;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ transfer 1', 'Transfer', 'Build', active_status, cp1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k1;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ transfer 2', 'Transfer', 'Build', active_status, cp1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k2;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ transfer 3', 'Transfer', 'Build', active_status, cp1, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k3;
+  INSERT INTO public.clients (name, business, phase, status_id, assigned_am_id, close_model_id)
+  VALUES ('ZZ transfer 4', 'Transfer', 'Build', active_status, cp2, (SELECT m.id FROM public.close_models m WHERE m.archived_at IS NULL ORDER BY m.sort_order, m.name LIMIT 1)) RETURNING id INTO k4;
 
   -- -------------------------------------------------------------------------
   -- F8: a viewer edits its own profile
