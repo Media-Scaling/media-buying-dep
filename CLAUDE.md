@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.5.0 (2026-12-28, Requirements by close model). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.5.1 (2026-12-28, Requirements screen by close model). Next: Requirement change safeguards (fix, Jesiel picked it 2026-12-28).
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -40,12 +40,14 @@ Current release: none. Last shipped: v1.5.0 (2026-12-28, Requirements by close m
 ### Fix releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
-| 1 | Database cleanup | To define | - Drop columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, `clients.website_platform`<br>- Drop the legacy `user_role` values `account_manager` and `tech` (no profile can hold them since v1.1.0; the front no longer sends them)<br>- Drop the disabled attention columns once Needs attention is decided | Destructive: needs Jesiel's OK. Decided 2026-12-01: not now. Reviewed 2026-12-07, decided: later. Review: `client_overview` must be recreated without the columns and `import_clients` rewritten in the same migration (it still inserts them and would fail only at import time); `next_step`, `missing_from_client`, `website_platform` hold old text, Jesiel OK'd dropping it without backup; recommended not to drop the `user_role` values (recreating the enum touches 11 functions, 3 clients policies and a trigger, for no gain). Was C10. |
-| 2 | Needs attention | To define | - Redesign the Needs attention logic | Turned off in migration 0013; the old rules are kept in `docs/DATA_MODEL.md`. Decided 2026-12-01: stays off for now. Was C9. |
+| 1 | Requirement change safeguards | To define | - "Applies to" editor warns before it hides a requirement some clients already have work on (status, link or note)<br>- Choose "Applies to" when adding a requirement (today it starts as All close models)<br>- Clients > Requirements tells the user when an approval moves the client to the next stage | Suggested in the v1.5.1 review, picked by Jesiel 2026-12-28. |
+| 2 | Database cleanup | To define | - Drop columns the UI no longer uses: `clients.close_model` (and enum), `clients.crm`, `clients.next_step`, `clients.missing_from_client`, `clients.notes`, `clients.website_platform`<br>- Drop the legacy `user_role` values `account_manager` and `tech` (no profile can hold them since v1.1.0; the front no longer sends them)<br>- Drop the disabled attention columns once Needs attention is decided | Destructive: needs Jesiel's OK. Decided 2026-12-01: not now. Reviewed 2026-12-07, decided: later. Review: `client_overview` must be recreated without the columns and `import_clients` rewritten in the same migration (it still inserts them and would fail only at import time); `next_step`, `missing_from_client`, `website_platform` hold old text, Jesiel OK'd dropping it without backup; recommended not to drop the `user_role` values (recreating the enum touches 11 functions, 3 clients policies and a trigger, for no gain). Was C10. |
+| 3 | Needs attention | To define | - Redesign the Needs attention logic | Turned off in migration 0013; the old rules are kept in `docs/DATA_MODEL.md`. Decided 2026-12-01: stays off for now. Was C9. |
 
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.5.1 | 2026-12-28 | Fix | Requirements screen by close model: Clients > Requirements shows one collapsible block per close model with only its own columns (no "N/A"); new Close model and Stage filters; Approved column and Show filter follow the chosen stage; requirement reads are paged (the API cut them at 1000 rows, also on Today and search) |
 | v1.5.0 | 2026-12-28 | Feature | Requirements by close model: each stage requirement applies to all close models or only to chosen ones ("Applies to" in Settings, admins); checklists, stage progress, counts and auto-advance use only the requirements of the client's close model; a new close model can copy the requirements of another; close model required on new clients (Hub, CSV import and Claude connector) and never cleared; "Set close model" warning on clients without one (migration 0027). Decided: by close model, not by business type |
 | v1.4.6 | 2026-12-14 | Fix | Today active clients only: Today leaves out paused and churned clients and drops the Paused stage card; the 7 delivery stage cards stay |
 | v1.4.5 | 2026-12-14 | Fix | Ads launch wording: every launch date text says "ads" (Expected ads launch, Ads live since, ads launch chips, filter, bell, history, validation), database errors too (migration 0026), and the Claude connector descriptions; text only, no data change |

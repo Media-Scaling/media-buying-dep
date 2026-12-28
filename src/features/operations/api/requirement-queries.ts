@@ -34,6 +34,9 @@ export function useStageRequirements() {
   return useQuery({ queryKey: stageRequirementKeys.all, queryFn: getStageRequirements });
 }
 
+/** The API returns at most 1000 rows per request and cuts the rest without an error. */
+const PAGE_SIZE = 1000;
+
 /**
  * Requirement rows of the active catalog entries, from client_requirements_scoped
  * (migration 0027: client_requirements plus `applies` for the client's close
@@ -41,19 +44,29 @@ export function useStageRequirements() {
  * rows of archived requirements are never fetched, then joined in
  * joinScopedRequirements (the view has no relationship to embed).
  * Writes still go to client_requirements.
+ *
+ * Without `clientId` (grid, Today, search) only the rows that apply are read.
  */
 async function getScopedRequirements(clientId?: string) {
   const catalog = await getStageRequirements();
   const activeIds = activeRequirements(catalog).map((requirement) => requirement.id);
   if (activeIds.length === 0) return [];
-  let request = supabase
-    .from("client_requirements_scoped")
-    .select("*")
-    .in("requirement_id", activeIds);
-  if (clientId) request = request.eq("client_id", clientId);
-  const { data, error } = await request;
-  if (error) throw error;
-  return joinScopedRequirements((data ?? []) as ScopedClientRequirementRow[], catalog);
+  const rows: ScopedClientRequirementRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const request = supabase
+      .from("client_requirements_scoped")
+      .select("*")
+      .in("requirement_id", activeIds);
+    const { data, error } = await (
+      clientId ? request.eq("client_id", clientId) : request.eq("applies", true)
+    )
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as ScopedClientRequirementRow[]));
+    if ((data ?? []).length < PAGE_SIZE) break;
+  }
+  return joinScopedRequirements(rows, catalog);
 }
 
 /** One client's active requirements in stage order, each with `applies`. */
