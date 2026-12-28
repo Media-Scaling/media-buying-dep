@@ -7,6 +7,7 @@ import {
   normalizeLookupName,
 } from "@/features/portfolio/lookup-lists";
 import type { RequirementStage, StageRequirement } from "../model/requirements";
+import { closeModelScopeError } from "./close-model-scope-queries";
 
 /**
  * Writes to the requirement catalog (stage_requirements). Only admins
@@ -61,12 +62,22 @@ export function useStageRequirementMutations() {
   const refresh = () => invalidateAfterWrite(queryClient, "stage_requirements");
 
   /**
-   * Adds a requirement at the end of a stage. Every client gets it as
-   * "Not started"; no client changes stage. An archived requirement with the
-   * same name is restored instead; an active one is returned as "existing".
+   * Adds a requirement at the end of a stage. The clients of `closeModelIds`
+   * (empty = every close model) get it as "Not started"; no client changes
+   * stage. An archived requirement with the same name is restored instead and
+   * takes the chosen close models; an active one is returned as "existing",
+   * unchanged. `scopeError`: it was added, but applies as it did before.
    */
   const create = useMutation({
-    mutationFn: async ({ stage, name }: { stage: RequirementStage; name: string }) => {
+    mutationFn: async ({
+      stage,
+      name,
+      closeModelIds,
+    }: {
+      stage: RequirementStage;
+      name: string;
+      closeModelIds: string[];
+    }) => {
       const clean = assertName(name);
       const { data, error } = await supabase.rpc("import_stage_requirements", {
         stage,
@@ -75,7 +86,15 @@ export function useStageRequirementMutations() {
       if (error) throw stageRequirementWriteError(error, clean);
       const [result] = (data ?? []) as StageRequirementImportResult[];
       if (!result) throw new LookupWriteError("Nothing was created.", null);
-      return result;
+      // A new requirement starts without tags (every close model).
+      const setScope =
+        result.outcome === "restored" || (result.outcome === "created" && closeModelIds.length > 0);
+      if (!setScope) return { ...result, scopeError: null };
+      const { error: scopeError } = await supabase.rpc("set_requirement_close_models", {
+        p_requirement_id: result.id,
+        p_close_model_ids: closeModelIds,
+      });
+      return { ...result, scopeError: scopeError && closeModelScopeError(scopeError).message };
     },
     onSuccess: refresh,
   });
