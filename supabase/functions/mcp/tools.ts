@@ -50,6 +50,8 @@ export const ONBOARDING_FORMS = ["Filled", "Sent", "Missing Info"] as const;
 const DEFAULT_APP_URL = "https://media-buying-dep-media-scaling.vercel.app";
 const NOT_FOUND = "Client not found or not yours.";
 const DUPLICATE = "A client with this name and company already exists.";
+const CLOSE_MODEL_REQUIRED = "Choose a close model. It decides the client's checklist.";
+const CLOSE_MODEL_NOT_CLEARED = "The close model can't be cleared.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -309,10 +311,10 @@ async function detailsPayload(db: Db, fields: Partial<Record<FieldKey, unknown>>
         break;
       }
       case "close_model": {
+        // Required on create and never cleared (0027): it decides the client's checklist.
         const name = text(value, label, 200);
-        payload["close_model_id"] = name
-          ? pick(await activeList(db, "close_models"), name, label).id
-          : null;
+        if (!name) throw new ToolError(CLOSE_MODEL_NOT_CLEARED);
+        payload["close_model_id"] = pick(await activeList(db, "close_models"), name, label).id;
         break;
       }
       case "crm": {
@@ -616,7 +618,8 @@ export type CreateClientInput = {
   client_partner?: string | null;
   niche?: string | null;
   ticket?: number | string | null;
-  close_model?: string | null;
+  /** Required (0027): name from list_options. It decides the client's checklist. */
+  close_model: string;
   crm?: string | null;
   monthly_ad_budget?: number | string | null;
   ad_account_id?: string | null;
@@ -644,7 +647,7 @@ const CREATE_FIELDS: readonly FieldKey[] = [
  * create_client: same rules as the web New client form. Starts in Onboarding with the
  * default status. A Client Partner is always the new client's Client Partner and sets no
  * Media Buyer; a Media Buyer runs the clients they create; admins and managers set the
- * Media Buyer later in the Hub.
+ * Media Buyer later in the Hub. A close model is required for every role (0027).
  */
 export async function createClient(ctx: ToolContext, input: CreateClientInput) {
   const { db, caller } = ctx;
@@ -655,13 +658,17 @@ export async function createClient(ctx: ToolContext, input: CreateClientInput) {
       ["name", "Name"],
       ["company", "Company"],
       ["offer", "Offer"],
+      ["close_model", "Close model"],
     ] as const
   )
     .filter(([key]) => !String(rest[key] ?? "").trim())
     .map(([, label]) => label);
   const isClientPartner = caller.role === "client_partner";
   if (!isClientPartner && !String(partnerInput ?? "").trim()) missing.push("Client Partner");
-  if (missing.length > 0) throw new ToolError(`Fill in ${missing.join(", ")}.`);
+  if (missing.length > 0) {
+    const closeModelHint = missing.includes("Close model") ? ` ${CLOSE_MODEL_REQUIRED}` : "";
+    throw new ToolError(`Fill in ${missing.join(", ")}.${closeModelHint}`);
+  }
 
   const fields = readFields(rest as Row, CREATE_FIELDS);
   try {

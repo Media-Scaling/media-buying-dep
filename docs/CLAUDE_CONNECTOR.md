@@ -46,15 +46,18 @@ exists.`
 | `get_client` | `client_id` or `name` (name or company; several matches return the ids to choose from) | id, name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, stage, client_partner, media_buyer, links, last_update, expected_launch_date, launched_on, launch_status, days_overdue, created_at, hub_url |
 | `get_client_results` | `client_id` or `name` (as `get_client`); required `from`, `to` (YYYY-MM-DD, inclusive, at most 731 days) | `client` (id, name, company), `period` and `previous_period` (from, to, days), `reports_count` and `days_with_reports` (current, previous), `metrics`: for each of spend, impressions, clicks, page_views, leads, booked_calls, sales, revenue, ctr, cpc, cpl, cost_per_booking, connect_rate, opt_in_rate, booking_rate, close_rate, cost_per_sale, roas: `current`, `previous`, `change_pct`; `units`, `source`, `note` (no reports or partial coverage, else null) |
 | `list_options` | none | `you`, offers, niches, close_models, crms, statuses, onboarding_forms; plus `client_partners` for Media Buyers and above |
-| `create_client` | required `name`, `company`, `offer`; `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `close_model`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links`, `expected_launch_date` | the new client, as `get_client` |
+| `create_client` | required `name`, `company`, `offer`, `close_model` (every role; it decides the client's checklist); `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links`, `expected_launch_date` | the new client, as `get_client` |
 | `update_client` | `client_id`, `fields` with any of: name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on | the updated client, as `get_client` |
 
 Rules:
 
 - Lists take names (case-insensitive), resolved to ids: niche, close model, CRM, status (active
   entries only). Amounts accept `5000` or `"$5,000.00"`. `null` clears an optional field; Name,
-  Company, Offer and Status cannot be cleared.
-- `create_client` follows the web New client form: Name, Company and Offer required, duplicate
+  Company, Offer, Status and Close model cannot be cleared (`The close model can't be cleared.`).
+- `create_client` follows the web New client form: Name, Company, Offer and Close model required
+  (since release v1.5.0, migration `0027`: the close model decides which stage requirements apply
+  to the client; missing returns `Fill in Close model. Choose a close model. It decides the
+  client's checklist.`), duplicate
   name + company refused, stage Onboarding with the default status. A Client Partner is always the
   new client's Client Partner and sets no Media Buyer. A Media Buyer runs the clients they create;
   admins and managers set the Media Buyer later in the Hub.
