@@ -14,6 +14,12 @@ import {
 import { portfolioKeys } from "@/features/portfolio/query-keys";
 import { useClientPartnersWithUserNames } from "@/features/portfolio/client-partners";
 import { useNiches } from "@/features/portfolio/niches";
+import {
+  clientStatusFilterOptions,
+  clientsSummary,
+  matchesClientStageFilter,
+  matchesClientStatusFilter,
+} from "@/features/portfolio/clients-filter-model";
 import { invalidateAfterWrite } from "@/features/data-sync";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -207,11 +213,10 @@ function ClientsPage() {
 
   const rows = useMemo(() => {
     const filtered = (data ?? []).filter(({ client, overview }) => {
-      const clientStatus = clientStatusFor(clientStatuses, client.status_id);
-      if (status && clientStatus?.id !== status) return false;
+      if (!matchesClientStatusFilter(overview, status)) return false;
       if (priority && client.offer !== priority) return false;
       if (!period.matchesClient(client)) return false;
-      if (phase && overview.phase !== phase) return false;
+      if (!matchesClientStageFilter(overview, phase)) return false;
       if (
         search &&
         !`${client.name} ${client.business ?? ""} ${overview.niche_name ?? ""} ${overview.status_name}`
@@ -335,21 +340,8 @@ function ClientsPage() {
     });
   }
 
-  const summary = useMemo(() => {
-    // The list shows every client; the indicators count active accounts only.
-    const all = (data ?? []).filter(({ overview }) => !overview.is_inactive);
-    const pipeline = (data ?? []).filter(({ overview }) => overview.in_pipeline).length;
-    const avg = all.length
-      ? Math.round(all.reduce((s, r) => s + r.overview.assets_pct, 0) / all.length)
-      : 0;
-    return {
-      total: all.length,
-      pipeline,
-      avg,
-      live: all.filter((r) => r.overview.ads_live).length,
-      notStarted: all.filter((r) => r.overview.assets_done === 0).length,
-    };
-  }, [data]);
+  // The big numbers follow the search and the filters, like the list below.
+  const summary = useMemo(() => clientsSummary(rows.map(({ overview }) => overview)), [rows]);
 
   return (
     <div className="space-y-6">
@@ -393,20 +385,20 @@ function ClientsPage() {
         }
         stats={[
           {
-            label: "Active clients",
+            label: "Clients",
             value: String(summary.total),
-            hint: `of ${summary.pipeline} in pipeline, ${summary.pipeline - summary.total} paused`,
+            hint: summary.breakdown,
           },
           {
             label: "Avg. assets approved",
             value: `${summary.avg}%`,
-            hint: "of each client's requirements",
+            hint: summary.basis,
           },
           { label: "Ads live", value: String(summary.live), hint: "stages 5-7" },
           {
             label: "No asset approved",
             value: String(summary.notStarted),
-            hint: "active clients",
+            hint: summary.basis,
           },
         ]}
       />
@@ -441,10 +433,7 @@ function ClientsPage() {
           value={status}
           onChange={setStatus}
           allLabel="All statuses"
-          options={(clientStatuses ?? []).map((clientStatus) => ({
-            value: clientStatus.id,
-            label: `${clientStatus.name}${clientStatus.is_active ? "" : " (archived)"}`,
-          }))}
+          options={clientStatusFilterOptions(clientStatuses)}
         />
         <PillSelect
           label="Offer"

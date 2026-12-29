@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.5.3 (2026-12-29, App speed and client totals). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.5.4 (2026-12-29, All clients filters). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -46,6 +46,7 @@ Current release: none. Last shipped: v1.5.3 (2026-12-29, App speed and client to
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.5.4 | 2026-12-29 | Fix | All clients filters: Status filters by Active, Paused and Churned as the database defines them (by status or stage), plus statuses added in Settings; Stage puts paused clients in Paused, like Pipeline; the big numbers follow the search and filters |
 | v1.5.3 | 2026-12-29 | Fix | App speed and client totals: the close model rule is read once instead of per row (migration 0028; client list about 90 ms to 8 ms, requirements 85 ms to 2 ms); one round trip less on Today, Requirements and search; no repeated refresh after creating a client; screens catch up after the realtime connection drops; client totals say what they count (active, paused, in pipeline) |
 | v1.5.2 | 2026-12-28 | Fix | Requirement change safeguards: the "Applies to" editor names the clients (paused included) that have work on a requirement and would stop seeing it; changing a client's close model names the requirements with work it leaves behind; "Applies to" can be chosen when adding a requirement; Clients > Requirements says when an approval moves a client to the next stage |
 | v1.5.1 | 2026-12-28 | Fix | Requirements screen by close model: Clients > Requirements shows one collapsible block per close model with only its own columns (no "N/A"); new Close model and Stage filters; Approved column and Show filter follow the chosen stage; requirement reads are paged (the API cut them at 1000 rows, also on Today and search) |
