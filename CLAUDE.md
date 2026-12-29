@@ -25,14 +25,14 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.5.4 (2026-12-29, All clients filters). Next: pick the top release of either track.
+Current release: Live funnel data, step 1: Meta connection (feature, In progress since 2026-12-29). Last shipped: v1.5.4 (2026-12-29, All clients filters).
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
 | 1 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
 | 2 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
-| 3 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. On hold 2026-12-28: starts when the first client shares an ad account and its assets with the clients Business Manager (none had). Plan: `docs/PLAN_META_INTEGRATION.md`. |
+| 3 | Live funnel data | In progress | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. Resumed 2026-12-29: a client shared an ad account. First the Meta connection, proven with one account. Plan: `docs/PLAN_META_INTEGRATION.md`. |
 | 4 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
 | 5 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
 | 6 | Report metrics by close model | Idea | - Reports show the metrics of each close model (e-commerce: purchases, ROAS, AOV; lead gen: leads, bookings, close rate) | Split from Requirements by close model on 2026-12-28. |

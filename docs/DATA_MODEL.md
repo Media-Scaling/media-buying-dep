@@ -216,6 +216,10 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   close model rule on insert, update and `import_clients`. Always rolls back. Since `0027` every
   test inserts its clients with a close model, and the three fixtures that reset the requirement
   list also delete every close model tag, so the DB tests need `0027` applied.
+- Meta numbers: `supabase/tests/meta_insights.sql` (section 20) checks reads per role, no API
+  writes, that `replace_meta_insights` is idempotent and refuses rows outside the period, and the
+  imported days (days without ads, the open day, nothing recorded by a refused call). Always rolls
+  back. `npm run test:meta` checks the Meta client and the sync with a fake network and store.
 
 ## 7. `0004` (applied 23/11)
 
@@ -1042,3 +1046,53 @@ caller's role checked first):
 
 **Connector.** `create_client` requires `close_model` for every role (section 17); `update_client`
 refuses `close_model: null`.
+
+## 20. Meta campaign numbers (migration `0029`, not applied yet)
+
+Step 1 of `docs/PLAN_META_INTEGRATION.md`: Meta's daily campaign numbers are stored apart from the
+manual reports. No screen, view or performance function reads them yet.
+
+**Tables.** Read access is the same as `performance_reports` (`private.accessible_client_ids()`);
+nobody writes through the API. A number Meta did not send is `NULL`, never 0.
+
+- `public.meta_connections`: one row per client. `ad_account_id` (as `act_123`), `account_name`,
+  `currency`, `timezone_name`, `status` (`connected` or `error`), `last_error`, `last_attempt_at`,
+  `last_success_at`, and `lead_action_type` / `purchase_action_type`, the Meta events that count for
+  this client (`NULL` until chosen). Compare `ad_account_id` with `clients.ad_account_id`: a client
+  whose ID was removed or changed keeps the old row until the next sync of a new ID.
+- `public.meta_daily_insights`: one row per client, ad account, campaign and day. `spend`,
+  `impressions`, `clicks` (all clicks), `link_clicks`, `landing_page_views`, `actions` (counts by
+  Meta action type, `{"lead": 3}`), `action_values` (money by action type), `synced_at`. Money is in
+  the account's currency. `day` is the day in the ad account's time zone, not the Hub's business day.
+- `public.meta_imported_days`: one row per client, ad account and day read completely from Meta, with
+  or without ads. `day_closed` is `false` when the day was not over in the account's time zone at the
+  time of the read. **To know whether Meta imported a day, read this table, never the presence of
+  rows in `meta_daily_insights`.** Meta can still adjust a closed day for 28 days.
+
+**RPC `replace_meta_insights(p_client_id uuid, p_ad_account_id text, p_since date, p_until date,
+p_closed_through date, p_rows jsonb)`** → `integer` (rows stored). `service_role` only. In one
+transaction it replaces the rows of that client and account in the period (campaigns gone from Meta
+disappear) and records every day of the period as imported, so call it only with a complete read.
+`p_closed_through` is the last day already over in the account's time zone. Errors (`22023`): account
+not like `act_123`, period backwards, over 400 days or in the future, last closed day missing or not
+in the past, rows not an array, a row without campaign or day, a row outside the period. A repeated
+campaign and day fails with `23505`. A refused call changes nothing.
+
+**Edge Function `meta-sync`.** `POST /functions/v1/meta-sync`, no body.
+
+- Caller: an active admin or manager (`Authorization: Bearer <user token>`), or the header
+  `x-meta-sync-secret` with the value of `META_SYNC_SECRET`. Both secrets live in Supabase Vault and
+  are read through `meta_sync_config()` (`0030`, `service_role` only); `npm run meta:store-token`
+  writes them.
+- `200`: `{ synced, failed, clients: [{ client_id, ad_account_id, ok: true, since, until, rows } |
+  { client_id, ad_account_id, ok: false, error }] }`. A client that fails does not stop the others.
+- `401` no valid sign-in or wrong secret; `403` other roles and deactivated users; `405` not `POST`;
+  `503` Meta token not stored; `500` the sync could not start. All are `{ error }`.
+- When the token is invalid or a limit shared by all accounts is reached, it stops calling Meta and
+  records the same error on the remaining clients.
+
+**Manual reports and Meta (decided 2026-12-29, not built yet).** Per client and day: if Meta imported
+the day, Meta is used; otherwise the typed report is used. They are never summed. Imported days are
+locked in the entry form; if Meta later imports a typed day, Meta is used and the typed row is kept.
+Booked calls and sales closed outside the site are always typed until the GHL integration. Every
+number shows its source.

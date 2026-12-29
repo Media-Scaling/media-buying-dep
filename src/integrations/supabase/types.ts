@@ -759,6 +759,231 @@ export type Database = {
         }
         Relationships: []
       }
+      meta_connections: {
+        Row: {
+          account_name: string | null
+          ad_account_id: string
+          client_id: string
+          currency: string | null
+          last_attempt_at: string | null
+          last_error: string | null
+          last_success_at: string | null
+          lead_action_type: string | null
+          purchase_action_type: string | null
+          status: string
+          timezone_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_name?: string | null
+          ad_account_id: string
+          client_id: string
+          currency?: string | null
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_success_at?: string | null
+          lead_action_type?: string | null
+          purchase_action_type?: string | null
+          status: string
+          timezone_name?: string | null
+        }
+        Update: {
+          account_name?: string | null
+          ad_account_id?: string
+          client_id?: string
+          currency?: string | null
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_success_at?: string | null
+          lead_action_type?: string | null
+          purchase_action_type?: string | null
+          status?: string
+          timezone_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_connections_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_connections_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_connections_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_connections_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_connections_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
+      meta_daily_insights: {
+        Row: {
+          action_values: Json | null
+          actions: Json | null
+          ad_account_id: string
+          campaign_id: string
+          campaign_name: string | null
+          clicks: number | null
+          client_id: string
+          day: string
+          impressions: number | null
+          landing_page_views: number | null
+          link_clicks: number | null
+          spend: number | null
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_values?: Json | null
+          actions?: Json | null
+          ad_account_id: string
+          campaign_id: string
+          campaign_name?: string | null
+          clicks?: number | null
+          client_id: string
+          day: string
+          impressions?: number | null
+          landing_page_views?: number | null
+          link_clicks?: number | null
+          spend?: number | null
+          synced_at?: string
+        }
+        Update: {
+          action_values?: Json | null
+          actions?: Json | null
+          ad_account_id?: string
+          campaign_id?: string
+          campaign_name?: string | null
+          clicks?: number | null
+          client_id?: string
+          day?: string
+          impressions?: number | null
+          landing_page_views?: number | null
+          link_clicks?: number | null
+          spend?: number | null
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_daily_insights_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_daily_insights_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_daily_insights_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_daily_insights_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_daily_insights_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
+      meta_imported_days: {
+        Row: {
+          ad_account_id: string
+          client_id: string
+          day: string
+          day_closed: boolean
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ad_account_id: string
+          client_id: string
+          day: string
+          day_closed: boolean
+          synced_at?: string
+        }
+        Update: {
+          ad_account_id?: string
+          client_id?: string
+          day?: string
+          day_closed?: boolean
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_imported_days_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_overview"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_imported_days_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_performance_month_to_date"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_imported_days_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_imported_days_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "my_overdue_launches"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "meta_imported_days_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "operational_group_portfolio"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
       niches: {
         Row: {
           archived_at: string | null
@@ -2095,6 +2320,17 @@ export type Database = {
           stage: Database["public"]["Enums"]["client_phase"]
         }
         Returns: undefined
+      }
+      replace_meta_insights: {
+        Args: {
+          p_ad_account_id: string
+          p_client_id: string
+          p_closed_through: string
+          p_rows: Json
+          p_since: string
+          p_until: string
+        }
+        Returns: number
       }
       set_requirement_close_models: {
         Args: { p_close_model_ids: string[]; p_requirement_id: string }
