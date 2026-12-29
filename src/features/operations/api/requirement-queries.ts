@@ -6,7 +6,6 @@ import { invalidateAfterWrite } from "@/features/data-sync";
 import { applyOptimistic } from "@/features/optimistic-cache";
 import { patchById } from "@/lib/cache-patch";
 import {
-  activeRequirements,
   type ClientRequirement,
   type RequirementStatus,
   type StageRequirement,
@@ -40,23 +39,22 @@ const PAGE_SIZE = 1000;
 /**
  * Requirement rows of the active catalog entries, from client_requirements_scoped
  * (migration 0027: client_requirements plus `applies` for the client's close
- * model; RLS of client_requirements applies). The catalog is read first so
- * rows of archived requirements are never fetched, then joined in
- * joinScopedRequirements (the view has no relationship to embed).
+ * model; RLS of client_requirements applies). The catalog and the rows are read
+ * at the same time (one round trip) and joined in joinScopedRequirements, which
+ * drops archived requirements (the view has no relationship to embed).
  * Writes still go to client_requirements.
  *
  * Without `clientId` (grid, Today, search) only the rows that apply are read.
  */
 async function getScopedRequirements(clientId?: string) {
-  const catalog = await getStageRequirements();
-  const activeIds = activeRequirements(catalog).map((requirement) => requirement.id);
-  if (activeIds.length === 0) return [];
+  const [catalog, rows] = await Promise.all([getStageRequirements(), getScopedRows(clientId)]);
+  return joinScopedRequirements(rows, catalog);
+}
+
+async function getScopedRows(clientId?: string) {
   const rows: ScopedClientRequirementRow[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const request = supabase
-      .from("client_requirements_scoped")
-      .select("*")
-      .in("requirement_id", activeIds);
+    const request = supabase.from("client_requirements_scoped").select("*");
     const { data, error } = await (
       clientId ? request.eq("client_id", clientId) : request.eq("applies", true)
     )
@@ -66,7 +64,7 @@ async function getScopedRequirements(clientId?: string) {
     rows.push(...((data ?? []) as ScopedClientRequirementRow[]));
     if ((data ?? []).length < PAGE_SIZE) break;
   }
-  return joinScopedRequirements(rows, catalog);
+  return rows;
 }
 
 /** One client's active requirements in stage order, each with `applies`. */

@@ -3,7 +3,8 @@ import { ECHO_WINDOW_MS, echoSources, markLocalWrite, sourcesToRefresh } from ".
 import type { DataSource } from "./query-keys.ts";
 
 // A write echoes its own table plus the tables its triggers touch.
-assert.deepEqual([...echoSources(["clients"])], ["clients"]);
+// A new client gets its requirement rows from a trigger.
+assert.deepEqual([...echoSources(["clients"])], ["clients", "client_requirements"]);
 assert.deepEqual([...echoSources(["client_requirements"])].sort(), [
   "client_requirements",
   "clients",

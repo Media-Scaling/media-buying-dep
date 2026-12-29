@@ -90,6 +90,8 @@ const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
  * together (a requirement update also touches its client and may move its
  * stage) are batched. Echoes of this tab's own writes (same source within
  * ECHO_WINDOW_MS) are skipped: invalidateAfterWrite already refreshed them.
+ * Changes made while the connection was down are never delivered, so when it
+ * comes back every source is refreshed once.
  */
 export function useRealtimeSync(enabled = true) {
   const queryClient = useQueryClient();
@@ -113,7 +115,14 @@ export function useRealtimeSync(enabled = true) {
         if (!timer) timer = setTimeout(flush, 250);
       });
     }
-    channel.subscribe();
+    let connectionLost = false;
+    channel.subscribe((status) => {
+      if (status !== "SUBSCRIBED") connectionLost = true;
+      else if (connectionLost) {
+        connectionLost = false;
+        void refreshSources(queryClient, REALTIME_TABLES);
+      }
+    });
 
     return () => {
       if (timer) clearTimeout(timer);

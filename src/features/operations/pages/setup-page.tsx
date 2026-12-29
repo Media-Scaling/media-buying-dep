@@ -37,6 +37,13 @@ type ClientState = "" | "active" | "paused";
 /** The 7 delivery stages, one big number each (Paused is not a stage). */
 const DELIVERY_STAGES = CLIENT_PHASES.filter((phase) => phase !== "Paused");
 
+/** The first big number says which clients it counts. */
+const CLIENT_COUNT_LABEL: Record<ClientState, string> = {
+  "": "Clients",
+  active: "Active clients",
+  paused: "Paused clients",
+};
+
 /** What each Show option keeps, by the client's counts in the chosen stage. */
 const VIEW_FILTER: Record<View, (progress: RowProgress) => boolean> = {
   all: () => true,
@@ -188,7 +195,14 @@ export function SetupPage() {
         eyebrow="Clients"
         title="Requirements"
         description="Every client against the requirements of its close model. Click a cell to change its status."
-        stats={[{ label: "Clients", value: String(filteredRows.length) }, ...stageStats]}
+        stats={[
+          {
+            label: CLIENT_COUNT_LABEL[clientState],
+            value: String(filteredRows.length),
+            hint: `of ${clients.length} in pipeline`,
+          },
+          ...stageStats,
+        ]}
       />
 
       <div className="flex flex-wrap items-center gap-2">
