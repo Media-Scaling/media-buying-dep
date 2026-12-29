@@ -995,6 +995,10 @@ no applicable requirements never auto-advances).
 
 **Reads.**
 
+Since `0028` these views read the tags once and join them, instead of calling
+`private.requirement_applies()` per row (85 ms down to 2 ms on the grid). Same rule: change both
+together. The auto-advance trigger still uses the function.
+
 - `public.client_requirements_scoped` (`security_invoker`, so the `client_requirements` RLS
   applies): every column of `client_requirements` plus `applies boolean`. Read only; writes go
   to `client_requirements`.

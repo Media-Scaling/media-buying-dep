@@ -338,11 +338,13 @@ function ClientsPage() {
   const summary = useMemo(() => {
     // The list shows every client; the indicators count active accounts only.
     const all = (data ?? []).filter(({ overview }) => !overview.is_inactive);
+    const pipeline = (data ?? []).filter(({ overview }) => overview.in_pipeline).length;
     const avg = all.length
       ? Math.round(all.reduce((s, r) => s + r.overview.assets_pct, 0) / all.length)
       : 0;
     return {
       total: all.length,
+      pipeline,
       avg,
       live: all.filter((r) => r.overview.ads_live).length,
       notStarted: all.filter((r) => r.overview.assets_done === 0).length,
@@ -393,14 +395,18 @@ function ClientsPage() {
           {
             label: "Active clients",
             value: String(summary.total),
-            hint: "paused and churn excluded",
+            hint: `of ${summary.pipeline} in pipeline, ${summary.pipeline - summary.total} paused`,
           },
-          { label: "Avg. assets approved", value: `${summary.avg}%`, hint: "of 9 assets" },
+          {
+            label: "Avg. assets approved",
+            value: `${summary.avg}%`,
+            hint: "of each client's requirements",
+          },
           { label: "Ads live", value: String(summary.live), hint: "stages 5-7" },
           {
             label: "No asset approved",
             value: String(summary.notStarted),
-            hint: "0 of 9 approved",
+            hint: "active clients",
           },
         ]}
       />

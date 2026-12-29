@@ -25,14 +25,14 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.5.2 (2026-12-28, Requirement change safeguards). Next: pick the top release of either track.
+Current release: none. Last shipped: v1.5.3 (2026-12-29, App speed and client totals). Next: pick the top release of either track.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
 | 1 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
 | 2 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
-| 3 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. |
+| 3 | Live funnel data | Idea | - Automatic Meta connection (live campaign data)<br>- CPs see funnel data (GHL + Meta) in real time<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Depends on the new Meta BM with client accounts in it, a GHL integration and Roles and access. Jesiel promised leadership to open the Hub to the whole company, mainly CPs. Was F1 + F2 + F3. On hold 2026-12-28: starts when the first client shares an ad account and its assets with the clients Business Manager (none had). Plan: `docs/PLAN_META_INTEGRATION.md`. |
 | 4 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
 | 5 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
 | 6 | Report metrics by close model | Idea | - Reports show the metrics of each close model (e-commerce: purchases, ROAS, AOV; lead gen: leads, bookings, close rate) | Split from Requirements by close model on 2026-12-28. |
@@ -46,6 +46,7 @@ Current release: none. Last shipped: v1.5.2 (2026-12-28, Requirement change safe
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.5.3 | 2026-12-29 | Fix | App speed and client totals: the close model rule is read once instead of per row (migration 0028; client list about 90 ms to 8 ms, requirements 85 ms to 2 ms); one round trip less on Today, Requirements and search; no repeated refresh after creating a client; screens catch up after the realtime connection drops; client totals say what they count (active, paused, in pipeline) |
 | v1.5.2 | 2026-12-28 | Fix | Requirement change safeguards: the "Applies to" editor names the clients (paused included) that have work on a requirement and would stop seeing it; changing a client's close model names the requirements with work it leaves behind; "Applies to" can be chosen when adding a requirement; Clients > Requirements says when an approval moves a client to the next stage |
 | v1.5.1 | 2026-12-28 | Fix | Requirements screen by close model: Clients > Requirements shows one collapsible block per close model with only its own columns (no "N/A"); new Close model and Stage filters; Approved column and Show filter follow the chosen stage; requirement reads are paged (the API cut them at 1000 rows, also on Today and search) |
 | v1.5.0 | 2026-12-28 | Feature | Requirements by close model: each stage requirement applies to all close models or only to chosen ones ("Applies to" in Settings, admins); checklists, stage progress, counts and auto-advance use only the requirements of the client's close model; a new close model can copy the requirements of another; close model required on new clients (Hub, CSV import and Claude connector) and never cleared; "Set close model" warning on clients without one (migration 0027). Decided: by close model, not by business type |

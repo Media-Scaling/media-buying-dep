@@ -80,7 +80,11 @@ function PipelinePage() {
         title="Pipeline"
         description="One column per delivery stage, earliest expected ads launch first. Open a card to update the client."
         stats={[
-          { label: "In pipeline", value: String(pipeline.length) },
+          {
+            label: "In pipeline",
+            value: String(pipeline.length),
+            hint: `${pipeline.length - paused} active, ${paused} paused`,
+          },
           { label: "Building", value: String(building), hint: "stages 1-4" },
           { label: "Ads live", value: String(live), hint: "stages 5-7" },
           { label: "Paused", value: String(paused) },

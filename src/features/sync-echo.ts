@@ -16,10 +16,12 @@ export const ECHO_WINDOW_MS = 2_000;
  * - a requirement change moves clients.last_update and may advance the stage (0014);
  * - a run change touches its client (0018, 0019);
  * - creating a test for a client also starts a run (0017);
+ * - a new client gets its requirement rows (0014);
  * - a catalog requirement is added to (or restored for) every client (0014).
  * Their cache roots are already covered by the source's own invalidation.
  */
 export const WRITE_ECHOES: Partial<Record<DataSource, readonly DataSource[]>> = {
+  clients: ["client_requirements"],
   client_requirements: ["clients"],
   ad_test_runs: ["clients"],
   ad_tests: ["ad_test_runs", "clients"],
