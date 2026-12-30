@@ -41,7 +41,8 @@ on hold.
    - Database: a new table with Meta numbers per client, day and campaign, separate from the manual
      reports. Typed numbers are never overwritten. Built in step 1 below.
    - The rule per client and day (see Decided), in the database.
-   - A Supabase function syncs and logs errors per client. Built in step 1 below; its schedule is not.
+   - A Supabase function syncs and logs errors per client. Built in step 1 below, scheduled in
+     step 3.
    - The entry form locks the days Meta imported.
    - Reports, Results and Overview show the source and the last update; the client page shows
      whether the account is connected. The Claude connector returns the same numbers.
@@ -73,7 +74,7 @@ To confirm with the first real account:
 - Meta leaves archived and deleted campaigns out by default, which would erase their past spend from
   the Hub, so the request asks for every campaign status. Check that an archived campaign appears.
 
-## Step 2: use the numbers (written 2026-12-29, not applied or deployed yet)
+## Step 2: use the numbers (shipped 2026-12-29, v1.6.0)
 
 - Migration `0031`: the rule per client and day, `performance_day_sources`, `client_meta_status` and
   `set_meta_events`. Rules in `docs/DATA_MODEL.md` section 20.
@@ -82,7 +83,17 @@ To confirm with the first real account:
 - The Claude connector says when a number comes from Meta and treats a day imported from Meta as data.
 - Tests: `supabase/tests/meta_results.sql` (rolled back) and `npm run test:meta`.
 
-To go live, in this order: apply `0031`; deploy `meta-sync` and `mcp`; then the front.
+## Step 3: automatic sync (shipped 2026-12-29, v1.7.0)
+
+- Migration `0032`: every hour the database calls `meta-sync`, which reads every client that is not
+  churned and has an Ad account ID.
+- The token belongs to an admin system user of the clients Business Manager. It reads the accounts
+  clients shared without being assigned to each one, so a new client needs only two things: the
+  account shared with the Business Manager and its ID on the client's profile.
+- Decided 2026-12-29: the Ad account ID on the profile is the only link between a client and an
+  account. Names are not compared.
+- The Hub only sends GET requests to Meta. If the token leaks, revoke it in the Business Manager and
+  store a new one with `npm run meta:store-token`.
 
 ## Meta access rules (read 2026-12-28, check again before starting)
 
@@ -103,8 +114,7 @@ Source: https://developers.facebook.com/docs/marketing-api/get-started/authoriza
 ## Open decisions
 
 1. Is the Business Manager verified, and does it have an app?
-2. Sync every hour, with a "Sync now" button? Recommended: yes.
-3. Which account to test with?
+2. Which account to test with?
 
 Decided 2026-12-29: the current day counts as imported once it was read. Only the client's current ad
 account counts.
@@ -113,8 +123,6 @@ account counts.
 
 Three months of one client's account (67 campaign days): spend, impressions and link clicks were the same as
 Meta's account total. The app still has limited access and could read a client's account; App Review is
-still needed for production use. That account has no lead or purchase events yet. The first token was
-created on 2026-12-29: if it lasts 60 days, create a new one before the end of February 2027 and run
-`npm run meta:store-token` again.
+still needed for production use. That account has no lead or purchase events yet.
 
 This repository is public: never write client names, account ids or client numbers here.
