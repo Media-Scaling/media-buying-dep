@@ -199,8 +199,8 @@ function mapError(body: unknown, httpStatus: number, redact: (text: string) => s
   ) {
     return failure(
       "permission",
-      "No access to this ad account. Check the ID, and that the account is shared with the " +
-        "Business Manager and assigned to the system user with ads_read.",
+      "No access to this ad account. Check the Ad account ID on the client's profile, and that the " +
+        "client shared the account with the Business Manager.",
       code,
     );
   }
