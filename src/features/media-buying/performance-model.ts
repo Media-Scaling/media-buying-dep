@@ -65,6 +65,11 @@ export type PerformanceTotals = PerformanceMetrics & {
   covered_to: string | null;
 };
 
+/** Something was reported or imported. Days Meta covers have no typed report. */
+export function hasPeriodData(totals: Pick<PerformanceTotals, "report_count" | "covered_days">) {
+  return totals.report_count > 0 || totals.covered_days > 0;
+}
+
 export type PeriodCoverage = {
   days: number;
   coveredDays: number;
@@ -72,7 +77,7 @@ export type PeriodCoverage = {
   clientsWithData: number;
   /** Sum over clients of the days each one has reported. */
   coveredClientDays: number;
-  /** No report at all in the period. */
+  /** No data at all in the period, typed or from Meta. */
   isEmpty: boolean;
   /**
    * Some client that reported in the period has days without data (or some day
@@ -360,12 +365,12 @@ export function toClientPerformance(row: Raw): ClientPerformance {
     current: {
       ...current,
       days,
-      isPartial: current.report_count > 0 && current.covered_days < days,
+      isPartial: hasPeriodData(current) && current.covered_days < days,
     },
     previous: previous && {
       ...previous,
       days: compareDays ?? 0,
-      isPartial: previous.report_count > 0 && previous.covered_days < (compareDays ?? 0),
+      isPartial: hasPeriodData(previous) && previous.covered_days < (compareDays ?? 0),
     },
   };
 }

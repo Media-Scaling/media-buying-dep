@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { accountManagersQuery } from "./management/queries";
+import { clientMetaStatusQuery } from "./media-buying/meta-queries";
 import {
   clientRequirementsQuery,
   requirementGridQuery,
@@ -48,13 +49,15 @@ export function prefetchClientsList(queryClient: QueryClient) {
 /**
  * Client page: the row (from the cached list when there is one), and, in the
  * same round trip, everything the Overview tab needs that only depends on the
- * client id: requirements, ad test runs, statuses, owners and the four lists.
+ * client id: requirements, ad test runs, Meta connection, statuses, owners and the
+ * four lists.
  */
 export function prefetchClientPage(queryClient: QueryClient, clientId: string) {
   if (!clientId) return;
   void queryClient.prefetchQuery(clientOverviewRowQuery(queryClient, clientId));
   void queryClient.prefetchQuery(clientRequirementsQuery(clientId));
   void queryClient.prefetchQuery(clientAdTestRunsQuery(clientId));
+  void queryClient.prefetchQuery(clientMetaStatusQuery(clientId));
   void queryClient.prefetchQuery(clientStatusesQuery());
   void queryClient.prefetchQuery(accountManagersQuery());
   void queryClient.prefetchQuery(clientPartnersQuery());

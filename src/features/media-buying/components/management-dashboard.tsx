@@ -6,6 +6,7 @@ import { FunnelChart } from "@/components/app/funnel-chart";
 import { MetricDelta } from "@/components/app/metric-delta";
 import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { SourceLabel } from "@/components/app/source-label";
 import { StatCard, StatGrid } from "@/components/app/stat-card";
 import { toneClass } from "@/components/app/status-tone";
 import { compareLabel, type PeriodState } from "@/components/app/use-period-state";
@@ -21,6 +22,9 @@ import {
   metricInfo,
 } from "../period-display";
 import type { DashboardClientKey, DashboardPeriod, DashboardResultKey } from "../performance-model";
+import { useClientOverview } from "@/features/portfolio/queries";
+import { periodSource, sumMetaPeriods } from "../meta-model";
+import { useMetaPeriod } from "../meta-queries";
 import { useManagementDashboard } from "../queries";
 
 const CLIENT_CARDS: Array<{ key: DashboardClientKey; label: string; hint: string }> = [
@@ -58,6 +62,9 @@ export function ManagementDashboard({
     ...period.filters,
     activeOnly: false,
   });
+  const metaInScope = useMetaPeriodInScope(period);
+  // While another period loads, the numbers on screen are still the old period's.
+  const meta = query.isPlaceholderData ? null : metaInScope;
 
   if (query.isPending) return <ManagementDashboardSkeleton />;
   if (query.isError || !query.data)
@@ -74,8 +81,19 @@ export function ManagementDashboard({
   const { current, previous } = query.data;
   const currentLabel = formatRangeLabel(period.range, period.currentYear);
   const previousLabel = period.compare && previous ? compareLabel(period) : null;
-  const coverage = dashboardCoverageText(current);
-  const empty = current.reportCount === 0 || current.coverage.isEmpty;
+  const coverage = dashboardCoverageText({ ...current, fromMeta: Boolean(meta?.metaDays) });
+  const empty = current.coverage.isEmpty;
+  const source =
+    meta && !empty ? (
+      <SourceLabel
+        source={periodSource({
+          metaDays: meta.metaDays,
+          coveredDays: current.coverage.coveredClientDays,
+          reportCount: current.reportCount,
+        })}
+        lastSuccessAt={meta.lastSuccessAt}
+      />
+    ) : null;
 
   return (
     <div className={cn("space-y-6", query.isFetching && "opacity-70")}>
@@ -89,7 +107,12 @@ export function ManagementDashboard({
         <div id="dashboard-results">
           <SectionTitle
             title="Results"
-            aside={<PeriodLegend current={currentLabel} previous={previousLabel} />}
+            aside={
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {source}
+                <PeriodLegend current={currentLabel} previous={previousLabel} />
+              </div>
+            }
           />
         </div>
         {empty ? (
@@ -165,6 +188,24 @@ export function ManagementDashboard({
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Meta days and oldest update of the clients in the dashboard's scope. null
+ * while it is not known: the dashboard then shows no source.
+ */
+function useMetaPeriodInScope(period: PeriodState) {
+  const { data: byClient } = useMetaPeriod(period.range);
+  const { data: clients } = useClientOverview();
+  if (!byClient) return null;
+  if (byClient.size === 0) return sumMetaPeriods([]);
+  if (!clients) return null;
+  return sumMetaPeriods(
+    clients.flatMap((client) => {
+      const entry = period.matchesClient(client) ? byClient.get(client.client_id) : undefined;
+      return entry ? [entry] : [];
+    }),
   );
 }
 

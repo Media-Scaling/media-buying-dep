@@ -3,12 +3,19 @@ import { ChevronDown, FileText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { getReportCampaigns, useClientReports } from "@/features/media-buying/queries";
+import {
+  getReportCampaigns,
+  useClientReports,
+  usePerformanceByClient,
+} from "@/features/media-buying/queries";
+import { NOT_SENT_HINT, reportEntryPlan } from "@/features/media-buying/meta-model";
+import { useClientDaySources } from "@/features/media-buying/meta-queries";
 import {
   describeReportOverlap,
   findReportForPeriod,
   matchReportPeriodPreset,
   metricsToInputs,
+  metricValueToInput,
   parseReportMetricInputs,
   previewReportMetrics,
   REPORT_METRIC_FIELDS,
@@ -117,7 +124,6 @@ export function ClientPerformance({
   const loadRequest = useRef(0);
   const startRef = useRef<HTMLInputElement>(null);
   const coverage = useMemo(() => reportCoverage(data ?? []), [data]);
-  const calculated = previewReportMetrics(previewInputs(metrics));
   const openedOnLoad = useRef(false);
 
   const periodStart = parseUsDate(startInput);
@@ -131,6 +137,40 @@ export function ClientPerformance({
       : null;
   const dateError = startError ?? endError ?? rangeError;
   const notices = showForm ? describeReportOverlap(reports, periodStart, periodEnd) : [];
+
+  // Days Meta imported (0031): a period it covers completely locks the fields it gives.
+  const entryRange =
+    showForm && periodStart && periodEnd && periodEnd >= periodStart
+      ? { from: periodStart, to: periodEnd }
+      : null;
+  const daySources = useClientDaySources(clientId, entryRange);
+  const plan = reportEntryPlan({
+    periodStart: entryRange?.from ?? null,
+    periodEnd: entryRange?.to ?? null,
+    ...daySources,
+  });
+  const importedQuery = usePerformanceByClient(
+    { range: entryRange ?? { from: "", to: "" }, clientIds: [clientId] },
+    plan.locked.size > 0,
+  );
+  // Never show the previous period's numbers in a locked field.
+  const imported = importedQuery.isPlaceholderData
+    ? null
+    : (importedQuery.data?.find((row) => row.client_id === clientId)?.current ?? null);
+  const shownMetrics: ReportMetricInputs = { ...metrics };
+  for (const field of REPORT_METRIC_FIELDS) {
+    if (plan.locked.has(field.key)) {
+      shownMetrics[field.key] = metricValueToInput(field, imported?.[field.key]);
+    }
+  }
+  const calculated = previewReportMetrics(previewInputs(shownMetrics));
+  const fieldNote = (key: ReportMetricKey) =>
+    plan.locked.has(key) ? "Imported from Meta" : plan.notSent.has(key) ? NOT_SENT_HINT : undefined;
+  const importedPlaceholder = importedQuery.isError
+    ? "Couldn't load"
+    : importedQuery.isPending || importedQuery.isPlaceholderData
+      ? "Loading..."
+      : "No data";
 
   function setMetric(key: ReportMetricKey, value: string) {
     setMetrics((current) => ({ ...current, [key]: value }));
@@ -267,10 +307,19 @@ export function ClientPerformance({
       setError((periodError as Error).message);
       return;
     }
-    let reportValues: ReportMetricValues;
+    let reportValues: Partial<ReportMetricValues>;
     let campaignValues: Array<CampaignDraft & Record<"parsed", ReportMetricValues>>;
     try {
-      reportValues = parseReportMetricInputs(metrics);
+      // Locked fields are left out, so a number typed before Meta imported the days is kept.
+      reportValues = Object.fromEntries(
+        Object.entries(
+          parseReportMetricInputs(
+            Object.fromEntries(
+              Object.entries(metrics).filter(([key]) => !plan.locked.has(key as ReportMetricKey)),
+            ),
+          ),
+        ).filter(([key]) => !plan.locked.has(key as ReportMetricKey)),
+      );
       campaignValues = campaigns
         .filter((campaign) => campaign.campaign_name.trim())
         .map((campaign, index) => ({
@@ -285,7 +334,7 @@ export function ClientPerformance({
     setSaving(true);
     setError(null);
     // Same client and exact period updates the saved row (unique client_id, period,
-    // period_end); every metric is sent, so emptied fields become NULL.
+    // period_end); every editable metric is sent, so emptied fields become NULL.
     const { data: saved, error: err } = await supabase
       .from("performance_reports")
       .upsert(
@@ -444,7 +493,18 @@ export function ClientPerformance({
               </p>
             )}
 
-            <div aria-live="polite" className={cn("space-y-2", notices.length > 0 && "mt-3")}>
+            <div
+              aria-live="polite"
+              className={cn("space-y-2", (plan.notice || notices.length > 0) && "mt-3")}
+            >
+              {plan.notice && (
+                <div className="rounded-lg bg-info-soft px-3 py-2 text-[13px] leading-snug">
+                  <p className="font-semibold text-foreground">{plan.notice.title}</p>
+                  {plan.notice.detail && (
+                    <p className="mt-0.5 text-muted-foreground">{plan.notice.detail}</p>
+                  )}
+                </div>
+              )}
               {notices.map((notice) => (
                 <div
                   key={`${notice.kind}-${notice.title}`}
@@ -464,8 +524,14 @@ export function ClientPerformance({
                   key={field.key}
                   label={field.label}
                   format={fieldFormat(field)}
-                  value={metrics[field.key] ?? ""}
-                  placeholder={METRIC_PLACEHOLDERS[field.key]}
+                  value={shownMetrics[field.key] ?? ""}
+                  placeholder={
+                    plan.locked.has(field.key)
+                      ? importedPlaceholder
+                      : METRIC_PLACEHOLDERS[field.key]
+                  }
+                  readOnly={plan.locked.has(field.key)}
+                  note={fieldNote(field.key)}
                   onChange={(value) => setMetric(field.key, value)}
                 />
               ))}
@@ -487,8 +553,14 @@ export function ClientPerformance({
                   key={field.key}
                   label={field.label}
                   format={fieldFormat(field)}
-                  value={metrics[field.key] ?? ""}
-                  placeholder={METRIC_PLACEHOLDERS[field.key]}
+                  value={shownMetrics[field.key] ?? ""}
+                  placeholder={
+                    plan.locked.has(field.key)
+                      ? importedPlaceholder
+                      : METRIC_PLACEHOLDERS[field.key]
+                  }
+                  readOnly={plan.locked.has(field.key)}
+                  note={fieldNote(field.key)}
                   onChange={(value) => setMetric(field.key, value)}
                 />
               ))}
@@ -640,6 +712,7 @@ export function ClientPerformance({
       )}
       {reports.length > 0 && (
         <ReportHistoryTable
+          clientId={clientId}
           reports={reports}
           coverage={coverage}
           expanded={expanded}

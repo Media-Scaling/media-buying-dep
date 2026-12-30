@@ -42,6 +42,7 @@ export type DataSource =
   | "niches"
   | "close_models"
   | "crms"
+  | "meta"
   | "team";
 
 /**
@@ -64,6 +65,8 @@ export type DataSource =
  * - Client Partner and niche names (0007), close model and CRM names (0012)
  *   come from their lists through client_overview, so a rename refreshes every
  *   screen that shows clients.
+ * - meta is a sync or an event choice made here: it changes the connection, the
+ *   day sources and every total, month to date in client_overview included.
  */
 export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[]>> = {
   clients: [portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
@@ -88,6 +91,7 @@ export const INVALIDATION_MAP: Record<DataSource, ReadonlyArray<readonly string[
   niches: [nicheKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   close_models: [closeModelKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
   crms: [crmKeys.all, portfolioKeys.all, operationsKeys.all, mediaBuyingKeys.all],
+  meta: [mediaBuyingKeys.all, portfolioKeys.all],
   team: [managementKeys.all, portfolioKeys.all],
 };
 

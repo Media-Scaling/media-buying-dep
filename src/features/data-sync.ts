@@ -68,7 +68,9 @@ export function invalidateAfterWrite(
   return new Promise<void>((resolve) => localWaiters.push(resolve));
 }
 
-const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team">> = [
+// "meta" is left out: its tables are not in the realtime publication, and asking for
+// one that is missing can fail the whole channel.
+const REALTIME_TABLES: ReadonlyArray<Exclude<DataSource, "team" | "meta">> = [
   "clients",
   "client_requirements",
   "stage_requirements",

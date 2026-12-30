@@ -37,6 +37,7 @@ export function NumberMaskInput({
   "aria-required"?: boolean | undefined;
   className?: string | undefined;
   disabled?: boolean | undefined;
+  readOnly?: boolean | undefined;
   autoFocus?: boolean | undefined;
   onKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
   onBlur?: ((event: FocusEvent<HTMLInputElement>) => void) | undefined;
@@ -63,12 +64,17 @@ export function MetricInput({
   value,
   placeholder,
   format,
+  readOnly = false,
+  note,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder?: string | undefined;
   format: MetricInputFormat;
+  readOnly?: boolean;
+  /** Small text under the field. */
+  note?: string | undefined;
   onChange: (v: string) => void;
 }) {
   const id = useId();
@@ -81,7 +87,15 @@ export function MetricInput({
         value={value}
         placeholder={placeholder}
         onChange={onChange}
+        readOnly={readOnly}
+        aria-describedby={note ? `${id}-note` : undefined}
+        className={readOnly ? "bg-fill dark:bg-fill" : undefined}
       />
+      {note && (
+        <p id={`${id}-note`} className="text-xs text-muted-foreground">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
