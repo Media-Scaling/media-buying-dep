@@ -46,7 +46,7 @@ on hold.
    - Reports, Results and Overview show the source and the last update; the client page shows
      whether the account is connected. The Claude connector returns the same numbers.
 
-## Step 1: read and store (written 2026-12-29, not applied or deployed yet)
+## Step 1: read and store (applied and deployed 2026-12-29)
 
 Nothing on screen changes. The manual reports and the performance functions are untouched.
 
@@ -73,6 +73,17 @@ To confirm with the first real account:
 - Meta leaves archived and deleted campaigns out by default, which would erase their past spend from
   the Hub, so the request asks for every campaign status. Check that an archived campaign appears.
 
+## Step 2: use the numbers (written 2026-12-29, not applied or deployed yet)
+
+- Migration `0031`: the rule per client and day, `performance_day_sources`, `client_meta_status` and
+  `set_meta_events`. Rules in `docs/DATA_MODEL.md` section 20.
+- `meta-sync` syncs every client at once (4 accounts at a time) or one client, lists the accounts the
+  token can read and accepts calls from the Hub's own origin.
+- The Claude connector says when a number comes from Meta and treats a day imported from Meta as data.
+- Tests: `supabase/tests/meta_results.sql` (rolled back) and `npm run test:meta`.
+
+To go live, in this order: apply `0031`; deploy `meta-sync` and `mcp`; then the front.
+
 ## Meta access rules (read 2026-12-28, check again before starting)
 
 Source: https://developers.facebook.com/docs/marketing-api/get-started/authorization/
@@ -94,8 +105,9 @@ Source: https://developers.facebook.com/docs/marketing-api/get-started/authoriza
 1. Is the Business Manager verified, and does it have an app?
 2. Sync every hour, with a "Sync now" button? Recommended: yes.
 3. Which account to test with?
-4. Does the current day, imported but not closed, count as imported for the rule and the form lock?
-5. If a client changes ad account, which account's numbers count on the days both have?
+
+Decided 2026-12-29: the current day counts as imported once it was read. Only the client's current ad
+account counts.
 
 ## Proven with one account (2026-12-29)
 

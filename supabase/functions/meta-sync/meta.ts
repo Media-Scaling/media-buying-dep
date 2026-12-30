@@ -91,6 +91,8 @@ export type FetchLike = (
 
 export type MetaClient = {
   getAccount(accountId: string): Promise<MetaResult<MetaAccount>>;
+  /** Every ad account the token can read. All pages or an error. */
+  listAccounts(): Promise<MetaResult<MetaAccount[]>>;
   /** Daily rows per campaign, both dates (YYYY-MM-DD) included. All pages or an error. */
   getDailyInsights(
     accountId: string,
@@ -265,6 +267,16 @@ function toInsight(row: unknown, since: string, until: string): DailyInsight | n
   };
 }
 
+const ACCOUNT_FIELDS = "name,currency,timezone_name,account_status";
+
+const toAccount = (id: string, row: Json): MetaAccount => ({
+  id,
+  name: textOrNull(row["name"]),
+  currency: textOrNull(row["currency"]),
+  timezone_name: textOrNull(row["timezone_name"]),
+  account_status: numberOrNull(row["account_status"]),
+});
+
 export function createMetaClient(options: {
   token: string;
   fetch: FetchLike;
@@ -315,24 +327,59 @@ export function createMetaClient(options: {
     return result;
   }
 
+  /** Every item of a list, following Meta's paging. A failed page fails the whole read. */
+  async function getAllPages(firstUrl: string): Promise<MetaResult<unknown[]>> {
+    const items: unknown[] = [];
+    const visited = new Set<string>();
+    let url: string | null = firstUrl;
+    while (url !== null) {
+      if (visited.has(url) || visited.size >= MAX_PAGES) {
+        return failure("other", "Meta's list of results did not end. Nothing was saved.");
+      }
+      visited.add(url);
+      const page: MetaResult<Json> = await get(url);
+      if (!page.ok) return page;
+      const data = page.data["data"];
+      if (!Array.isArray(data)) {
+        return failure("other", "Meta sent an answer the Hub cannot read.");
+      }
+      items.push(...data);
+      const paging = page.data["paging"];
+      const next = isObject(paging) ? paging["next"] : undefined;
+      if (next === undefined || next === null) {
+        url = null;
+      } else {
+        url = typeof next === "string" ? safeNextUrl(next) : null;
+        if (url === null) {
+          return failure("other", "Meta sent a next-page link outside its API. Not followed.");
+        }
+      }
+    }
+    return { ok: true, data: items };
+  }
+
   return {
     async getAccount(accountId) {
       const id = normalizeAccountId(accountId);
       if (!id.ok) return id;
-      const result = await get(
-        `${GRAPH_ROOT}/${id.data}?fields=name,currency,timezone_name,account_status`,
-      );
+      const result = await get(`${GRAPH_ROOT}/${id.data}?fields=${ACCOUNT_FIELDS}`);
       if (!result.ok) return result;
-      return {
-        ok: true,
-        data: {
-          id: id.data,
-          name: textOrNull(result.data["name"]),
-          currency: textOrNull(result.data["currency"]),
-          timezone_name: textOrNull(result.data["timezone_name"]),
-          account_status: numberOrNull(result.data["account_status"]),
-        },
-      };
+      return { ok: true, data: toAccount(id.data, result.data) };
+    },
+
+    async listAccounts() {
+      const query = new URLSearchParams({ fields: ACCOUNT_FIELDS, limit: String(PAGE_SIZE) });
+      const items = await getAllPages(`${GRAPH_ROOT}/me/adaccounts?${query}`);
+      if (!items.ok) return items;
+      const accounts = new Map<string, MetaAccount>();
+      for (const item of items.data) {
+        const id = isObject(item) ? normalizeAccountId(textOrNull(item["id"]) ?? "") : null;
+        if (!isObject(item) || !id?.ok) {
+          return failure("other", "Meta sent an ad account the Hub cannot read.");
+        }
+        accounts.set(id.data, toAccount(id.data, item));
+      }
+      return { ok: true, data: [...accounts.values()] };
     },
 
     async getDailyInsights(accountId, since, until) {
@@ -353,36 +400,14 @@ export function createMetaClient(options: {
         limit: String(PAGE_SIZE),
       });
 
+      const items = await getAllPages(`${GRAPH_ROOT}/${id.data}/insights?${query}`);
+      if (!items.ok) return items;
       // Keyed by campaign and day: a row repeated across pages counts once.
       const rows = new Map<string, DailyInsight>();
-      const visited = new Set<string>();
-      let url: string | null = `${GRAPH_ROOT}/${id.data}/insights?${query}`;
-      while (url !== null) {
-        if (visited.has(url) || visited.size >= MAX_PAGES) {
-          return failure("other", "Meta's list of results did not end. Nothing was saved.");
-        }
-        visited.add(url);
-        const page: MetaResult<Json> = await get(url);
-        if (!page.ok) return page;
-        const data = page.data["data"];
-        if (!Array.isArray(data)) {
-          return failure("other", "Meta sent an answer the Hub cannot read.");
-        }
-        for (const item of data) {
-          const insight = toInsight(item, since, until);
-          if (!insight) return failure("other", "Meta sent a result row the Hub cannot read.");
-          rows.set(`${insight.campaign_id}|${insight.day}`, insight);
-        }
-        const paging = page.data["paging"];
-        const next = isObject(paging) ? paging["next"] : undefined;
-        if (next === undefined || next === null) {
-          url = null;
-        } else {
-          url = typeof next === "string" ? safeNextUrl(next) : null;
-          if (url === null) {
-            return failure("other", "Meta sent a next-page link outside its API. Not followed.");
-          }
-        }
+      for (const item of items.data) {
+        const insight = toInsight(item, since, until);
+        if (!insight) return failure("other", "Meta sent a result row the Hub cannot read.");
+        rows.set(`${insight.campaign_id}|${insight.day}`, insight);
       }
       return { ok: true, data: [...rows.values()] };
     },

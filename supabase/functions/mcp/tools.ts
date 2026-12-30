@@ -786,7 +786,7 @@ export async function updateClient(ctx: ToolContext, clientId: string, input: Ro
 
 /**
  * Metrics of get_client_results, in output order, with their unit. Names are the columns of
- * public.performance_by_client (migrations 0008, 0009, 0015); the formulas live there
+ * public.performance_by_client (migrations 0008, 0009, 0015, 0031); the formulas live there
  * (docs/DATA_MODEL.md sections 3, 10 and 14.2), never here.
  */
 export const RESULT_METRICS = {
@@ -925,14 +925,15 @@ export async function getClientResults(
       current: num(row["report_count"]) ?? 0,
       previous: num(row["compare_report_count"]) ?? 0,
     };
-    const daysWithReports = {
+    // A day has data when a report was logged or Meta imported it (migration 0031).
+    const daysWithData = {
       current: num(row["covered_days"]) ?? 0,
       previous: num(row["compare_covered_days"]) ?? 0,
     };
     const metrics = {} as Record<ResultMetric, MetricResult>;
     for (const key of Object.keys(RESULT_METRICS) as ResultMetric[]) {
-      const current = reports.current > 0 ? num(row[key]) : null;
-      const previous = reports.previous > 0 ? num(row[`compare_${key}`]) : null;
+      const current = daysWithData.current > 0 ? num(row[key]) : null;
+      const previous = daysWithData.previous > 0 ? num(row[`compare_${key}`]) : null;
       metrics[key] = { current, previous, change_pct: changePct(current, previous) };
     }
 
@@ -944,11 +945,11 @@ export async function getClientResults(
       end: string,
       prefix: string,
     ) => {
-      if (reports[which] === 0) {
-        notes.push(`${prefix}No reports logged for ${label} between ${start} and ${end}.`);
-      } else if (daysWithReports[which] < periodDays[which]) {
+      if (daysWithData[which] === 0) {
+        notes.push(`${prefix}No data for ${label} between ${start} and ${end}.`);
+      } else if (daysWithData[which] < periodDays[which]) {
         notes.push(
-          `${prefix}Partial: reports cover ${daysWithReports[which]} of ${periodDays[which]} days between ${start} and ${end}.`,
+          `${prefix}Partial: data covers ${daysWithData[which]} of ${periodDays[which]} days between ${start} and ${end}.`,
         );
       }
     };
@@ -960,10 +961,13 @@ export async function getClientResults(
       period: { from, to, days },
       previous_period: { from: previousFrom, to: previousTo, days: previousDays },
       reports_count: reports,
-      days_with_reports: daysWithReports,
+      days_with_data: daysWithData,
       metrics,
       units: RESULT_METRICS,
-      source: "Daily performance reports logged by the Media Buyer in the Hub (Reports screen).",
+      source:
+        "The Hub's Reports screen. Each day uses the campaign numbers imported from Meta when that " +
+        "day was imported, otherwise the report logged by the Media Buyer. Booked calls are " +
+        "always logged by the Media Buyer.",
       note: notes.length > 0 ? notes.join(" ") : null,
     };
   } catch (error) {

@@ -162,8 +162,8 @@ function buildServer(context: () => Promise<ToolContext>) {
     {
       title: "Get client results",
       description:
-        "Get one client's results for a period, from the daily performance reports the Media " +
-        "Buyer logs in the Hub (the numbers of the Reports screen, same formulas), compared " +
+        "Get one client's results for a period: the numbers of the Hub's Reports screen, " +
+        "imported from Meta or logged by the Media Buyer, same formulas, compared " +
         "with the previous period as the Reports screen defines it: a full calendar month " +
         "vs the full month before (Nov 1-30 vs Oct 1-31); a range from the 1st inside one " +
         "month vs the same days of the previous month (Dec 1-7 vs Nov 1-7); any other range " +
@@ -174,7 +174,7 @@ function buildServer(context: () => Promise<ToolContext>) {
         "opt_in_rate, booking_rate, close_rate, cost_per_sale, roas (units in `units`; " +
         "percent values are already x100, roas is revenue/spend). Each metric has current, " +
         "previous and change_pct. null means not reported or not computable (no data is not " +
-        "zero): when `note` says no reports were logged, tell the user that instead of " +
+        "zero): when `note` says there is no data, tell the user that instead of " +
         "showing zeros. Give client_id (preferred) or name, as in get_client.",
       inputSchema: z.object({
         client_id: z.string().optional().describe("Client id from list_my_clients."),

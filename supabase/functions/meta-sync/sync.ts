@@ -14,6 +14,8 @@ import {
 export const RESYNC_DAYS = 28;
 /** Days read the first time, and the most any sync reads. */
 export const FIRST_SYNC_DAYS = 90;
+/** Accounts read at the same time. */
+export const PARALLEL_ACCOUNTS = 4;
 
 export type SyncClient = { client_id: string; ad_account_id: string };
 
@@ -34,6 +36,8 @@ export type ConnectionUpdate = {
   account_name?: string | null;
   currency?: string | null;
   timezone_name?: string | null;
+  lead_action_type?: null;
+  purchase_action_type?: null;
 };
 
 /** Days read in one sync. closedThrough = the last day already over in the account's zone. */
@@ -50,6 +54,9 @@ export interface SyncStore {
    */
   replaceInsights(client: SyncClient, window: SyncWindow, rows: DailyInsight[]): Promise<number>;
 }
+
+/** Sent when the ad account changed: the events chosen for the old one may not exist here. */
+const FORGET_EVENTS = { lead_action_type: null, purchase_action_type: null } as const;
 
 export type ClientResult =
   | {
@@ -105,7 +112,7 @@ function isTimeZone(value: string | null): value is string {
   }
 }
 
-/** Syncs every client, one at a time. One client failing never stops the others. */
+/** Syncs every client, a few at a time. One client failing never stops the others. */
 export async function syncAll(deps: {
   meta: MetaClient;
   store: SyncStore;
@@ -119,19 +126,22 @@ export async function syncAll(deps: {
 
   const clients = await store.listClients();
   const connections = new Map((await store.listConnections()).map((c) => [c.client_id, c]));
-  const results: ClientResult[] = [];
-  /** Token or shared limit failure: the other accounts get it without calling Meta again. */
+  /** Token or shared limit failure: the accounts not read yet get it without calling Meta. */
   let blocked: MetaError | null = null;
+  /** Read through a function: another account may set it during any await. */
+  const stopped = (): MetaError | null => blocked;
 
-  for (const { client_id, ad_account_id: typedId } of clients) {
+  const syncOne = async ({
+    client_id,
+    ad_account_id: typedId,
+  }: SyncClient): Promise<ClientResult> => {
     const id = normalizeAccountId(typedId);
     const accountId = id.ok ? id.data : typedId.trim();
     const attemptedAt = now().toISOString();
     const known = connections.get(client_id);
     const sameAccount = known?.ad_account_id === accountId;
 
-    const fail = async (error: string, account?: MetaAccount) => {
-      results.push({ client_id, ad_account_id: accountId, ok: false, error });
+    const fail = async (error: string, account?: MetaAccount): Promise<ClientResult> => {
       try {
         await store.saveConnection({
           client_id,
@@ -147,34 +157,32 @@ export async function syncAll(deps: {
                 timezone_name: account?.timezone_name ?? null,
               }
             : {}),
-          ...(sameAccount ? {} : { last_success_at: null }),
+          ...(sameAccount ? {} : { last_success_at: null, ...FORGET_EVENTS }),
         });
       } catch (saveError) {
         log(`meta-sync: could not save the error of client ${client_id}`, saveError);
       }
+      return { client_id, ad_account_id: accountId, ok: false, error };
     };
 
     try {
       if (!id.ok) {
-        await fail(id.error.message);
-        continue;
+        return await fail(id.error.message);
       }
-      if (blocked) {
-        await fail(blocked.message);
-        continue;
-      }
+      let stop = stopped();
+      if (stop) return await fail(stop.message);
       const account = await meta.getAccount(accountId);
       if (!account.ok) {
         if (account.error.affectsAllAccounts) blocked = account.error;
-        await fail(account.error.message);
-        continue;
+        return await fail(account.error.message);
       }
       const timeZone = account.data.timezone_name;
       if (!isTimeZone(timeZone)) {
         // Without the zone we cannot tell which days are over, so nothing is imported.
-        await fail("Meta did not send a usable time zone for this account.", account.data);
-        continue;
+        return await fail("Meta did not send a usable time zone for this account.", account.data);
       }
+      stop = stopped();
+      if (stop) return await fail(stop.message, account.data);
       // Taken before the read: a day that ends during the read still counts as open.
       const window = syncWindow(
         now(),
@@ -184,8 +192,7 @@ export async function syncAll(deps: {
       const insights = await meta.getDailyInsights(accountId, window.since, window.until);
       if (!insights.ok) {
         if (insights.error.affectsAllAccounts) blocked = insights.error;
-        await fail(insights.error.message, account.data);
-        continue;
+        return await fail(insights.error.message, account.data);
       }
       const rows = await store.replaceInsights(
         { client_id, ad_account_id: accountId },
@@ -202,21 +209,58 @@ export async function syncAll(deps: {
         account_name: account.data.name,
         currency: account.data.currency,
         timezone_name: timeZone,
+        ...(sameAccount ? {} : FORGET_EVENTS),
       });
-      results.push({
+      return {
         client_id,
         ad_account_id: accountId,
         ok: true,
         since: window.since,
         until: window.until,
         rows,
-      });
+      };
     } catch (error) {
       log(`meta-sync: client ${client_id} failed`, error);
-      await fail("The Hub could not save this account's data. The next sync tries again.");
+      return await fail("The Hub could not save this account's data. The next sync tries again.");
     }
-  }
+  };
+
+  // Each worker takes the next client; results keep the order of the clients.
+  const results = new Array<ClientResult>(clients.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < clients.length) {
+      const index = next++;
+      results[index] = await syncOne(clients[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL_ACCOUNTS }, worker));
   return results;
+}
+
+export type AccountOption = {
+  ad_account_id: string;
+  name: string | null;
+  currency: string | null;
+  timezone_name: string | null;
+  /** The Hub client already using the account. */
+  client_id: string | null;
+};
+
+/** The accounts the token can read, with the client that already uses each one. */
+export function accountOptions(accounts: MetaAccount[], clients: SyncClient[]): AccountOption[] {
+  const usedBy = new Map<string, string>();
+  for (const client of clients) {
+    const id = normalizeAccountId(client.ad_account_id);
+    if (id.ok && !usedBy.has(id.data)) usedBy.set(id.data, client.client_id);
+  }
+  return accounts.map(({ id, name, currency, timezone_name }) => ({
+    ad_account_id: id,
+    name,
+    currency,
+    timezone_name,
+    client_id: usedBy.get(id) ?? null,
+  }));
 }
 
 /** Compares two secrets in constant time (digests first, so length does not leak either). */
@@ -253,4 +297,56 @@ export async function authorize(input: {
     return { ok: false, status: 403, message: "Only active admins and managers can sync Meta." };
   }
   return { ok: true };
+}
+
+export type SyncRequest =
+  | { ok: true; action: "sync"; /** Null = every client. */ clientId: string | null }
+  | { ok: true; action: "accounts" }
+  | { ok: false; message: string };
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Optional JSON body: nothing or {} syncs every client, { client_id } only that one, and
+ * { action: "accounts" } lists the ad accounts. Anything unknown is refused, so a mistake
+ * never turns into a full sync.
+ */
+export function parseSyncRequest(body: string): SyncRequest {
+  if (body.trim() === "") return { ok: true, action: "sync", clientId: null };
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    return { ok: false, message: "The body must be JSON." };
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { ok: false, message: "The body must be a JSON object." };
+  }
+  if ("action" in value) {
+    if (value.action === "accounts") return { ok: true, action: "accounts" };
+    return { ok: false, message: "Unknown action." };
+  }
+  if (!("client_id" in value)) return { ok: true, action: "sync", clientId: null };
+  const { client_id: clientId } = value;
+  if (typeof clientId !== "string" || !UUID.test(clientId)) {
+    return { ok: false, message: "client_id must be a client id." };
+  }
+  return { ok: true, action: "sync", clientId };
+}
+
+/** CORS headers for a browser call. Only the Hub's own origins may read the answer. */
+export function corsHeaders(
+  origin: string | null,
+  allowedOrigins: readonly string[],
+): Record<string, string> {
+  if (origin === null || !allowedOrigins.includes(origin)) return { Vary: "Origin" };
+  return {
+    Vary: "Origin",
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    // The headers @supabase/supabase-js may send (its own cors.ts lists them).
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage",
+    "Access-Control-Max-Age": "3600",
+  };
 }

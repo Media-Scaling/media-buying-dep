@@ -17,7 +17,11 @@ import {
   type MetaResult,
 } from "./meta.ts";
 import {
+  accountOptions,
   authorize,
+  corsHeaders,
+  PARALLEL_ACCOUNTS,
+  parseSyncRequest,
   syncAll,
   syncWindow,
   type Connection,
@@ -392,6 +396,7 @@ function fakeMeta(scripts: Record<string, Script> = {}) {
         data: { id, name: `Name ${id}`, currency: "USD", timezone_name, account_status: 1 },
       };
     },
+    listAccounts: async () => ({ ok: true, data: [] }),
     getDailyInsights: async (id) => scripts[id]?.insights ?? { ok: true, data: [] },
   };
   return { meta, calls };
@@ -446,29 +451,168 @@ test("a failed read marks nothing as imported, and never stops the other clients
     ["c6"],
   );
   // The last success of the same account is kept; an account never read has none.
-  assert.ok(!("last_success_at" in saved[0]!));
-  assert.equal(saved[1]!.last_success_at, null);
-  assert.equal(saved[2]!.ad_account_id, "typo");
+  const savedFor = (id: string) => saved.find((update) => update.client_id === id)!;
+  assert.ok(!("last_success_at" in savedFor("c1")));
+  assert.equal(savedFor("c2").last_success_at, null);
+  assert.equal(savedFor("ctypo").ad_account_id, "typo");
 });
 
-test("a dead token stops the calls to Meta and is recorded on every client", async () => {
-  const { store, saved } = fakeStore(
-    ["1", "2", "3"].map((id) => ({ client_id: id, ad_account_id: id })),
-  );
+const many = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ client_id: `c${i}`, ad_account_id: `${i + 1}` }));
+
+test("a dead token stops new calls to Meta and is recorded on every client", async () => {
+  const { store, saved } = fakeStore(many(10));
   const { meta, calls } = fakeMeta({ act_1: { account: refused("token", true) } });
+  const read: string[] = [];
+  const getDailyInsights = meta.getDailyInsights;
+  meta.getDailyInsights = (id, since, until) => {
+    read.push(id);
+    return getDailyInsights(id, since, until);
+  };
   const results = await syncAll({ meta, store, now: () => NOW });
-  assert.deepEqual(calls, ["act_1"]);
+  // Only the accounts already started; none of them goes on to read its numbers.
+  assert.equal(calls.length, PARALLEL_ACCOUNTS);
+  assert.deepEqual(read, []);
   assert.ok(results.every((r) => !r.ok && r.error === "token problem"));
-  assert.equal(saved.length, 3);
+  assert.equal(saved.length, 10);
+});
+
+test("accounts run a few at a time, results keep the client order, a failure stops nobody", async () => {
+  const { store, replaced } = fakeStore(many(10));
+  const { meta } = fakeMeta({ act_3: { account: refused("permission", false) } });
+  let running = 0;
+  let most = 0;
+  meta.getDailyInsights = async (id) => {
+    most = Math.max(most, ++running);
+    // The first accounts take the longest, so they finish out of order.
+    await new Promise((done) => setTimeout(done, 12 - Number(id.slice(4))));
+    running--;
+    return { ok: true, data: [] };
+  };
+  const results = await syncAll({ meta, store, now: () => NOW });
+  assert.equal(most, PARALLEL_ACCOUNTS);
+  assert.deepEqual(
+    results.map((r) => r.client_id),
+    many(10).map((c) => c.client_id),
+  );
+  assert.deepEqual(
+    results.filter((r) => !r.ok).map((r) => r.client_id),
+    ["c2"],
+  );
+  assert.equal(replaced.length, 9);
+});
+
+test("listAccounts reads every page once and fails on an unreadable account", async () => {
+  const { meta, requests } = fake(
+    {
+      body: {
+        data: [{ id: "act_1", account_id: "1", name: "ZZ A", currency: "USD" }],
+        paging: { next: `${API}/me/adaccounts?after=B&access_token=${TOKEN}` },
+      },
+    },
+    { body: { data: [{ id: "act_2", name: "ZZ B", timezone_name: "UTC" }, { id: "act_1" }] } },
+  );
+  const accounts = dataOf(await meta.listAccounts());
+  assert.deepEqual(
+    accounts.map((a) => a.id),
+    ["act_1", "act_2"],
+  );
+  assert.equal(new URL(requests[0]!.url).pathname, `/${GRAPH_VERSION}/me/adaccounts`);
+  assert.equal(requests[1]!.url, `${API}/me/adaccounts?after=B`);
+  assert.equal(errorOf(await fake({ body: { data: [{}] } }).meta.listAccounts()).kind, "other");
+  const dead = fake({ status: 401, body: metaError(190) });
+  assert.equal(errorOf(await dead.meta.listAccounts()).kind, "token");
+});
+
+test("the account list names the client that uses each account, however the ID was typed", () => {
+  const account = (id: string) => ({
+    id,
+    name: `ZZ ${id}`,
+    currency: "USD",
+    timezone_name: "UTC",
+    account_status: 1,
+  });
+  assert.deepEqual(
+    accountOptions(
+      [account("act_1"), account("act_2")],
+      [
+        { client_id: "x", ad_account_id: "typo" },
+        { client_id: "a", ad_account_id: " 2 " },
+      ],
+    ),
+    [
+      {
+        ad_account_id: "act_1",
+        name: "ZZ act_1",
+        currency: "USD",
+        timezone_name: "UTC",
+        client_id: null,
+      },
+      {
+        ad_account_id: "act_2",
+        name: "ZZ act_2",
+        currency: "USD",
+        timezone_name: "UTC",
+        client_id: "a",
+      },
+    ],
+  );
 });
 
 test("a changed ad account starts again with 90 days", async () => {
-  const { store, replaced } = fakeStore(
+  const { store, saved, replaced } = fakeStore(
     [{ client_id: "a", ad_account_id: "act_2" }],
     [{ client_id: "a", ad_account_id: "act_1", last_success_at: NOW.toISOString() }],
   );
   await syncAll({ meta: fakeMeta().meta, store, now: () => NOW });
   assert.equal(replaced[0]!.window.since, "2026-10-01");
+  assert.equal(saved[0]!.lead_action_type, null);
+  assert.equal(saved[0]!.purchase_action_type, null);
+});
+
+test("the chosen events survive a sync of the same account, failed or not", async () => {
+  const { store, saved } = fakeStore(
+    ["1", "2"].map((id) => ({ client_id: id, ad_account_id: id })),
+    ["1", "2"].map((id) => ({ client_id: id, ad_account_id: `act_${id}`, last_success_at: null })),
+  );
+  const { meta } = fakeMeta({ act_2: { account: refused("permission", false) } });
+  await syncAll({ meta, store, now: () => NOW });
+  assert.equal(saved.length, 2);
+  assert.ok(saved.every((s) => !("lead_action_type" in s) && !("purchase_action_type" in s)));
+});
+
+test("body: empty or {} is every client, a valid client_id is one, anything else is refused", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  assert.deepEqual(parseSyncRequest(""), { ok: true, action: "sync", clientId: null });
+  assert.deepEqual(parseSyncRequest("{}"), { ok: true, action: "sync", clientId: null });
+  assert.deepEqual(parseSyncRequest(JSON.stringify({ client_id: id })), {
+    ok: true,
+    action: "sync",
+    clientId: id,
+  });
+  assert.deepEqual(parseSyncRequest('{"action":"accounts"}'), { ok: true, action: "accounts" });
+  const bad = [
+    "x",
+    "null",
+    "[]",
+    '"a"',
+    '{"client_id":null}',
+    '{"action":"sync"}',
+    '{"action":null}',
+    '{"client_id":""}',
+    '{"client_id":1}',
+  ];
+  for (const body of bad) assert.equal(parseSyncRequest(body).ok, false, body);
+});
+
+test("CORS: only the listed origins are allowed", () => {
+  const allowed = ["https://hub.example"];
+  const headers = corsHeaders("https://hub.example", allowed);
+  assert.equal(headers["Access-Control-Allow-Origin"], "https://hub.example");
+  assert.match(headers["Access-Control-Allow-Headers"]!, /authorization/);
+  for (const origin of [null, "null", "https://evil.example", "https://hub.example.evil.example"]) {
+    assert.deepEqual(corsHeaders(origin, allowed), { Vary: "Origin" });
+  }
 });
 
 test("only the secret or an active admin or manager may sync", async () => {
