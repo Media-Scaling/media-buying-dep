@@ -1,6 +1,6 @@
 /**
- * Copies META_ACCESS_TOKEN from .env to Supabase Vault, where the meta-sync Edge Function
- * reads it (migration 0030). Run it again whenever a new token is created.
+ * Copies META_ACCESS_TOKEN and META_BUSINESS_ID from .env to Supabase Vault, where the meta-sync Edge Function
+ * reads them (migrations 0030 and 0032). Run it again whenever a new token is created.
  *
  *   npm run meta:store-token
  *
@@ -20,22 +20,23 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 async function main() {
   const token = process.env["META_ACCESS_TOKEN"]?.trim();
   const url = process.env["DATABASE_URL"];
-  if (!token || !url) {
-    console.error("META_ACCESS_TOKEN and DATABASE_URL are needed in .env.");
+  const businessId = process.env["META_BUSINESS_ID"]?.trim() ?? "";
+  if (!token || !url || !/^\d{1,20}$/.test(businessId)) {
+    console.error("META_ACCESS_TOKEN, META_BUSINESS_ID and DATABASE_URL are needed in .env.");
     return 1;
   }
-  const answer = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/me/permissions`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(30_000),
-  }).then(
+  const answer = await fetch(
+    `https://graph.facebook.com/${GRAPH_VERSION}/${businessId}/client_ad_accounts?limit=1`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30_000),
+    },
+  ).then(
     (response) => response.json(),
     () => null,
   );
-  const canRead = answer?.data?.some(
-    (item) => item.permission === "ads_read" && item.status === "granted",
-  );
-  if (!canRead) {
-    console.error("Meta did not accept this token with ads_read. Nothing was stored.");
+  if (!Array.isArray(answer?.data)) {
+    console.error("This token cannot list the accounts clients shared. Nothing was stored.");
     return 1;
   }
 
@@ -48,6 +49,7 @@ async function main() {
         else if (replace) await tx`SELECT vault.update_secret(${found.id}, ${value})`;
       };
       await store("META_ACCESS_TOKEN", token, true);
+      await store("META_BUSINESS_ID", businessId, true);
       await store("META_SYNC_SECRET", randomBytes(32).toString("hex"), false);
     });
   } catch {
@@ -57,7 +59,9 @@ async function main() {
   } finally {
     await sql.end();
   }
-  console.log("Stored in Supabase Vault: META_ACCESS_TOKEN and META_SYNC_SECRET.");
+  console.log(
+    "Stored in Supabase Vault: META_ACCESS_TOKEN, META_BUSINESS_ID and META_SYNC_SECRET.",
+  );
   return 0;
 }
 

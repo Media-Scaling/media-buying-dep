@@ -507,21 +507,22 @@ test("listAccounts reads every page once and fails on an unreadable account", as
     {
       body: {
         data: [{ id: "act_1", account_id: "1", name: "ZZ A", currency: "USD" }],
-        paging: { next: `${API}/me/adaccounts?after=B&access_token=${TOKEN}` },
+        paging: { next: `${API}/77/client_ad_accounts?after=B&access_token=${TOKEN}` },
       },
     },
     { body: { data: [{ id: "act_2", name: "ZZ B", timezone_name: "UTC" }, { id: "act_1" }] } },
   );
-  const accounts = dataOf(await meta.listAccounts());
+  const accounts = dataOf(await meta.listAccounts("77"));
   assert.deepEqual(
     accounts.map((a) => a.id),
     ["act_1", "act_2"],
   );
-  assert.equal(new URL(requests[0]!.url).pathname, `/${GRAPH_VERSION}/me/adaccounts`);
-  assert.equal(requests[1]!.url, `${API}/me/adaccounts?after=B`);
-  assert.equal(errorOf(await fake({ body: { data: [{}] } }).meta.listAccounts()).kind, "other");
+  assert.equal(new URL(requests[0]!.url).pathname, `/${GRAPH_VERSION}/77/client_ad_accounts`);
+  assert.equal(requests[1]!.url, `${API}/77/client_ad_accounts?after=B`);
+  assert.equal(errorOf(await fake({ body: { data: [{}] } }).meta.listAccounts("77")).kind, "other");
   const dead = fake({ status: 401, body: metaError(190) });
-  assert.equal(errorOf(await dead.meta.listAccounts()).kind, "token");
+  assert.equal(errorOf(await dead.meta.listAccounts("77")).kind, "token");
+  assert.equal(errorOf(await dead.meta.listAccounts("")).kind, "invalid_input");
 });
 
 test("the account list names the client that uses each account, however the ID was typed", () => {

@@ -4,12 +4,14 @@
  * on Meta's side.
  *
  * POST /functions/v1/meta-sync. No body syncs every client; { "client_id": "..." } only that
- * one; { "action": "accounts" } stores nothing and lists the ad accounts the token can read.
+ * one; { "action": "accounts" } stores nothing and lists the ad accounts clients shared with the
+ * Business Manager. The Ad account ID on the client's profile is the only link between a client
+ * and an account. The database calls it every hour (migration 0032).
  * Caller: an active admin or manager (user access token in Authorization) or the holder
  * of META_SYNC_SECRET (header x-meta-sync-secret). Everyone else gets 401 or 403 before any
  * work. Browsers may call it only from the Hub's origins (CORS).
  *
- * Secrets: META_ACCESS_TOKEN and META_SYNC_SECRET come from Supabase Vault through
+ * Secrets: META_ACCESS_TOKEN, META_SYNC_SECRET and META_BUSINESS_ID come from Supabase Vault through
  * meta_sync_config() (migration 0030); `npm run meta:store-token` writes them.
  * Docs: docs/DATA_MODEL.md section 20. Logic: ./sync.ts and ./meta.ts.
  */
@@ -58,7 +60,11 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 async function loadSecrets(admin: AdminClient) {
   const { data, error } = await admin.rpc("meta_sync_config").single();
   if (error) throw error;
-  return data as { access_token: string | null; sync_secret: string | null };
+  return data as {
+    access_token: string | null;
+    sync_secret: string | null;
+    business_id: string | null;
+  };
 }
 
 /** Service role: bypasses RLS. Call it only after authorize() said yes. */
@@ -131,12 +137,17 @@ async function handle(req: Request): Promise<Response> {
     const request = parseSyncRequest(await req.text());
     if (!request.ok) return json(400, { error: request.message });
 
-    const token = (await loadSecrets(admin)).access_token?.trim();
+    const secrets = await loadSecrets(admin);
+    const token = secrets.access_token?.trim();
+    const businessId = secrets.business_id?.trim() ?? "";
     if (!token) return json(503, { error: "The Meta token is not stored yet." });
 
     const meta = createMetaClient({ token, fetch: (url, init) => fetch(url, init) });
     if (request.action === "accounts") {
-      const [accounts, used] = await Promise.all([meta.listAccounts(), listAccountUsers(admin)]);
+      const [accounts, used] = await Promise.all([
+        meta.listAccounts(businessId),
+        listAccountUsers(admin),
+      ]);
       if (!accounts.ok) return json(502, { error: accounts.error.message });
       return json(200, accountOptions(accounts.data, used));
     }

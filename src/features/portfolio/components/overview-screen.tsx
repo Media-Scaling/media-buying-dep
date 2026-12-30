@@ -13,6 +13,7 @@ import {
   ManagementDashboard,
   ManagementDashboardSkeleton,
 } from "@/features/media-buying/components/management-dashboard";
+import { SyncAllMeta } from "@/features/media-buying/components/sync-all-meta";
 import { formatDayLabel, formatRangeLabel } from "@/features/media-buying/period-display";
 import type { PipelineSeriesPoint } from "@/features/media-buying/performance-model";
 import { businessDate } from "@/lib/business-calendar";
@@ -61,7 +62,12 @@ export function OverviewScreen({
       <PageHeader
         eyebrow={todayLabel()}
         title="Overview"
-        actions={<PeriodControls state={period} />}
+        actions={
+          <>
+            <SyncAllMeta range={period.range} />
+            <PeriodControls state={period} />
+          </>
+        }
       />
 
       {rows?.length === 0 ? (

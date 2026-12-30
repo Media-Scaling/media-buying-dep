@@ -6,24 +6,24 @@ The audit that led here is in [DATA_AUDIT.md](DATA_AUDIT.md).
 
 ## 1. Where each piece of data lives
 
-| Data                                         | Single home                                                       | Notes                                                                                                        |
-| -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Stage / phase                                | `clients.phase`                                                   | 7 delivery stages + `Paused`. Moves on its own when the current stage's requirements are all Approved (section 13) |
-| Onboarding start                             | `clients.onboarding_started_at`                                   | Written only by trigger (section 14.1); drives "new clients"                                                  |
-| Entry into the current stage                 | `clients.stage_entered_at`                                        | Since `0016`. Written only by trigger `trg_03_stage_entered_at`: `now()` on insert and on every `phase` change (manual or auto-advance). Bookkeeping field: never moves `last_update`, never logged; API users cannot write it. Backfill rule in `private.derive_stage_entered_at()`: last logged phase change into the current phase, else start of the latest unbroken run of daily snapshots in that phase (never before `created_at`), else `created_at` |
-| Expected launch date / launch date           | `clients.expected_launch_date`, `clients.launched_on`             | Since `0024` (section 18). Calendar dates. `launched_on` is set by trigger on the first move from Go live to Optimize or Scale; both editable by media buyers and above |
-| Status                                       | `clients.status_id` → `client_statuses`                           | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.    |
-| Client Partner                               | `clients.client_partner_id` → `client_partners`                   | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP |
-| Niche                                        | `clients.niche_id` → `niches`                                     | Admin-managed list (section 9)                                                                               |
-| Close model                                  | `clients.close_model_id` → `close_models`                         | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                    |
-| CRM                                          | `clients.crm_id` → `crms`                                         | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                            |
-| Next step, missing from client, links, notes | `clients.*`                                                       |                                                                                                              |
-| Stage requirements (assets)                  | `stage_requirements` (catalog) + `client_requirements` (per client) | `status`, `link`, `notes` per client and requirement (section 13). `client_assets` is deprecated since `0014` |
-| Last update                                  | `clients.last_update`                                             | Written only by triggers (section 4)                                                                         |
-| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_test_runs` | Ratios are generated columns                                                                             |
-| Ad tests                                     | `ad_tests` (reusable idea) + `ad_test_runs` (one execution per client) | Since `0017` (section 15). A test has at most one open run; runs reference `clients`, never copy client data |
-| History                                      | `activity_events`                                                 | Immutable, written only by triggers/RPCs                                                                     |
-| Pipeline state per day                       | `client_daily_snapshots`                                          | Written only by triggers (section 10)                                                                        |
+| Data                                         | Single home                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stage / phase                                | `clients.phase`                                                        | 7 delivery stages + `Paused`. Moves on its own when the current stage's requirements are all Approved (section 13)                                                                                                                                                                                                                                                                                                                                           |
+| Onboarding start                             | `clients.onboarding_started_at`                                        | Written only by trigger (section 14.1); drives "new clients"                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Entry into the current stage                 | `clients.stage_entered_at`                                             | Since `0016`. Written only by trigger `trg_03_stage_entered_at`: `now()` on insert and on every `phase` change (manual or auto-advance). Bookkeeping field: never moves `last_update`, never logged; API users cannot write it. Backfill rule in `private.derive_stage_entered_at()`: last logged phase change into the current phase, else start of the latest unbroken run of daily snapshots in that phase (never before `created_at`), else `created_at` |
+| Expected launch date / launch date           | `clients.expected_launch_date`, `clients.launched_on`                  | Since `0024` (section 18). Calendar dates. `launched_on` is set by trigger on the first move from Go live to Optimize or Scale; both editable by media buyers and above                                                                                                                                                                                                                                                                                      |
+| Status                                       | `clients.status_id` → `client_statuses`                                | Name, color and behavior come from the catalog. The legacy `clients.status` mirror was dropped in `0004`.                                                                                                                                                                                                                                                                                                                                                    |
+| Client Partner                               | `clients.client_partner_id` → `client_partners`                        | Admin-managed list (section 9). `assigned_am_id` is the internal owner for access control, never shown as CP                                                                                                                                                                                                                                                                                                                                                 |
+| Niche                                        | `clients.niche_id` → `niches`                                          | Admin-managed list (section 9)                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Close model                                  | `clients.close_model_id` → `close_models`                              | Admin-managed list (section 12). Old `clients.close_model` enum is deprecated, not synced                                                                                                                                                                                                                                                                                                                                                                    |
+| CRM                                          | `clients.crm_id` → `crms`                                              | Admin-managed list (section 12). Old `clients.crm` text is deprecated, not synced                                                                                                                                                                                                                                                                                                                                                                            |
+| Next step, missing from client, links, notes | `clients.*`                                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Stage requirements (assets)                  | `stage_requirements` (catalog) + `client_requirements` (per client)    | `status`, `link`, `notes` per client and requirement (section 13). `client_assets` is deprecated since `0014`                                                                                                                                                                                                                                                                                                                                                |
+| Last update                                  | `clients.last_update`                                                  | Written only by triggers (section 4)                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Performance                                  | `performance_reports`, `performance_report_campaigns`, `ad_test_runs`  | Ratios are generated columns                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Ad tests                                     | `ad_tests` (reusable idea) + `ad_test_runs` (one execution per client) | Since `0017` (section 15). A test has at most one open run; runs reference `clients`, never copy client data                                                                                                                                                                                                                                                                                                                                                 |
+| History                                      | `activity_events`                                                      | Immutable, written only by triggers/RPCs                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Pipeline state per day                       | `client_daily_snapshots`                                               | Written only by triggers (section 10)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## 2. Canonical rules (all in `public.client_overview`)
 
@@ -32,25 +32,25 @@ client with the client's own columns plus every derived indicator. All screens r
 Overview, Pipeline, Clients list, client page, Assets grid counts, Reports rows, the
 action queue and `am_operation_overview`.
 
-| Rule                 | Column(s)                                   | Definition                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage n/7            | `stage_number`, `stage_total`, `stage_pct`  | Position of `phase` in the 7 stages; `NULL` when phase is `Paused`. `stage_pct = round(n × 100 / 7)`                                                                                              |
-| Requirements approved | `assets_done`, `assets_total`, `assets_pct` | Since `0014`: `client_requirements` of **active** requirements, all stages. Count with status `Approved` / count of rows (9 at launch); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started`, `last_asset_update` |
-| VSL recorded         | `vsl_recorded`                              | The requirement with `legacy_asset = 'vsl_recorded'` is `Approved`; `false` once that requirement is archived                                                                                     |
-| Current stage requirements | `stage_requirements_total`, `stage_requirements_done` | Active requirements of the client's current `phase` / how many are `Approved`. `0`/`0` when `Paused` or the stage has none (section 13) |
-| Paused               | `is_paused`                                 | `phase = 'Paused'` **or** status behavior `Paused`                                                                                                                                                |
-| Churned              | `is_churned`                                | Status behavior `Churn`                                                                                                                                                                           |
-| Inactive             | `is_inactive`                               | `is_paused OR is_churned`. Inactive clients are excluded from every indicator, attention list and total                                                                                           |
-| In pipeline          | `in_pipeline`, `pipeline_column`            | Not churned. Column = `Paused` when paused, otherwise the phase; `NULL` when churned                                                                                                              |
-| Ads live             | `ads_live`                                  | `stage_number ≥ 5` (Go live, Optimize, Scale) and not inactive                                                                                                                                    |
-| Building             | `is_building`                               | In pipeline, not paused, not ads live (stages 1–4)                                                                                                                                                |
-| Days since update    | `days_since_update`                         | Business-calendar days between today and `last_update` (section 3)                                                                                                                                |
-| Days in stage        | `stage_entered_at`, `days_in_stage`         | Since `0016`. Business-calendar days between today and `clients.stage_entered_at` (same calendar as `days_since_update`, section 3). `0` on the day of a move. Counts the `Paused` "stage" too  |
-| Stalled              | `is_stalled`                                | Not inactive and `days_since_update ≥ 7` (`private.stall_days()`)                                                                                                                                 |
-| Needs attention      | `attention_reasons`, `needs_attention`      | **Disabled since `0013` (backlog C9)**: `attention_reasons` is always an empty `text[]` and `needs_attention` always `false`. Previous rule below                                                 |
-| Risk score           | `risk_score`                                | **Disabled since `0013` (backlog C9)**: always `0`. Previous rule below                                                                                                                           |
-| Launch status        | `expected_launch_date`, `launched_on`, `launch_status`, `days_overdue` | Since `0024` (section 18): `launched` / `overdue` / `on_track` / `no_date`, computed on read with the business calendar. `days_overdue` > 0 only when overdue, else `0` |
-| Month to date        | `mtd_*`                                     | From `client_performance_month_to_date` (section 3)                                                                                                                                               |
+| Rule                       | Column(s)                                                              | Definition                                                                                                                                                                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stage n/7                  | `stage_number`, `stage_total`, `stage_pct`                             | Position of `phase` in the 7 stages; `NULL` when phase is `Paused`. `stage_pct = round(n × 100 / 7)`                                                                                                                                                                                         |
+| Requirements approved      | `assets_done`, `assets_total`, `assets_pct`                            | Since `0014`: `client_requirements` of **active** requirements, all stages. Count with status `Approved` / count of rows (9 at launch); `assets_pct = round(done × 100 / total)`. Also `assets_sent`, `assets_not_approved`, `assets_in_progress`, `assets_not_started`, `last_asset_update` |
+| VSL recorded               | `vsl_recorded`                                                         | The requirement with `legacy_asset = 'vsl_recorded'` is `Approved`; `false` once that requirement is archived                                                                                                                                                                                |
+| Current stage requirements | `stage_requirements_total`, `stage_requirements_done`                  | Active requirements of the client's current `phase` / how many are `Approved`. `0`/`0` when `Paused` or the stage has none (section 13)                                                                                                                                                      |
+| Paused                     | `is_paused`                                                            | `phase = 'Paused'` **or** status behavior `Paused`                                                                                                                                                                                                                                           |
+| Churned                    | `is_churned`                                                           | Status behavior `Churn`                                                                                                                                                                                                                                                                      |
+| Inactive                   | `is_inactive`                                                          | `is_paused OR is_churned`. Inactive clients are excluded from every indicator, attention list and total                                                                                                                                                                                      |
+| In pipeline                | `in_pipeline`, `pipeline_column`                                       | Not churned. Column = `Paused` when paused, otherwise the phase; `NULL` when churned                                                                                                                                                                                                         |
+| Ads live                   | `ads_live`                                                             | `stage_number ≥ 5` (Go live, Optimize, Scale) and not inactive                                                                                                                                                                                                                               |
+| Building                   | `is_building`                                                          | In pipeline, not paused, not ads live (stages 1–4)                                                                                                                                                                                                                                           |
+| Days since update          | `days_since_update`                                                    | Business-calendar days between today and `last_update` (section 3)                                                                                                                                                                                                                           |
+| Days in stage              | `stage_entered_at`, `days_in_stage`                                    | Since `0016`. Business-calendar days between today and `clients.stage_entered_at` (same calendar as `days_since_update`, section 3). `0` on the day of a move. Counts the `Paused` "stage" too                                                                                               |
+| Stalled                    | `is_stalled`                                                           | Not inactive and `days_since_update ≥ 7` (`private.stall_days()`)                                                                                                                                                                                                                            |
+| Needs attention            | `attention_reasons`, `needs_attention`                                 | **Disabled since `0013` (backlog C9)**: `attention_reasons` is always an empty `text[]` and `needs_attention` always `false`. Previous rule below                                                                                                                                            |
+| Risk score                 | `risk_score`                                                           | **Disabled since `0013` (backlog C9)**: always `0`. Previous rule below                                                                                                                                                                                                                      |
+| Launch status              | `expected_launch_date`, `launched_on`, `launch_status`, `days_overdue` | Since `0024` (section 18): `launched` / `overdue` / `on_track` / `no_date`, computed on read with the business calendar. `days_overdue` > 0 only when overdue, else `0`                                                                                                                      |
+| Month to date              | `mtd_*`                                                                | From `client_performance_month_to_date` (section 3)                                                                                                                                                                                                                                          |
 
 Portfolio totals: `public.portfolio_performance_month_to_date` sums `client_overview.mtd_*`
 over active clients (`NOT is_inactive`) and computes blended CTR, CPC, CPL and cost per
@@ -472,12 +472,12 @@ DEFAULT NULL)` replaces the two-argument version. `client_assignments` splits th
 
 Errors the app should expect (all `RAISE` messages, shown as-is):
 
-| Code    | Message                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `42501` | `Only active administrators can transfer clients.` / `Only active administrators can offboard team members.` (admins only since `0021`)                                                                                                                                                                                                                                                                                                                                                                                       |
-| `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.`                                                                                                                                          |
-| `P0002` | `Assignment N: client not found.`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `23514` | `Choose an active Media Buyer for client "X".` / `Only Media Buyers, managers and admins can run a client's ads (client "X").` (since `0021`)                                                                                                                                                                                                                                                                                                                                                                           |
+| Code    | Message                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `42501` | `Only active administrators can transfer clients.` / `Only active administrators can offboard team members.` (admins only since `0021`)                                                                                                                                                                                                                                                                                                                                                                           |
+| `22023` | `Choose at least one client to transfer.` / `Client assignments must be a JSON array.` / `Move at most 1000 clients at a time.` / `Assignment N must be an object with client_id and to_profile_id.` / `Assignment N: client_id is not a valid id.` / `Assignment N: to_profile_id is not a valid id.` / `Client "X" appears more than once.`                                                                                                                                                                     |
+| `P0002` | `Assignment N: client not found.`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `23514` | `Choose an active Media Buyer for client "X".` / `Only Media Buyers, managers and admins can run a client's ads (client "X").` (since `0021`)                                                                                                                                                                                                                                                                                                                                                                     |
 | `23514` | offboarding only: `Client "X" is not in this person's portfolio.` / `Choose someone other than the person leaving for client "X".` / `Choose a new owner for every client of this person (N without one).` / `Choose an active Media Buyer to receive this portfolio.` / `Choose an active Media Buyer for the portfolio.` / `Only Media Buyers, managers and admins can receive a client portfolio.` (since `0021`) / `This person still owns clients. Choose a new owner for every client before deactivating.` |
 
 ## 12. Close model and CRM lists (migration `0012`)
@@ -659,21 +659,21 @@ sales, revenue). A report takes part in a field only if it filled that field.
    `id`). Two reports with the same span cannot exist (unique `client_id, period, period_end`).
 2. **A report puts its remainder on the days it owns.** Reports are valued from the shortest
    period up. For a report R and a field: `remainder = R.total − (sum of the values that
-   strictly shorter reports hold on the other days of R's span)`, never below 0, spread evenly
+strictly shorter reports hold on the other days of R's span)`, never below 0, spread evenly
    over the days of R's span that no strictly shorter report holds. Same-length reports never
    reduce each other; they split the shared days by the tie-breaks.
 
 Consequences:
 
-| Case | Reports | Result |
-| --- | --- | --- |
-| Week inside month | Mar 1–31 $3,100; Mar 8–14 $1,400 | March $3,100; the week $1,400; Mar 1–7 $495.83 (1,700 / 24 × 7) |
-| Three levels | + Mar 10 $500 | March $3,100; the week $1,400; Mar 10 $500; Mar 11–14 $600 |
-| Partial overlap | Mar 1–15 $1,500; Mar 10–20 $2,200 | Mar 1–20 $2,500; Mar 1–15 $1,500 |
-| Same length, shifted | Feb 26–Mar 4 $700; Mar 1–7 $1,400 | Feb $300; March $1,400 |
-| Gaps | Mar 1–5 $500; Mar 11–15 $1,000 | Mar 1–15 $1,500 over 10 covered days; Mar 6–10 no data |
+| Case                 | Reports                                   | Result                                                                   |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| Week inside month    | Mar 1–31 $3,100; Mar 8–14 $1,400          | March $3,100; the week $1,400; Mar 1–7 $495.83 (1,700 / 24 × 7)          |
+| Three levels         | + Mar 10 $500                             | March $3,100; the week $1,400; Mar 10 $500; Mar 11–14 $600               |
+| Partial overlap      | Mar 1–15 $1,500; Mar 10–20 $2,200         | Mar 1–20 $2,500; Mar 1–15 $1,500                                         |
+| Same length, shifted | Feb 26–Mar 4 $700; Mar 1–7 $1,400         | Feb $300; March $1,400                                                   |
+| Gaps                 | Mar 1–5 $500; Mar 11–15 $1,000            | Mar 1–15 $1,500 over 10 covered days; Mar 6–10 no data                   |
 | Week without revenue | Month revenue $31,000; week revenue empty | March revenue $31,000; ROAS uses the spend of the days that have revenue |
-| No overlap | any | `total / its days` per day, as before `0015` |
+| No overlap           | any                                       | `total / its days` per day, as before `0015`                             |
 
 A report fully covered by shorter ones adds nothing for that field. If shorter reports add up
 to more than the longer one, the longer one adds 0 (the data is inconsistent; the totals are
@@ -704,22 +704,22 @@ uuid[] DEFAULT NULL, p_niche_ids uuid[] DEFAULT NULL, p_active_only boolean DEFA
 filters match the client's current CP and niche, NULL or empty = no filter; ranges need both
 ends, `to >= from`, at most 731 days (`22023`). Returns one row:
 
-| Column | Definition |
-| --- | --- |
-| `period_from`, `period_to`, `period_days` | The period |
-| `as_of` | `least(p_to, business today)`: the day the client counts refer to |
-| `compare_from`, `compare_to`, `compare_days`, `compare_as_of` | Same for the comparison (`NULL` without one) |
-| `clients_in_scope` | Clients matching the filters (RLS applies) |
-| `active_clients` | In scope and not paused or churned (`client_overview.is_inactive`) on `as_of` |
-| `new_clients_30d` | Active and `onboarding_started_at` (business date) in `as_of − 29 .. as_of` |
-| `new_clients_120d` | Active and `onboarding_started_at` in `as_of − 119 .. as_of` |
-| `report_count`, `clients_with_data`, `covered_days`, `covered_client_days` | Data coverage, as in `performance_summary` |
-| `spend`, `revenue`, `sales`, `leads`, `booked_calls` | Totals (section 14.2); `NULL` = not reported |
-| `roas` | revenue / spend of the days with revenue |
-| `cost_per_sale` | spend of the days with sales / sales (CAC) |
-| `close_rate` | sales × 100 / bookings of the days with sales |
-| `booking_rate` | bookings × 100 / leads |
-| `compare_*` | The same indicators for the comparison period (`NULL` without one) |
+| Column                                                                     | Definition                                                                    |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `period_from`, `period_to`, `period_days`                                  | The period                                                                    |
+| `as_of`                                                                    | `least(p_to, business today)`: the day the client counts refer to             |
+| `compare_from`, `compare_to`, `compare_days`, `compare_as_of`              | Same for the comparison (`NULL` without one)                                  |
+| `clients_in_scope`                                                         | Clients matching the filters (RLS applies)                                    |
+| `active_clients`                                                           | In scope and not paused or churned (`client_overview.is_inactive`) on `as_of` |
+| `new_clients_30d`                                                          | Active and `onboarding_started_at` (business date) in `as_of − 29 .. as_of`   |
+| `new_clients_120d`                                                         | Active and `onboarding_started_at` in `as_of − 119 .. as_of`                  |
+| `report_count`, `clients_with_data`, `covered_days`, `covered_client_days` | Data coverage, as in `performance_summary`                                    |
+| `spend`, `revenue`, `sales`, `leads`, `booked_calls`                       | Totals (section 14.2); `NULL` = not reported                                  |
+| `roas`                                                                     | revenue / spend of the days with revenue                                      |
+| `cost_per_sale`                                                            | spend of the days with sales / sales (CAC)                                    |
+| `close_rate`                                                               | sales × 100 / bookings of the days with sales                                 |
+| `booking_rate`                                                             | bookings × 100 / leads                                                        |
+| `compare_*`                                                                | The same indicators for the comparison period (`NULL` without one)            |
 
 Client counts for `as_of` on or after business today come from `client_overview`; for an
 earlier day, from `client_daily_snapshots` (latest row on or before the day; deleted, paused
@@ -748,28 +748,29 @@ Dropped in `0017` (the table had 0 rows): `client_id`, `status`, `campaign`, `ad
 `sales`, `revenue`, generated `ctr`, `cpc`, `cpl`, `cost_per_booked_call`, `cost_per_sale`, `roas`
 (section 3 formulas), `notes`, `finished_at`, `created_by`, `created_at`, `updated_at`.
 
-| Rule | Where |
-| ---- | ----- |
-| Open run = status not `Winner`/`Loser` | everywhere |
-| One open run per test | partial unique index `ad_test_runs_one_open_per_test`; trigger raises a readable `23505` first (names the client when the caller can see it, else "another client") |
-| `finished_at` | trigger only: `now()` when the run becomes `Winner`/`Loser`, kept on `Winner` ↔ `Loser`, cleared on reopen. Check: finished ⇔ `finished_at` set |
-| Reopen a finished run | allowed only while no other run of the test is open (`23505` otherwise) |
-| `test_id`, `client_id` | fixed after insert (`23514`); start a new run instead |
-| Archived test | cannot start a run (`23514`); a test with an open run cannot be archived (`23514`) |
-| Delete | deleting a client deletes its runs; deleting a test that has runs fails (`23503`): archive it |
-| "Idea" | not stored: a test with no open run (see `ad_test_overview.status`) |
+| Rule                                   | Where                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open run = status not `Winner`/`Loser` | everywhere                                                                                                                                                          |
+| One open run per test                  | partial unique index `ad_test_runs_one_open_per_test`; trigger raises a readable `23505` first (names the client when the caller can see it, else "another client") |
+| `finished_at`                          | trigger only: `now()` when the run becomes `Winner`/`Loser`, kept on `Winner` ↔ `Loser`, cleared on reopen. Check: finished ⇔ `finished_at` set                     |
+| Reopen a finished run                  | allowed only while no other run of the test is open (`23505` otherwise)                                                                                             |
+| `test_id`, `client_id`                 | fixed after insert (`23514`); start a new run instead                                                                                                               |
+| Archived test                          | cannot start a run (`23514`); a test with an open run cannot be archived (`23514`)                                                                                  |
+| Delete                                 | deleting a client deletes its runs; deleting a test that has runs fails (`23503`): archive it                                                                       |
+| "Idea"                                 | not stored: a test with no open run (see `ad_test_overview.status`)                                                                                                 |
 
 **Access.** `ad_tests`: every active user reads; writers (`can_write()`) insert and update;
 delete by a manager or the creator. `ad_test_runs`: read `accessible_client_ids()`, write
 `writable_client_ids()` (the old `ad_tests` scope). Viewers read everything and write nothing.
 
 **RPCs** (both `SECURITY INVOKER`, RLS applies):
+
 - `start_ad_test_run(test_id uuid, client_id uuid) returns ad_test_runs`: new `Briefed` run.
   Errors: `42501` viewer or no write access to the client, `P0002` test or client not found
   (a client outside the caller's scope reads as not found), `23514` archived test, `23505` the
   test has an open run.
 - `create_ad_test_for_client(client_id, angle, hook, awareness_level, format, creative_link,
-  notes) returns table (test_id, run_id)`: client-profile flow, test and first run in one
+notes) returns table (test_id, run_id)`: client-profile flow, test and first run in one
   transaction. Same errors, plus `23514` for a blank angle.
 
 **`public.ad_test_overview`** (`security_invoker`): one row per test (archived included,
@@ -805,13 +806,13 @@ is logged. The run's own history events still log status changes only.
 **Roles**, highest first; each role can do everything the roles below it can, except that
 `viewer` is read-only:
 
-| Role             | Reads                                                   | Writes                                                                                                                              |
-| ---------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `admin`          | every client                                            | everything. Only role for Team & access and Settings                                                                                |
-| `manager`        | every client                                            | every client-data write on every client (clients, requirements, assets, reports, ad tests and runs, delete client, change Media Buyer) |
-| `media_buyer`    | clients where `assigned_am_id` = self                   | the same writes on their own clients; creates ad tests; cannot change a client's Media Buyer                                      |
-| `client_partner` | clients where `client_partner_user_id` = self           | creates clients (rules below); updates detail fields and status of their own clients                                               |
-| `viewer`         | every client                                            | nothing (own profile fields and own notifications' `read_at`, section 11)                                                          |
+| Role             | Reads                                         | Writes                                                                                                                                 |
+| ---------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`          | every client                                  | everything. Only role for Team & access and Settings                                                                                   |
+| `manager`        | every client                                  | every client-data write on every client (clients, requirements, assets, reports, ad tests and runs, delete client, change Media Buyer) |
+| `media_buyer`    | clients where `assigned_am_id` = self         | the same writes on their own clients; creates ad tests; cannot change a client's Media Buyer                                           |
+| `client_partner` | clients where `client_partner_user_id` = self | creates clients (rules below); updates detail fields and status of their own clients                                                   |
+| `viewer`         | every client                                  | nothing (own profile fields and own notifications' `read_at`, section 11)                                                              |
 
 New sign-ins are still `viewer`. Lookup lists (statuses, niches, close models, CRMs, stage
 requirements, Client Partner list) and `ad_tests` (shared library) stay readable by every
@@ -883,8 +884,8 @@ can be linked to another user. No `last_update` move, no activity event.
   `client_partner_id` becomes their linked entry, or `NULL` when not linked (another entry:
   `42501`); `assigned_am_id` must be empty; `phase` must be `Onboarding` and `status_id` empty or
   the default Onboarding status. Errors (`42501`): `You can only create clients with yourself as
-  the Client Partner.`, `Client Partners cannot choose a client's Media Buyer.`, `A new client
-  starts in Onboarding.`, `A new client starts with the default Onboarding status.`
+the Client Partner.`, `Client Partners cannot choose a client's Media Buyer.`, `A new client
+starts in Onboarding.`, `A new client starts with the default Onboarding status.`
 - Update of their own clients: any field except stage, Media Buyer and Client Partner
   (`42501` `Client Partners cannot change a client's stage.` / `Media Buyer.` /
   `Client Partner.`). Since `0023` they may change the Status (`status_id`) of their own
@@ -915,7 +916,7 @@ The Claude connector is a remote MCP server, Supabase Edge Function `mcp`
   `trg_05_protect_managed_client_fields`).
 - **What it reads for results** (`get_client_results`, release "Client results via Claude", no
   migration). `public.performance_by_client(p_from, p_to, p_compare_from, p_compare_to,
-  p_client_ids => [client])` called as the caller (SECURITY INVOKER, section 10), with the
+p_client_ids => [client])` called as the caller (SECURITY INVOKER, section 10), with the
   comparison set to the Reports "Previous period" (full month vs the month before, month-to-date
   shape vs the same days of the previous month, otherwise the same number of days right before;
   `previousPeriod` in `supabase/functions/mcp/tools.ts` mirrors `comparisonRange` in
@@ -950,11 +951,11 @@ Decided 2026-12-02 and 2026-12-07 (plan: `docs/PLAN_LAUNCH_DATE_AND_CLAUDE_CONNE
 
 **Write rules** (API users; RLS still decides which clients each role writes, section 16):
 
-| Who | `expected_launch_date` | `launched_on` |
-| --- | --- | --- |
-| `admin`, `manager`, `media_buyer` | set on create, change, clear | set, change, clear |
-| `client_partner` | set only on create (their own new client) | never |
-| `viewer` | no writes | no writes |
+| Who                               | `expected_launch_date`                    | `launched_on`      |
+| --------------------------------- | ----------------------------------------- | ------------------ |
+| `admin`, `manager`, `media_buyer` | set on create, change, clear              | set, change, clear |
+| `client_partner`                  | set only on create (their own new client) | never              |
+| `viewer`                          | no writes                                 | no writes          |
 
 Errors (wording since `0026`, "Ads launch wording"): `42501` `Only Media Buyers and above can
 change the expected ads launch.` / `Only Media Buyers and above can set the ads live date.`;
@@ -966,12 +967,12 @@ date). The UI labels are "Expected ads launch" and "Ads live since". Both date c
 
 **Status** (`client_overview`, appended at the end, computed on read, no scheduler):
 
-| `launch_status` | Rule |
-| --- | --- |
-| `launched` | `launched_on` is set, past or future (never overdue) |
-| `overdue` | not launched and `private.business_today() > expected_launch_date` |
-| `on_track` | not launched and `expected_launch_date` is today or later |
-| `no_date` | not launched and no `expected_launch_date` |
+| `launch_status` | Rule                                                               |
+| --------------- | ------------------------------------------------------------------ |
+| `launched`      | `launched_on` is set, past or future (never overdue)               |
+| `overdue`       | not launched and `private.business_today() > expected_launch_date` |
+| `on_track`      | not launched and `expected_launch_date` is today or later          |
+| `no_date`       | not launched and no `expected_launch_date`                         |
 
 `days_overdue` = `business_today - expected_launch_date` when `overdue`, else `0`. Paused and
 churned clients keep their status; only the bell leaves them out.
@@ -1030,8 +1031,8 @@ caller's role checked first):
 - `set_requirement_close_models(p_requirement_id uuid, p_close_model_ids uuid[])` → `void`.
   Replaces the tags of one active requirement atomically. Empty array or `NULL` = applies to
   every close model (every tag removed). Repeated ids count once. Errors (`22023`): `Requirement
-  not found.`; `This requirement is archived. Restore it before choosing close models.`; `Close
-  model is not in the list or is archived.` (unknown, archived or `NULL` id). Tags of close models
+not found.`; `This requirement is archived. Restore it before choosing close models.`; `Close
+model is not in the list or is archived.` (unknown, archived or `NULL` id). Tags of close models
   archived after they were set are kept when a non-empty list is saved (the Settings screen lists
   only non-archived close models), so clients that still have an archived close model keep their
   checklist; an empty list removes them too.
@@ -1050,13 +1051,13 @@ caller's role checked first):
 - UPDATE from a close model to `NULL`, by anyone: `The close model can't be cleared.`. Legacy
   clients with no close model keep working (other fields save) until one is set.
 - `import_clients`: a row without `close_model_id` fails with `Row N: choose a close model. It
-  decides the client's checklist.` (`23502`), checked with the other row fields before any row
+decides the client's checklist.` (`23502`), checked with the other row fields before any row
   is inserted, so the whole import is refused.
 
 **Connector.** `create_client` requires `close_model` for every role (section 17); `update_client`
 refuses `close_model: null`.
 
-## 20. Meta campaign numbers (migrations `0029`, `0030`; `0031` not applied yet)
+## 20. Meta campaign numbers (migrations `0029` to `0032`)
 
 Step 1 of `docs/PLAN_META_INTEGRATION.md`: Meta's daily campaign numbers are stored apart from the
 manual reports. Since `0031` they feed the results (rule below).
@@ -1097,22 +1098,27 @@ campaign and day fails with `23505`. A refused call changes nothing.
 **Edge Function `meta-sync`.** `POST /functions/v1/meta-sync`, optional JSON body:
 
 - no body or `{}`: syncs every client that is not churned and has an Ad account ID, up to 4 accounts
-  at a time. There is no per-client setup in code: a client enters the next sync as soon as it has
-  the ID and the token can read the account;
+  at a time. The Ad account ID on the client's profile is the only link between a client and an
+  account; names are never compared. A client enters the next sync as soon as it has the ID and
+  its account is shared with the Business Manager;
 - `{ "client_id": "<uuid>" }`: syncs only that client;
-- `{ "action": "accounts" }`: stores nothing and returns every ad account the token can read
-  (`me/adaccounts`, all pages) as an array of `{ ad_account_id, name, currency, timezone_name,
-  client_id }`. `client_id` is the Hub client already using the account (churned ones included), or
+- `{ "action": "accounts" }`: stores nothing and returns every ad account clients shared with the
+  Business Manager (`<META_BUSINESS_ID>/client_ad_accounts`, all pages) as an array of `{ ad_account_id, name, currency, timezone_name,
+client_id }`. `client_id` is the Hub client already using the account (churned ones included), or
   `null`.
 
 Rules and answers:
 
 - Caller: an active admin or manager (`Authorization: Bearer <user token>`), or the header
-  `x-meta-sync-secret` with the value of `META_SYNC_SECRET`. Both secrets live in Supabase Vault and
-  are read through `meta_sync_config()` (`0030`, `service_role` only); `npm run meta:store-token`
-  writes them.
+  `x-meta-sync-secret` with the value of `META_SYNC_SECRET`. The secrets and
+  `META_BUSINESS_ID` live in Supabase Vault and are read through `meta_sync_config()` (`0030`,
+  `0032`, `service_role` only); `npm run meta:store-token` writes them.
+- Schedule (`0032`): the pg_cron job `meta-sync-hourly` calls it at minute 7 of every hour through
+  pg_net, with the secret read from Vault at run time. Stop it with
+  `SELECT cron.unschedule('meta-sync-hourly');`. Runs: `cron.job_run_details`; answers (kept a few
+  hours): `net._http_response`.
 - `200` of a sync: `{ synced, failed, clients: [{ client_id, ad_account_id, ok: true, since, until,
-  rows } | { client_id, ad_account_id, ok: false, error }] }`, in the order of the clients. A client
+rows } | { client_id, ad_account_id, ok: false, error }] }`, in the order of the clients. A client
   that fails does not stop the others.
 - `400` body that is not a JSON object, a bad `client_id` or an unknown `action`; `401` no valid
   sign-in or wrong secret; `403` other roles and deactivated users; `404` the requested client does

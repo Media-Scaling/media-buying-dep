@@ -247,7 +247,7 @@ export type AccountOption = {
   client_id: string | null;
 };
 
-/** The accounts the token can read, with the client that already uses each one. */
+/** The accounts clients shared, with the client that already uses each one. */
 export function accountOptions(accounts: MetaAccount[], clients: SyncClient[]): AccountOption[] {
   const usedBy = new Map<string, string>();
   for (const client of clients) {

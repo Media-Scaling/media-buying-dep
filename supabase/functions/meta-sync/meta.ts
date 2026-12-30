@@ -91,8 +91,11 @@ export type FetchLike = (
 
 export type MetaClient = {
   getAccount(accountId: string): Promise<MetaResult<MetaAccount>>;
-  /** Every ad account the token can read. All pages or an error. */
-  listAccounts(): Promise<MetaResult<MetaAccount[]>>;
+  /**
+   * Every ad account that clients shared with the Business Manager. All pages or an error. An
+   * admin system user can read them without being assigned to each one.
+   */
+  listAccounts(businessId: string): Promise<MetaResult<MetaAccount[]>>;
   /** Daily rows per campaign, both dates (YYYY-MM-DD) included. All pages or an error. */
   getDailyInsights(
     accountId: string,
@@ -367,9 +370,12 @@ export function createMetaClient(options: {
       return { ok: true, data: toAccount(id.data, result.data) };
     },
 
-    async listAccounts() {
+    async listAccounts(businessId) {
+      if (!/^\d{1,20}$/.test(businessId)) {
+        return failure("invalid_input", "The Business Manager ID is not stored or not valid.");
+      }
       const query = new URLSearchParams({ fields: ACCOUNT_FIELDS, limit: String(PAGE_SIZE) });
-      const items = await getAllPages(`${GRAPH_ROOT}/me/adaccounts?${query}`);
+      const items = await getAllPages(`${GRAPH_ROOT}/${businessId}/client_ad_accounts?${query}`);
       if (!items.ok) return items;
       const accounts = new Map<string, MetaAccount>();
       for (const item of items.data) {
