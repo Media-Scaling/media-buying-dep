@@ -207,6 +207,25 @@ for (const source of ["clients", "client_requirements", "client_statuses"] as co
   assert.ok(covered(source, screens.pipelineSeries), `${source} -> pipeline series`);
 }
 
+// Meta: a sync or event change refreshes the totals, the labels and the connection;
+// a report or an Ad account ID change refreshes the labels and the connection too.
+const metaKeys = [
+  mediaBuyingKeys.metaStatus("c1"),
+  mediaBuyingKeys.daySources("c1", { from: "2026-11-01", to: "2026-11-23" }),
+  mediaBuyingKeys.metaPeriod({ from: "2026-11-01", to: "2026-11-23" }),
+];
+for (const source of ["meta", "clients", "performance_reports"] as const) {
+  for (const key of metaKeys) assert.ok(covered(source, key), `${source} -> ${key[1]}`);
+}
+for (const key of [
+  screens.managementDashboard,
+  screens.periodByClient,
+  screens.clientMonthToDate,
+  screens.overviewPipelineListAndGrid,
+]) {
+  assert.ok(covered("meta", key), `meta -> ${key.join("/")}`);
+}
+
 // Roots are de-duplicated across sources.
 const merged = keysToInvalidate(["clients", "client_requirements"]);
 assert.equal(new Set(merged.map((key) => key.join("/"))).size, merged.length);

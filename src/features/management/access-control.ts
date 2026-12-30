@@ -44,6 +44,8 @@ export const CAPABILITIES = [
   /** Change a client's Media Buyer (clients.assigned_am_id). */
   "clients.assign_media_buyer",
   "clients.delete",
+  /** Read one client's Meta ad account now ("Sync now"). */
+  "clients.sync_meta",
   "catalog.manage",
   "process.manage",
   "team.manage",
@@ -90,6 +92,7 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   "reports.team_all",
   "clients.assign_media_buyer",
   "clients.delete",
+  "clients.sync_meta",
 ];
 
 export const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {

@@ -5,6 +5,7 @@ import {
   periodRpcArgs,
   pipelineRpcArgs,
   seriesRpcArgs,
+  hasPeriodData,
   toClientPerformance,
   toMetricSeriesPoint,
   toManagementDashboard,
@@ -185,6 +186,16 @@ assert.equal(client.current.spend, 2400);
 assert.equal(client.current.isPartial, false);
 assert.equal(client.previous?.report_count, 0);
 assert.equal(client.previous?.isPartial, false);
+// Days imported from Meta count without a typed report.
+const metaOnly = toClientPerformance({
+  client_id: "c2",
+  period_days: 7,
+  report_count: 0,
+  covered_days: 5,
+}).current;
+assert.equal(hasPeriodData(metaOnly), true);
+assert.equal(metaOnly.isPartial, true);
+assert.equal(hasPeriodData({ report_count: 0, covered_days: 0 }), false);
 assert.equal(
   toClientPerformance({ client_id: "c2", period_days: 23, report_count: 1, covered_days: 7 })
     .current.isPartial,

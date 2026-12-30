@@ -89,6 +89,7 @@ const all: Capability[] = [
   "clients.edit_launch_dates",
   "clients.assign_media_buyer",
   "clients.delete",
+  "clients.sync_meta",
   "team.manage",
 ];
 for (let i = 0; i < order.length - 1; i += 1) {
@@ -106,6 +107,14 @@ for (const role of ["admin", "manager", "media_buyer"] as const) {
 }
 for (const role of ["client_partner", "viewer"] as const) {
   assert.equal(canAccess(role, "clients.edit_launch_dates"), false, `${role} reads launch dates`);
+}
+
+// Meta "Sync now": admins and managers, like the meta-sync function.
+for (const role of ["admin", "manager"] as const) {
+  assert.equal(canAccess(role, "clients.sync_meta"), true, `${role} syncs Meta`);
+}
+for (const role of ["media_buyer", "client_partner", "viewer"] as const) {
+  assert.equal(canAccess(role, "clients.sync_meta"), false, `${role} does not sync Meta`);
 }
 
 // Legacy enum values read as Media Buyer, like the database maps them.

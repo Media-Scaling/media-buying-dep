@@ -4,8 +4,10 @@ import { Chip } from "@/components/app/chip";
 import { GroupedList } from "@/components/app/grouped-list";
 import { SectionTitle } from "@/components/app/page-band";
 import { QueryFeedback } from "@/components/app/query-feedback";
+import { ClientSourceLabel } from "@/components/app/source-label";
 import { StatCard, StatGrid } from "@/components/app/stat-card";
 import { ClientDetails, ClientLinks } from "@/components/client/client-details";
+import { ClientMetaAccount } from "@/components/client/client-meta-account";
 import { useCanWrite } from "@/features/management/queries";
 import {
   AssetStatusMenu,
@@ -28,6 +30,7 @@ import {
 } from "@/features/operations/model/test-slot";
 import type { ClientOverviewRow } from "@/features/portfolio/client-overview";
 import { monthFigures, type ClientPageSection } from "@/features/portfolio/client-page-model";
+import { businessDate, businessMonthStart } from "@/lib/business-calendar";
 
 function ListMessage({ children }: { children: ReactNode }) {
   return (
@@ -155,9 +158,23 @@ function OpenRequirements({
 function ThisMonth({ client }: { client: ClientOverviewRow }) {
   const figures = monthFigures(client);
   const reported = client.mtd_report_count > 0;
+  const hasData = reported || client.mtd_covered_days > 0;
   return (
     <section aria-labelledby="client-month-title" className="space-y-3">
-      <SectionTitle id="client-month-title" title="This month" />
+      <SectionTitle
+        id="client-month-title"
+        title="This month"
+        aside={
+          hasData && (
+            <ClientSourceLabel
+              clientId={client.client_id}
+              range={{ from: businessMonthStart(), to: businessDate() }}
+              coveredDays={client.mtd_covered_days}
+              reportCount={client.mtd_report_count}
+            />
+          )
+        }
+      />
       {/* Two per row until the wide layout: the left column is too narrow for four. */}
       <StatGrid count={figures.length} className="lg:grid-cols-2 2xl:grid-cols-4">
         {figures.map((figure) => (
@@ -167,7 +184,9 @@ function ThisMonth({ client }: { client: ClientOverviewRow }) {
       <p className="-mt-1 text-xs text-muted-foreground">
         {reported
           ? `Month to date, from ${client.mtd_report_count} ${client.mtd_report_count === 1 ? "report" : "reports"}.`
-          : "No reports this month yet."}
+          : hasData
+            ? "Month to date, from Meta."
+            : "No reports this month yet."}
       </p>
     </section>
   );
@@ -254,6 +273,7 @@ export function ClientOverviewTab({
       </div>
       <div className="min-w-0 space-y-6">
         <ClientDetails client={client} />
+        <ClientMetaAccount client={client} />
         <ClientLinks client={client} />
       </div>
     </div>

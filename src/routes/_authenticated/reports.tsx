@@ -10,7 +10,14 @@ import {
   metricInfo,
 } from "@/features/media-buying/period-display";
 import { parsePeriodSearch, type PeriodSearch } from "@/features/media-buying/period-search";
-import type { ClientPerformance, MetricKey } from "@/features/media-buying/performance-model";
+import {
+  hasPeriodData,
+  type ClientPerformance,
+  type MetricKey,
+} from "@/features/media-buying/performance-model";
+import { SOURCE_LABEL, periodSource, updatedAgoText } from "@/features/media-buying/meta-model";
+import { SyncAllMeta } from "@/features/media-buying/components/sync-all-meta";
+import { useMetaPeriod } from "@/features/media-buying/meta-queries";
 import { requireCapabilityAccess } from "@/features/management/authorization";
 import { EmptyState } from "@/components/app/empty-state";
 import { MetricDelta } from "@/components/app/metric-delta";
@@ -80,7 +87,12 @@ function ReportsPage() {
         description={`Meta Ads results for ${currentLabel}${
           period.compare ? `, compared with ${compareLabel(period)}` : ""
         }. Each day counts once: when reports overlap, the shortest one wins.`}
-        actions={<PeriodControls state={period} />}
+        actions={
+          <>
+            <SyncAllMeta range={period.range} />
+            <PeriodControls state={period} />
+          </>
+        }
       />
       <ManagementDashboard period={period} />
       <ClientTable period={period} />
@@ -96,6 +108,7 @@ function ClientTable({ period }: { period: PeriodState }) {
     ...period.filters,
     activeOnly: false,
   });
+  const { data: metaByClient } = useMetaPeriod(period.range);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("spend");
@@ -122,7 +135,7 @@ function ClientTable({ period }: { period: PeriodState }) {
       client: names.get(performance.client_id) ?? { name: "Unknown client", business: null },
     }));
     const filtered = all.filter(({ performance, client }) => {
-      if (onlyMissing && performance.current.report_count > 0) return false;
+      if (onlyMissing && hasPeriodData(performance.current)) return false;
       if (term && !`${client.name} ${client.business ?? ""}`.toLowerCase().includes(term))
         return false;
       return true;
@@ -181,13 +194,13 @@ function ClientTable({ period }: { period: PeriodState }) {
                 onChange={(e) => setOnlyMissing(e.target.checked)}
                 className="size-4 accent-[var(--primary)]"
               />
-              Only clients without a report
+              Only clients without data
             </label>
           </div>
         }
       />
 
-      <div className="overflow-x-auto rounded-xl bg-card shadow-card">
+      <div className="relative overflow-x-auto rounded-xl bg-card shadow-card">
         <table className={cn("w-full min-w-[1080px] text-sm", query.isFetching && "opacity-70")}>
           <thead className="border-b border-separator bg-sunk text-left">
             <tr>
@@ -274,7 +287,9 @@ function ClientTable({ period }: { period: PeriodState }) {
             {rows.map(({ performance, client }) => {
               const current = performance.current;
               const previous = performance.previous;
-              const reported = current.report_count > 0;
+              const reported = hasPeriodData(current);
+              const meta = metaByClient?.get(performance.client_id);
+              const showSource = reported && metaByClient && !query.isPlaceholderData;
               return (
                 <tr
                   key={performance.client_id}
@@ -299,7 +314,24 @@ function ClientTable({ period }: { period: PeriodState }) {
                         {current.covered_days}/{current.days} days
                       </span>
                     ) : (
-                      "No report"
+                      "No data"
+                    )}
+                    {showSource && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        <span className="sr-only">Source: </span>
+                        {[
+                          SOURCE_LABEL[
+                            periodSource({
+                              metaDays: meta?.metaDays ?? 0,
+                              coveredDays: current.covered_days,
+                              reportCount: current.report_count,
+                            })
+                          ],
+                          meta && updatedAgoText(meta.lastSuccessAt),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     )}
                   </td>
                   {TABLE_METRICS.map((column) => {

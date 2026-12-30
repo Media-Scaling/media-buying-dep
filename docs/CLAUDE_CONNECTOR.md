@@ -44,7 +44,7 @@ exists.`
 | --- | --- | --- |
 | `list_my_clients` | `search?` (name or company, case-insensitive) | `you` (name, role), `count`, `clients[]`: id, name, company, status, stage, client_partner, media_buyer, last_update, expected_launch_date, launched_on, launch_status, days_overdue |
 | `get_client` | `client_id` or `name` (name or company; several matches return the ids to choose from) | id, name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, stage, client_partner, media_buyer, links, last_update, expected_launch_date, launched_on, launch_status, days_overdue, created_at, hub_url |
-| `get_client_results` | `client_id` or `name` (as `get_client`); required `from`, `to` (YYYY-MM-DD, inclusive, at most 731 days) | `client` (id, name, company), `period` and `previous_period` (from, to, days), `reports_count` and `days_with_reports` (current, previous), `metrics`: for each of spend, impressions, clicks, page_views, leads, booked_calls, sales, revenue, ctr, cpc, cpl, cost_per_booking, connect_rate, opt_in_rate, booking_rate, close_rate, cost_per_sale, roas: `current`, `previous`, `change_pct`; `units`, `source`, `note` (no reports or partial coverage, else null) |
+| `get_client_results` | `client_id` or `name` (as `get_client`); required `from`, `to` (YYYY-MM-DD, inclusive, at most 731 days) | `client` (id, name, company), `period` and `previous_period` (from, to, days), `reports_count` (typed reports) and `days_with_data` (typed or imported from Meta) (current, previous), `metrics`: for each of spend, impressions, clicks, page_views, leads, booked_calls, sales, revenue, ctr, cpc, cpl, cost_per_booking, connect_rate, opt_in_rate, booking_rate, close_rate, cost_per_sale, roas: `current`, `previous`, `change_pct`; `units`, `source`, `note` (no data or partial coverage, else null) |
 | `list_options` | none | `you`, offers, niches, close_models, crms, statuses, onboarding_forms; plus `client_partners` for Media Buyers and above |
 | `create_client` | required `name`, `company`, `offer`, `close_model` (every role; it decides the client's checklist); `client_partner` (required for Media Buyers and above, never for a CP); optional `niche`, `ticket`, `crm`, `monthly_ad_budget`, `ad_account_id`, `onboarding_form`, `links`, `expected_launch_date` | the new client, as `get_client` |
 | `update_client` | `client_id`, `fields` with any of: name, company, offer, niche, ticket, close_model, crm, monthly_ad_budget, ad_account_id, onboarding_form, status, links, expected_launch_date, launched_on | the updated client, as `get_client` |
@@ -65,8 +65,8 @@ Rules:
   only their own clients (RLS); since `0023` that includes Status.
 - Viewers can read but not write.
 - `get_client_results` (release "Client results via Claude"): the numbers of the Reports screen
-  for one client, from the daily performance reports the Media Buyer logs in the Hub (until a
-  Meta integration exists). It calls `public.performance_by_client` as the caller with
+  for one client. Since `0031` each day uses Meta's numbers when Meta imported it, otherwise the
+  report the Media Buyer logged (`docs/DATA_MODEL.md` section 20). It calls `public.performance_by_client` as the caller with
   `p_client_ids = [client]` and the comparison range, so RLS scopes the client and the overlap
   rule applies (`docs/DATA_MODEL.md` sections 3, 10, 14.2); no formula is computed in the
   function. `from` and `to` are required and the tool description tells Claude to ask the user
@@ -81,8 +81,8 @@ Rules:
   partial note compares each period with its own length. `change_pct` = (current -
   previous) / |previous| x 100, 1 decimal, null when either side is null or previous is 0 (same
   as `metricChange` in `src/lib/compare-periods.ts`). No data is not zero: a period without
-  reports returns null metrics and `note` says `No reports logged for <client> between <from>
-  and <to>.`; a period with days without a report says `Partial: reports cover N of M days ...`.
+  data returns null metrics and `note` says `No data for <client> between <from> and <to>.`; a
+  period with days without data says `Partial: data covers N of M days ...`.
   Rates with a zero denominator are null (database rule). Another CP's client returns `Client not
   found or not yours.`; bad dates return readable errors (`from is required (YYYY-MM-DD). Ask the
   user which period ...`, `... must be a real date like 2027-01-05 ...`, `The period ends before

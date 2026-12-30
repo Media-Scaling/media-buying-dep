@@ -105,7 +105,8 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   rule is in section 14.2. **Previous window** = the same number of days at the start
   of the previous month. Ownership lives in `private.report_day_owners(from, to, client_ids)`
   and the value of each day in `private.report_day_values(from, to, client_ids)` (`0015`),
-  used by the month-to-date views and every period RPC.
+  used by the month-to-date views and every period RPC. Since `0031` a day Meta imported uses
+  Meta's numbers (section 20).
 - **Timestamps** are `timestamptz` in the database and shown in the viewer's local time
   (`formatDateTime`). Date-only values (`period`, ad-test dates) are calendar dates and are
   shown without timezone shifts (`formatDate`).
@@ -216,6 +217,15 @@ Previous behaviour (`0002` to `0012`), kept as the starting point for the redesi
   close model rule on insert, update and `import_clients`. Always rolls back. Since `0027` every
   test inserts its clients with a close model, and the three fixtures that reset the requirement
   list also delete every close model tag, so the DB tests need `0027` applied.
+- Meta numbers: `supabase/tests/meta_insights.sql` (section 20) checks reads per role, no API
+  writes, that `replace_meta_insights` is idempotent and refuses rows outside the period, and the
+  imported days (days without ads, the open day, nothing recorded by a refused call). Always rolls
+  back. `npm run test:meta` checks the Meta client and the sync with a fake network and store.
+
+- Meta in the results: `supabase/tests/meta_results.sql` (section 20) checks the rule per day (campaign
+  sum, days without ads, events never sent, open day), the remainder of longer typed reports, report
+  counts, the chosen events, day sources, every connection state, a changed account, another
+  currency, reads per role and who may choose events. Always rolls back.
 
 ## 7. `0004` (applied 23/11)
 
@@ -669,6 +679,9 @@ A report fully covered by shorter ones adds nothing for that field. If shorter r
 to more than the longer one, the longer one adds 0 (the data is inconsistent; the totals are
 then above the longer report).
 
+Since `0031`, days Meta imported count as the most specific report: they are placed before any typed
+report, and a longer typed report spreads only its remainder over the other days (section 20).
+
 What was broken before `0015` (C15): a report always spread its whole total over its days, so
 a month with a week inside counted the week twice (the example above summed to $3,800 instead
 of $3,100; the partial overlap to $3,100 instead of $2,500), and ownership was per day for all
@@ -1042,3 +1055,110 @@ caller's role checked first):
 
 **Connector.** `create_client` requires `close_model` for every role (section 17); `update_client`
 refuses `close_model: null`.
+
+## 20. Meta campaign numbers (migrations `0029`, `0030`; `0031` not applied yet)
+
+Step 1 of `docs/PLAN_META_INTEGRATION.md`: Meta's daily campaign numbers are stored apart from the
+manual reports. Since `0031` they feed the results (rule below).
+
+**Tables.** Read access is the same as `performance_reports` (`private.accessible_client_ids()`);
+nobody writes through the API. A number Meta did not send is `NULL`, never 0.
+
+- `public.meta_connections`: one row per client. `ad_account_id` (as `act_123`), `account_name`,
+  `currency`, `timezone_name`, `status` (`connected` or `error`), `last_error`, `last_attempt_at`,
+  `last_success_at`, and `lead_action_type` / `purchase_action_type`, the Meta events that count for
+  this client (`NULL` until chosen). Compare `ad_account_id` with `clients.ad_account_id`: a client
+  whose ID was removed or changed keeps the old row until the next sync of a new ID.
+- `public.meta_daily_insights`: one row per client, ad account, campaign and day. `spend`,
+  `impressions`, `clicks` (all clicks), `link_clicks`, `landing_page_views`, `actions` (counts by
+  Meta action type, `{"lead": 3}`), `action_values` (money by action type), `synced_at`. Money is in
+  the account's currency. `day` is the day in the ad account's time zone, not the Hub's business day.
+- `public.meta_imported_days`: one row per client, ad account and day read completely from Meta, with
+  or without ads. `day_closed` is `false` when the day was not over in the account's time zone at the
+  time of the read. Since `0031` it also has the day's totals over the campaigns (`spend`,
+  `impressions`, `link_clicks`, `landing_page_views`, `actions`, `action_values`; `NULL` when Meta
+  sent none), written in the same transaction as the rows, so the results never read the campaign
+  rows. **To know whether Meta imported a day, read this table, never the presence of
+  rows in `meta_daily_insights`.** Meta can still adjust a closed day for 28 days.
+
+- `public.meta_account_events` (`0031`): the action types each client and ad account ever sent. Written
+  by `replace_meta_insights`, only added to. An event that is not there is "no data", never 0.
+  `has_value`: the account sent it with a money value at least once.
+
+**RPC `replace_meta_insights(p_client_id uuid, p_ad_account_id text, p_since date, p_until date,
+p_closed_through date, p_rows jsonb)`** → `integer` (rows stored). `service_role` only. In one
+transaction it replaces the rows of that client and account in the period (campaigns gone from Meta
+disappear) and records every day of the period as imported, so call it only with a complete read.
+`p_closed_through` is the last day already over in the account's time zone. Errors (`22023`): account
+not like `act_123`, period backwards, over 400 days or in the future, last closed day missing or not
+in the past, rows not an array, a row without campaign or day, a row outside the period. A repeated
+campaign and day fails with `23505`. A refused call changes nothing.
+
+**Edge Function `meta-sync`.** `POST /functions/v1/meta-sync`, optional JSON body:
+
+- no body or `{}`: syncs every client that is not churned and has an Ad account ID, up to 4 accounts
+  at a time. There is no per-client setup in code: a client enters the next sync as soon as it has
+  the ID and the token can read the account;
+- `{ "client_id": "<uuid>" }`: syncs only that client;
+- `{ "action": "accounts" }`: stores nothing and returns every ad account the token can read
+  (`me/adaccounts`, all pages) as an array of `{ ad_account_id, name, currency, timezone_name,
+  client_id }`. `client_id` is the Hub client already using the account (churned ones included), or
+  `null`.
+
+Rules and answers:
+
+- Caller: an active admin or manager (`Authorization: Bearer <user token>`), or the header
+  `x-meta-sync-secret` with the value of `META_SYNC_SECRET`. Both secrets live in Supabase Vault and
+  are read through `meta_sync_config()` (`0030`, `service_role` only); `npm run meta:store-token`
+  writes them.
+- `200` of a sync: `{ synced, failed, clients: [{ client_id, ad_account_id, ok: true, since, until,
+  rows } | { client_id, ad_account_id, ok: false, error }] }`, in the order of the clients. A client
+  that fails does not stop the others.
+- `400` body that is not a JSON object, a bad `client_id` or an unknown `action`; `401` no valid
+  sign-in or wrong secret; `403` other roles and deactivated users; `404` the requested client does
+  not exist, is churned or has no Ad account ID; `405` not `POST`; `502` Meta refused the account
+  list; `503` Meta token not stored; `500` the sync could not start. All are `{ error }`.
+- When the token is invalid or a limit shared by all accounts is reached, it starts no new call to
+  Meta and records the same error on the remaining clients.
+- When a client's ad account changes, its chosen events go back to the defaults: they may not exist in
+  the new account.
+- CORS: only the Hub's origin (`HUB_APP_URL`, default the production URL) and `http://localhost:8080`.
+
+**Meta and typed reports (decided 2026-12-29, migration `0031`).** The rule is per client and day, in
+`private.report_day_values`, so `performance_summary`, `performance_by_client`, `performance_series`,
+`management_dashboard`, the month-to-date views, `client_overview` and the Claude connector follow it.
+
+- Meta's days count only for the client's **current** Ad account ID and only when the account is in USD
+  (`private.meta_accounts`). Another currency is never converted.
+- A day Meta imported, today included, uses Meta for spend, impressions, clicks (`link_clicks`), page
+  views (`landing_page_views`) and leads (`lead_action_type`, default `lead`). Sales and revenue come
+  from Meta only when `purchase_action_type` is set. Booked calls are always typed.
+- Any other day uses the typed report. The two are never summed, and the typed row is kept.
+- An imported day without ads is 0 for spend, impressions and clicks. Page views, leads, sales and
+  revenue are 0 only when the account sent that event before (for revenue, with a value).
+- A field Meta has no number for on an imported day uses the typed report, `NULL` when nothing was
+  typed: page views and leads the account never sent, sales and revenue without a purchase event, and
+  revenue of purchases sent without a value.
+- A longer typed report keeps its remainder rule (section 14.2), field by field.
+- `covered_days`, `covered_client_days` and `clients_with_data` count Meta's days. `report_count` still
+  counts typed reports only, so it is 0 for a client with only Meta data: use the covered days to know
+  whether there is data.
+- CPL, CTR, CPC, cost per booking and booking rate keep the plain rule of section 10: a period that
+  mixes days with and without lead data divides the whole spend by the known leads.
+
+**`performance_day_sources(p_client_id uuid, p_from date, p_to date)`** (RLS of the caller) returns one
+row per day: `day`, `source` (`meta`, `manual` or `none`) and `day_closed` (`NULL` unless `meta`).
+Errors: `22023` as the other period RPCs. A client the caller cannot read gives `none`.
+
+**View `client_meta_status`** (RLS of the caller), one row per client: `client_id`, `ad_account_id` (as
+`act_123`), `state`, `last_error`, `last_success_at`, `account_name`, `timezone_name`, `currency`,
+`lead_action_type`, `purchase_action_type`, `available_action_types`, `meta_fields`. `state`: `not_connected` (no ID),
+`never_synced`, `connected`, `error` (last sync failed; days imported before still count) or
+`wrong_currency` (not USD, not used). `meta_fields`: the fields Meta gives on imported days (`spend`,
+`impressions`, `clicks`, and `page_views`, `leads`, `sales`, `revenue` once the account sent them); every
+other field stays typed, so the form locks only these. Empty when the account is not used.
+
+**`set_meta_events(p_client_id uuid, p_lead_action_type text, p_purchase_action_type text)`** saves both
+events; `NULL` or blank is the default (`lead`; sales and revenue typed). Admins, managers and the
+client's Media Buyer; others get `42501`. `22023` when the current account was never synced or never
+sent the event.

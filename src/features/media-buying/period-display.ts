@@ -171,12 +171,22 @@ function plural(count: number, word: string) {
  * Coverage line of the management dashboard: what the totals are based on and,
  * when some reported client has days without data, how much is missing.
  */
-export function dashboardCoverageText(input: { reportCount: number; coverage: PeriodCoverage }) {
+export function dashboardCoverageText(input: {
+  reportCount: number;
+  coverage: PeriodCoverage;
+  /** Some of the days were imported from Meta. */
+  fromMeta?: boolean;
+}) {
   const { reportCount, coverage } = input;
-  if (reportCount === 0 || coverage.isEmpty) {
+  if (coverage.isEmpty) {
     return { summary: "No reports in this period yet.", partial: null };
   }
-  const summary = `Based on ${plural(reportCount, "report")} from ${coverage.clientsWithData} of ${plural(
+  // Data without a typed report can only come from Meta.
+  const basis =
+    reportCount === 0
+      ? "Meta data"
+      : `${plural(reportCount, "report")}${input.fromMeta ? " and Meta data" : ""}`;
+  const summary = `Based on ${basis} from ${coverage.clientsWithData} of ${plural(
     coverage.clientsInScope,
     "client",
   )}.`;

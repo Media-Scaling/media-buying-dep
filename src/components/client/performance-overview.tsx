@@ -1,5 +1,8 @@
 import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { SourceLabel } from "@/components/app/source-label";
+import { canUseMeta, periodSource } from "@/features/media-buying/meta-model";
+import { useClientDaySources, useClientMetaStatus } from "@/features/media-buying/meta-queries";
 import {
   useClientMonthToDatePerformance,
   useReportCampaigns,
@@ -20,6 +23,9 @@ import {
   formatRoasValue,
 } from "@/lib/format";
 
+/** Days imported from Meta in the month strip. */
+const META_COLOR = "bg-primary";
+
 /** One color per report that owns days in the month strip. */
 const OWNER_COLORS = [
   "bg-emerald-600",
@@ -32,6 +38,9 @@ const OWNER_COLORS = [
 
 export const OVERLAP_RULE_TEXT =
   "Each day counts once. When reports overlap, the most specific (shortest) report wins; a longer report only adds what the shorter reports inside it do not already cover. This applies per field, so a report only counts in the fields it filled.";
+
+const META_RULE_TEXT =
+  "On days imported from Meta, Meta's ad numbers are used and the report gives the rest.";
 
 function monthLabel(day: string) {
   return new Intl.DateTimeFormat("en-US", {
@@ -73,10 +82,20 @@ export function PerformanceMonthCard({
   const monthDays = useMemo(() => eachDay(monthStart, lastDayOfMonth(monthStart)), [monthStart]);
   const owners = useMemo(() => reportDayOwners(reports), [reports]);
 
+  const { status: metaStatus, days: daySources } = useClientDaySources(clientId, {
+    from: monthStart,
+    to: today,
+  });
+  const metaDays = useMemo(
+    () => new Set((daySources ?? []).flatMap((row) => (row.source === "meta" ? [row.day] : []))),
+    [daySources],
+  );
+
   const legend = useMemo(() => {
     const items: Array<{ report: PerformanceReport; days: number; color: string }> = [];
     for (const day of monthDays) {
       if (day > today) break;
+      if (metaDays.has(day)) continue;
       const ownerId = owners.get(day);
       if (!ownerId) continue;
       const existing = items.find((item) => item.report.id === ownerId);
@@ -92,12 +111,17 @@ export function PerformanceMonthCard({
       }
     }
     return items;
-  }, [monthDays, owners, reports, today]);
+  }, [monthDays, metaDays, owners, reports, today]);
 
   const colorFor = (reportId: string | undefined) =>
     legend.find((item) => item.report.id === reportId)?.color;
   const elapsedDays = monthDays.filter((day) => day <= today).length;
   const coveredDays = month?.covered_days ?? 0;
+  const source = periodSource({
+    metaDays: metaDays.size,
+    coveredDays,
+    reportCount: month?.report_count ?? 0,
+  });
   const cplDelta =
     month?.cpl != null && month.previous_cpl != null ? month.cpl - month.previous_cpl : null;
 
@@ -115,6 +139,9 @@ export function PerformanceMonthCard({
               : ""}
           </p>
         </div>
+        {month && metaStatus && daySources && (
+          <SourceLabel source={source} lastSuccessAt={metaStatus.last_success_at} />
+        )}
       </div>
 
       {isLoading ? (
@@ -151,20 +178,23 @@ export function PerformanceMonthCard({
       )}
 
       <div className="mt-4 space-y-2">
-        <div className="flex gap-[3px]" role="img" aria-label="Which report each day comes from">
+        <div className="flex gap-[3px]" role="img" aria-label="Where each day comes from">
           {monthDays.map((day) => {
             const future = day > today;
-            const color = colorFor(owners.get(day));
+            const imported = metaDays.has(day);
+            const color = imported ? META_COLOR : colorFor(owners.get(day));
             const owner = reports.find((report) => report.id === owners.get(day));
             return (
               <div
                 key={day}
                 title={
-                  future
-                    ? shortDay(day)
-                    : owner
-                      ? `${shortDay(day)} · ${formatReportPeriod(owner.period, owner.period_end)}`
-                      : `${shortDay(day)} · no report`
+                  imported
+                    ? `${shortDay(day)} · Meta`
+                    : future
+                      ? shortDay(day)
+                      : owner
+                        ? `${shortDay(day)} · ${formatReportPeriod(owner.period, owner.period_end)}`
+                        : `${shortDay(day)} · no report`
                 }
                 className={`h-6 min-w-0 flex-1 rounded-[3px] ${
                   future
@@ -182,6 +212,15 @@ export function PerformanceMonthCard({
           <span>{shortDay(monthDays[monthDays.length - 1] ?? monthStart)}</span>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {metaDays.size > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`size-2.5 rounded-[2px] ${META_COLOR}`} aria-hidden="true" />
+              Meta
+              <span className="tabular-nums">
+                ({metaDays.size} day{metaDays.size === 1 ? "" : "s"})
+              </span>
+            </span>
+          )}
           {legend.map((item) => (
             <span key={item.report.id} className="inline-flex items-center gap-1.5">
               <span className={`size-2.5 rounded-[2px] ${item.color}`} aria-hidden="true" />
@@ -233,12 +272,14 @@ function Figure({
 
 /** Every logged report with aligned columns and how many of its days count. */
 export function ReportHistoryTable({
+  clientId,
   reports,
   coverage,
   expanded,
   onToggle,
   onEdit,
 }: {
+  clientId: string;
   reports: PerformanceReport[];
   coverage: Map<string, ReportCoverage>;
   expanded: string | null;
@@ -246,13 +287,17 @@ export function ReportHistoryTable({
   /** Omitted for read-only users: no Edit button. */
   onEdit?: ((report: PerformanceReport) => void) | undefined;
 }) {
+  const { data: metaStatus } = useClientMetaStatus(clientId);
   const byId = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
 
   return (
     <section className="overflow-hidden rounded-xl bg-card shadow-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-separator px-4 py-3">
         <h3 className="text-[15px] font-semibold tracking-[-0.01em]">Logged reports</h3>
-        <p className="max-w-2xl text-xs text-muted-foreground">{OVERLAP_RULE_TEXT}</p>
+        <p className="max-w-2xl text-xs text-muted-foreground">
+          {OVERLAP_RULE_TEXT}
+          {metaStatus && canUseMeta(metaStatus) ? ` ${META_RULE_TEXT}` : ""}
+        </p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1280px] text-sm">

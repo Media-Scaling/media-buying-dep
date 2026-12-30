@@ -593,7 +593,7 @@ try {
     ok("other range: previous period = same length right before (Oct 2-8 vs Sep 25-Oct 1)");
     assert.equal(week.client.name, "ZZ Mcp Jane");
     assert.deepEqual(week.reports_count, { current: 2, previous: 1 });
-    assert.deepEqual(week.days_with_reports, { current: 7, previous: 7 });
+    assert.deepEqual(week.days_with_data, { current: 7, previous: 7 });
     assert.equal(week.note, null);
     // The one-day report sits inside the week: the week still counts $700, not $900.
     assert.equal(week.metrics.spend.current, 700);
@@ -632,8 +632,8 @@ try {
       to: "2026-10-11",
     });
     assert.deepEqual(partial.previous_period, { from: "2026-09-22", to: "2026-10-01", days: 10 });
-    assert.match(partial.note ?? "", /^Partial: reports cover 7 of 10 days between 2026-10-02/);
-    assert.match(partial.note ?? "", /Previous period: Partial: reports cover 7 of 10 days/);
+    assert.match(partial.note ?? "", /^Partial: data covers 7 of 10 days between 2026-10-02/);
+    assert.match(partial.note ?? "", /Previous period: Partial: data covers 7 of 10 days/);
     ok(`partial period noted: ${partial.note}`);
 
     const empty = await getClientResults(cp1, {
@@ -647,7 +647,7 @@ try {
     }
     assert.match(
       empty.note ?? "",
-      /^No reports logged for ZZ Mcp Jane \(ZZ Mcp Co 2\) between 2025-01-02 and 2025-01-08\. Previous period: No reports logged for .* between 2024-12-26 and 2025-01-01\.$/,
+      /^No data for ZZ Mcp Jane \(ZZ Mcp Co 2\) between 2025-01-02 and 2025-01-08\. Previous period: No data for .* between 2024-12-26 and 2025-01-01\.$/,
     );
     ok(`no reports: null metrics, never zeros: ${empty.note}`);
 
@@ -659,7 +659,7 @@ try {
     assert.equal(firstWeek.metrics.spend.current, 350);
     assert.equal(firstWeek.metrics.spend.previous, null);
     assert.equal(firstWeek.metrics.spend.change_pct, null);
-    assert.match(firstWeek.note ?? "", /^Previous period: No reports logged for /);
+    assert.match(firstWeek.note ?? "", /^Previous period: No data for /);
     ok("data now, none before: previous null, change null");
 
     // Full month through the tool: October vs the full month of September (31 vs 30 days).
@@ -676,7 +676,7 @@ try {
     assert.equal(october.metrics.spend.previous, 300);
     assert.match(
       october.note ?? "",
-      /^Partial: reports cover 8 of 31 days .* Previous period: Partial: reports cover 6 of 30 days/,
+      /^Partial: data covers 8 of 31 days .* Previous period: Partial: data covers 6 of 30 days/,
     );
     ok(`full month through the tool: Oct vs Sep 1-30: ${october.note}`);
     const octoberToDate = await getClientResults(cp1, {

@@ -105,6 +105,14 @@ assert.deepEqual(dashboardCoverageText({ reportCount: 4, coverage: coverage({}) 
   summary: "Based on 4 reports from 2 of 9 clients.",
   partial: null,
 });
+assert.equal(
+  dashboardCoverageText({ reportCount: 4, coverage: coverage({}), fromMeta: true }).summary,
+  "Based on 4 reports and Meta data from 2 of 9 clients.",
+);
+assert.equal(
+  dashboardCoverageText({ reportCount: 0, coverage: coverage({}) }).summary,
+  "Based on Meta data from 2 of 9 clients.",
+);
 assert.deepEqual(
   dashboardCoverageText({
     reportCount: 1,

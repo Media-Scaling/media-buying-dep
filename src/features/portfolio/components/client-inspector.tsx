@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/app/grouped-list";
 import { MetricRow } from "@/components/app/metric-delta";
 import { compareLabel, type PeriodState } from "@/components/app/use-period-state";
+import { ClientSourceLabel } from "@/components/app/source-label";
 import { StageBar } from "@/components/app/progress-bars";
 import { AssetStatusMenu } from "@/features/operations/components/asset-status-menu";
 import { useClientRequirements, useUpdateRequirement } from "@/features/operations";
@@ -12,6 +13,7 @@ import {
   isRequirementStage,
   linkHref,
 } from "@/features/operations/model/requirements";
+import { hasPeriodData } from "@/features/media-buying/performance-model";
 import { usePerformanceByClient } from "@/features/media-buying/queries";
 import { formatRangeLabel } from "@/features/media-buying/period-display";
 import { PERIOD_OPTIONS } from "@/features/media-buying/period-search";
@@ -159,7 +161,7 @@ function InspectorMetrics({
             Try again
           </button>
         </div>
-      ) : !current || current.report_count === 0 ? (
+      ) : !current || !hasPeriodData(current) ? (
         <div className="rounded-lg bg-sunk px-3.5 py-3 text-[13px] text-muted-foreground dark:bg-fill">
           No reports in {formatRangeLabel(period.range, period.currentYear)}.
           {canWrite && " Use Add report below."}
@@ -182,6 +184,15 @@ function InspectorMetrics({
               />
             ))}
           </ul>
+          {!query.isPlaceholderData && (
+            <ClientSourceLabel
+              clientId={clientId}
+              range={period.range}
+              coveredDays={current.covered_days}
+              reportCount={current.report_count}
+              className="mt-2"
+            />
+          )}
           {current.isPartial && (
             <p className="mt-1.5 text-xs text-muted-foreground">
               Partial: {current.covered_days} of {current.days} days reported.

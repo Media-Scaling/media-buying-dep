@@ -4,3 +4,8 @@ project_id = "xbixyeviiivzfbtbswsk"
 # The MCP server verifies the caller's token itself (withSupabase); the gateway must let
 # unauthenticated OAuth discovery requests through. See docs/CLAUDE_CONNECTOR.md.
 verify_jwt = false
+
+[functions.meta-sync]
+# The function checks the caller itself: an active admin or manager (user token), or the
+# META_SYNC_SECRET header, which has no JWT for the gateway to verify.
+verify_jwt = false
