@@ -25,7 +25,7 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.7.0 (2026-12-29, Automatic Meta sync). Next: Jesiel picks.
+Current release: none. Last shipped: v1.7.1 (2026-12-29, Meta access message). Next: Jesiel picks.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
@@ -46,6 +46,7 @@ Current release: none. Last shipped: v1.7.0 (2026-12-29, Automatic Meta sync). N
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.7.1 | 2026-12-29 | Fix | Meta access message: when an ad account cannot be read, the error asks to check the Ad account ID and that the client shared the account, no longer to assign it to the system user |
 | v1.7.0 | 2026-12-29 | Feature | Automatic Meta sync: every hour the Hub reads every client that has an Ad account ID and shared the account with the Business Manager, with no assignment per account (migration 0032, pg_cron); the account list on the client page shows every shared account; "Sync all from Meta" also on the Overview |
 | v1.6.0 | 2026-12-29 | Feature | Meta ads numbers in the Hub: reads daily campaign numbers from Meta (read only, Edge Function `meta-sync`, token in Supabase Vault); per client and day Meta is the default and the typed report is the fallback, never summed; Reports, Results and Overview show the source; the report form locks what Meta imported; "Sync all from Meta" in Reports; client page block to choose the ad account by name, sync it and pick the lead and purchase events; the Claude connector returns the same numbers (migrations 0029, 0030, 0031) |
 | v1.5.4 | 2026-12-29 | Fix | All clients filters: Status filters by Active, Paused and Churned as the database defines them (by status or stage), plus statuses added in Settings; Stage puts paused clients in Paused, like Pipeline; the big numbers follow the search and filters |
