@@ -25,14 +25,14 @@ Single source of what is left to do in the Hub. Every agent working here reads t
 
 Release status: `Idea` (recorded, not defined) · `To define` (needs Jesiel's decisions) · `Planned` (ready to start) · `In progress` · `Shipped` (version + date).
 
-Current release: none. Last shipped: v1.6.0 (2026-12-29, Meta ads numbers in the Hub). Next: Live funnel data, step 2 (Jesiel picked it 2026-12-29).
+Current release: none. Last shipped: v1.7.0 (2026-12-29, Automatic Meta sync). Next: Jesiel picks.
 
 ### Feature releases, in order
 | Order | Release | Status | Items | Notes |
 |---|---|---|---|---|
 | 1 | Role permissions screen | To define | - Settings screen to set what each role can access | Split from Roles and access on 2026-12-04. Until then the rules live in the database. Was F11. |
 | 2 | KPI-driven Optimize and Scale | Planned | - Per-client KPI target<br>- Metric catalog and windows editable in Settings<br>- 7-day aggregate from daily reports<br>- Automatic move Optimize to Scale and back, on report save | Added 2026-12-02. Plan and decisions in `docs/PLAN_KPI_STAGE_RULES.md`. No scheduler yet. Was F12. |
-| 3 | Live funnel data | Planned | - Hourly automatic sync<br>- New client accounts connected without manual steps (assignment in the Business Manager, Leadsie link per client)<br>- Meta App Review<br>- GHL data: booked calls and sales outside the site<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Step 1 shipped in v1.6.0. Jesiel's goal: a client created in the Hub that shares its account is read with no manual step. Needs an admin system user in the Business Manager. Plan: `docs/PLAN_META_INTEGRATION.md`. Was F1 + F2 + F3. |
+| 3 | Live funnel data | Planned | - Leadsie fills in the client's Ad account ID (link per client)<br>- Meta App Review<br>- GHL data: booked calls and sales outside the site<br>- Results forecast and assumptions calculator (budget, CPL, show-up, close) | Step 1 shipped in v1.6.0, automatic sync in v1.7.0. Decided 2026-12-29: the Ad account ID on the client's profile is the only link to a Meta account. Plan: `docs/PLAN_META_INTEGRATION.md`. Was F1 + F2 + F3. |
 | 4 | Client offboarding | To define | - Offboarding process, then its screen | Logan asked 2026-11-24, together with publishing funnels in MS GHL sub-accounts. Process first. Was F10. |
 | 5 | CP academy | Idea | - Department flow (mindmap style) so CPs understand paid media<br>- Academy page to study and ask Paid Ads questions | Was F6 + F7. |
 | 6 | Report metrics by close model | Idea | - Reports show the metrics of each close model (e-commerce: purchases, ROAS, AOV; lead gen: leads, bookings, close rate) | Split from Requirements by close model on 2026-12-28. |
@@ -46,6 +46,7 @@ Current release: none. Last shipped: v1.6.0 (2026-12-29, Meta ads numbers in the
 ### Shipped
 | Version | Date | Track | What shipped (old codes) |
 |---|---|---|---|
+| v1.7.0 | 2026-12-29 | Feature | Automatic Meta sync: every hour the Hub reads every client that has an Ad account ID and shared the account with the Business Manager, with no assignment per account (migration 0032, pg_cron); the account list on the client page shows every shared account; "Sync all from Meta" also on the Overview |
 | v1.6.0 | 2026-12-29 | Feature | Meta ads numbers in the Hub: reads daily campaign numbers from Meta (read only, Edge Function `meta-sync`, token in Supabase Vault); per client and day Meta is the default and the typed report is the fallback, never summed; Reports, Results and Overview show the source; the report form locks what Meta imported; "Sync all from Meta" in Reports; client page block to choose the ad account by name, sync it and pick the lead and purchase events; the Claude connector returns the same numbers (migrations 0029, 0030, 0031) |
 | v1.5.4 | 2026-12-29 | Fix | All clients filters: Status filters by Active, Paused and Churned as the database defines them (by status or stage), plus statuses added in Settings; Stage puts paused clients in Paused, like Pipeline; the big numbers follow the search and filters |
 | v1.5.3 | 2026-12-29 | Fix | App speed and client totals: the close model rule is read once instead of per row (migration 0028; client list about 90 ms to 8 ms, requirements 85 ms to 2 ms); one round trip less on Today, Requirements and search; no repeated refresh after creating a client; screens catch up after the realtime connection drops; client totals say what they count (active, paused, in pipeline) |
